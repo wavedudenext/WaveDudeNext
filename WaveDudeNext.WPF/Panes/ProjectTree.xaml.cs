@@ -477,6 +477,7 @@ public partial class ProjectTree : UserControl
 				Source source => own.Move(source, target.Index),
 				OpticalPart part => own.Move(part, target.Index),
 				Probe probe => own.Move(probe, target.Index),
+				ItemGroup group => own.Move(group, target.Index),
 				_ => false,
 			};
 			if (moved)
@@ -526,7 +527,7 @@ public partial class ProjectTree : UserControl
 		}
 		switch (row.DataContext)
 		{
-			case Source or OpticalPart or Probe or ColorScheme:
+			case Source or OpticalPart or Probe or ItemGroup or ColorScheme:
 				bool before = IsUpperHalf(row, header, position);
 				return clip.CanPaste(project, row.DataContext)
 					? new PasteTarget(row, header, before ? InsertionPlacement.Before : InsertionPlacement.After, row.DataContext, before)
@@ -668,6 +669,7 @@ public partial class ProjectTree : UserControl
 		Source => Project?.Sources,
 		OpticalPart => Project?.Parts,
 		Probe => Project?.Probes,
+		ItemGroup => Project?.Groups,
 		ColorScheme => Project?.ColorSchemes,
 		_ => null,
 	};

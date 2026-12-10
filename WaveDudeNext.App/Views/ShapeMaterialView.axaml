@@ -46,38 +46,157 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<!-- the material of a shape part (polygon, rectangle, ellipse, triangle, outline): mirror or glass, the index, the
 	     coating, the absorption; a mirror has no index, no coating and no absorption -->
 	<StackPanel>
-		<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionMaterial}" />
-		<controls:FormPanel>
-			<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ShapePart.Mirror}"
-			          IsChecked="{Binding Mirror}" ToolTip.Tip="{meta:Hint model:ShapePart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
+		<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionMaterial}" controls:FormSection.Key="SectionMaterial" AutomationProperties.AutomationId="Section:SectionMaterial" />
+		<StackPanel controls:FormSection.Key="SectionMaterial">
+			<controls:FormPanel>
+				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ShapePart.Mirror}"
+				          IsChecked="{Binding Mirror}" ToolTip.Tip="{meta:Hint model:ShapePart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
 
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.RefractiveIndex}" />
-			<controls:NumberBox Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" IsEnabled="{Binding !Mirror}"
-			                    ToolTip.Tip="{meta:Hint model:ShapePart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.RefractiveIndex}" />
+				<controls:NumberBox Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" IsEnabled="{Binding !Mirror}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
 
-			<TextBlock Classes="FormLabel coating" Text="{meta:Label model:ShapePart.Coating}" />
-			<controls:NumberBox Classes="coating" Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="50" IsEnabled="{Binding !Mirror}"
-			                    ToolTip.Tip="{meta:Hint model:ShapePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+				<TextBlock Classes="FormLabel coating" Text="{meta:Label model:ShapePart.Coating}" />
+				<controls:NumberBox Classes="coating" Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="50" IsEnabled="{Binding !Mirror}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
 
-			<TextBlock Classes="FormLabel coating" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
-			<ComboBox Classes="coating" Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}" IsEnabled="{Binding !Mirror}"
-			          ToolTip.Tip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
+				<TextBlock Classes="FormLabel coating" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
+				<ComboBox Classes="coating" Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}" IsEnabled="{Binding !Mirror}"
+				          ToolTip.Tip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
 
-			<!-- the faces by their outward normal: front toward a source on the left, back away from it, the rest sides -->
-			<CheckBox Classes="coating face" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.FrontCoated}" IsEnabled="{Binding !Mirror}"
-			          IsChecked="{Binding FrontCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
-			<CheckBox Classes="coating" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.BackCoated}" IsEnabled="{Binding !Mirror}"
-			          IsChecked="{Binding BackCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
-			<CheckBox Classes="coating face sides" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.SidesCoated}" IsEnabled="{Binding !Mirror}"
-			          IsChecked="{Binding SidesCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+				<!-- the faces by their outward normal: front toward a source on the left, back away from it, the rest sides -->
+				<CheckBox Classes="coating face" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.FrontCoated}" IsEnabled="{Binding !Mirror}"
+				          IsChecked="{Binding FrontCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
+				<CheckBox Classes="coating" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.BackCoated}" IsEnabled="{Binding !Mirror}"
+				          IsChecked="{Binding BackCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
+				<CheckBox Classes="coating face sides" controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.SidesCoated}" IsEnabled="{Binding !Mirror}"
+				          IsChecked="{Binding SidesCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
 
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.Absorption}" />
-			<controls:NumberBox Text="{Binding Absorption, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="255" Increment="5" IsEnabled="{Binding !Mirror}"
-			                    ToolTip.Tip="{meta:Hint model:ShapePart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.Absorption}" />
+				<controls:NumberBox Text="{Binding Absorption, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="255" Increment="5" IsEnabled="{Binding !Mirror}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
 
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.AbsorptionRamp}" />
-			<controls:NumberBox Text="{Binding AbsorptionRamp, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="400" Increment="5" IsEnabled="{Binding !Mirror}"
-			                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
-		</controls:FormPanel>
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.AbsorptionRamp}" />
+				<controls:NumberBox Text="{Binding AbsorptionRamp, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="400" Increment="5" IsEnabled="{Binding !Mirror}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
+
+				<!-- the nonlinear response (2026-11-18): glass only, like the index -->
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.Nonlinearity}" />
+				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:Nonlinearity}" SelectedItem="{Binding Nonlinearity}" IsEnabled="{Binding !Mirror}"
+				          ToolTip.Tip="{meta:Hint model:ShapePart.Nonlinearity}" AutomationProperties.AutomationId="PartNonlinearity" />
+
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.NonlinearCoefficient}" />
+				<controls:NumberBox Text="{Binding NonlinearCoefficient, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="{Binding MaxNonlinearCoefficient}" Increment="0.05" IsEnabled="{Binding !Mirror}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.NonlinearCoefficient}" AutomationProperties.AutomationId="PartNonlinearCoefficient" />
+
+				<!-- the dispersion (2026-11-30): the refractive index above holds at the reference level -->
+				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ShapePart.Dispersive}" IsEnabled="{Binding !Mirror}"
+				          IsChecked="{Binding Dispersive}" ToolTip.Tip="{meta:Hint model:ShapePart.Dispersive}" AutomationProperties.AutomationId="PartDispersive" />
+
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.ReferenceLevel}" />
+				<controls:NumberBox Text="{Binding ReferenceLevel, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" Increment="5" IsEnabled="{Binding IsDispersive}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.ReferenceLevel}" AutomationProperties.AutomationId="PartReferenceLevel" />
+
+				<!-- 2026-12-03: the change over 100 levels at the reference level, negative for an absorption line of the given width -->
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.DispersionCoefficient}" />
+				<controls:NumberBox Text="{Binding DispersionCoefficient, UpdateSourceTrigger=LostFocus}" Minimum="{Binding MinDispersionCoefficient}" Maximum="{Binding MaxDispersionCoefficient}" Increment="0.01" IsEnabled="{Binding IsDispersive}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.DispersionCoefficient}" AutomationProperties.AutomationId="PartDispersionCoefficient" />
+
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:ShapePart.LineWidth}" />
+				<controls:NumberBox Text="{Binding LineWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100" Increment="1"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.LineWidth}" AutomationProperties.AutomationId="PartLineWidth">
+					<controls:NumberBox.IsEnabled>
+						<MultiBinding Converter="{x:Static BoolConverters.And}">
+							<Binding Path="IsDispersive" />
+							<Binding Path="IsAnomalousDispersion" />
+						</MultiBinding>
+					</controls:NumberBox.IsEnabled>
+				</controls:NumberBox>
+
+				<!-- read-only: what an anomalous dispersion's line absorbs a wavelength at the reference level -->
+				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelDispersionLoss}" />
+				<TextBlock Classes="FormReadout" Text="{Binding DispersionLoss, StringFormat={}{0:P1}}" ToolTip.Tip="{DynamicResource TipDispersionLoss}" AutomationProperties.AutomationId="PartDispersionLoss" />
+
+				<!-- the active medium (2026-11-30 as the gain medium, 2026-12-02 with a pump and a lifetime): the emission line, its
+				     gain at full inversion, the levels, the pump against the lifetime, the saturation, the spontaneous emission, and what
+				     they make of the medium without light; only the geometric shapes can be one -->
+				<CheckBox controls:FormPanel.FullWidth="True" IsVisible="{Binding CanBeActiveMedium}" Content="{meta:Label model:ShapePart.ActiveMedium}" IsEnabled="{Binding !Mirror}"
+				          IsChecked="{Binding ActiveMedium}" ToolTip.Tip="{meta:Hint model:ShapePart.ActiveMedium}" AutomationProperties.AutomationId="PartActiveMedium" />
+
+				<!-- the presets (stage 4, 2026-12-02): every setting below but the emission centre at once -->
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.Preset}" />
+				<ComboBox Theme="{DynamicResource EnumComboBox}" IsVisible="{Binding CanBeActiveMedium}" ItemsSource="{meta:EnumValues model:ActiveMediumPreset}" SelectedItem="{Binding Preset}" IsEnabled="{Binding IsActiveMedium}"
+				          ToolTip.Tip="{meta:Hint model:ShapePart.Preset}" AutomationProperties.AutomationId="PartMediumPreset" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.EmissionCentre}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding EmissionCentre, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" Increment="1" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.EmissionCentre}" AutomationProperties.AutomationId="PartEmissionCentre" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.EmissionBandwidth}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding EmissionBandwidth, UpdateSourceTrigger=LostFocus}" Minimum="0.5" Maximum="100" Increment="0.5" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.EmissionBandwidth}" AutomationProperties.AutomationId="PartEmissionBandwidth" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.EmissionGain}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding EmissionGain, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100" Increment="0.1" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.EmissionGain}" AutomationProperties.AutomationId="PartEmissionGain" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.LevelScheme}" />
+				<ComboBox Theme="{DynamicResource EnumComboBox}" IsVisible="{Binding CanBeActiveMedium}" ItemsSource="{meta:EnumValues model:LevelScheme}" SelectedItem="{Binding LevelScheme}" IsEnabled="{Binding IsActiveMedium}"
+				          ToolTip.Tip="{meta:Hint model:ShapePart.LevelScheme}" AutomationProperties.AutomationId="PartLevelScheme" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.PumpRate}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding PumpRate, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1" Increment="0.001" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.PumpRate}" AutomationProperties.AutomationId="PartPumpRate" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.Lifetime}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding Lifetime, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="1000000000" Logarithmic="True" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.Lifetime}" AutomationProperties.AutomationId="PartLifetime" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.SaturationIntensity}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding SaturationIntensity, UpdateSourceTrigger=LostFocus}" Minimum="0.000001" Maximum="100" Logarithmic="True" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.SaturationIntensity}" AutomationProperties.AutomationId="PartSaturationIntensity" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.SpontaneousEmission}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding SpontaneousEmission, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1000" Increment="0.1" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.SpontaneousEmission}" AutomationProperties.AutomationId="PartSpontaneousEmission" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.QuantumEfficiency}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding QuantumEfficiency, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1" Increment="0.05" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.QuantumEfficiency}" AutomationProperties.AutomationId="PartQuantumEfficiency" />
+
+				<!-- the absorption band (stage 2, 2026-12-02): light in it pumps the medium and bleaches it -->
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.AbsorptionCentre}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding AbsorptionCentre, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" Increment="1" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionCentre}" AutomationProperties.AutomationId="PartAbsorptionCentre" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.AbsorptionBandwidth}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding AbsorptionBandwidth, UpdateSourceTrigger=LostFocus}" Minimum="0.5" Maximum="100" Increment="0.5" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionBandwidth}" AutomationProperties.AutomationId="PartAbsorptionBandwidth" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.AbsorptionDepth}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding AbsorptionDepth, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100" Increment="0.1" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionDepth}" AutomationProperties.AutomationId="PartAbsorptionDepth" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.AbsorptionSaturation}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding AbsorptionSaturation, UpdateSourceTrigger=LostFocus}" Minimum="0.000001" Maximum="100" Logarithmic="True" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.AbsorptionSaturation}" AutomationProperties.AutomationId="PartAbsorptionSaturation" />
+
+				<!-- the dark state (stage 3, 2026-12-02): reversible photobleaching -->
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.BleachYield}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding BleachYield, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1" Increment="0.01" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.BleachYield}" AutomationProperties.AutomationId="PartBleachYield" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{meta:Label model:ShapePart.DarkLifetime}" />
+				<controls:NumberBox IsVisible="{Binding CanBeActiveMedium}" Text="{Binding DarkLifetime, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="1000000000" Logarithmic="True" IsEnabled="{Binding IsActiveMedium}"
+				                    ToolTip.Tip="{meta:Hint model:ShapePart.DarkLifetime}" AutomationProperties.AutomationId="PartDarkLifetime" />
+
+				<!-- read-only: the medium without light, where every run starts -->
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{DynamicResource LabelSteadyInversion}" />
+				<TextBlock Classes="FormReadout" IsVisible="{Binding CanBeActiveMedium}" Text="{Binding SteadyInversion, StringFormat={}{0:0.###}}" ToolTip.Tip="{DynamicResource TipSteadyInversion}" AutomationProperties.AutomationId="PartSteadyInversion" />
+
+				<TextBlock Classes="FormLabel" IsVisible="{Binding CanBeActiveMedium}" Text="{DynamicResource LabelSteadyGain}" />
+				<TextBlock Classes="FormReadout" IsVisible="{Binding CanBeActiveMedium}" Text="{Binding SteadyGain, StringFormat={}×{0:0.###} / 100 px}" ToolTip.Tip="{DynamicResource TipSteadyGain}" AutomationProperties.AutomationId="PartSteadyGain" />
+			</controls:FormPanel>
+		</StackPanel>
 	</StackPanel>
 </UserControl>

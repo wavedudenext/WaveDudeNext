@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1977541249">
+	<Description>Pulse compression using a saturable absorber on the right side. Compare pulse width and intensity on both sides.</Description>
+	<Scene Width="2000" Height="600" />
+	<Display ExportTo="2358">
+		<Field ColorScheme="Default field" Brightness="7.33" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="7.65" />
+	</Display>
+	<Source Name="Gaussian pulse source" X="1060" Y="234" Mode="Pulsed" PulseWidth="50" OffWidth="20" Kind="GaussianBeam" BeamWaist="40" />
+	<Rectangle Name="Absorber cell" X="1301" Y="233" Coating="10" ReferenceLevel="80" DispersionCoefficient="-0.78" ActiveMedium="true" EmissionGain="1" SaturationIntensity="0.1" PumpRate="0" Lifetime="60" LevelScheme="ThreeLevel" SpontaneousEmission="0" AbsorptionCentre="100" AbsorptionBandwidth="29" AbsorptionDepth="40" AbsorptionSaturation="0.0016" QuantumEfficiency="0" DarkLifetime="100" Length="276" Width="400" />
+	<Probe Name="Probe original pulse" Layer="Intensity" Measurement="Value" Kind="Line" AX="77" AY="240" BX="577" BY="240" BoxSize="Large" BoxX="70" BoxY="328" />
+	<Probe Name="Probe compressed pulse" Layer="Intensity" Measurement="Value" Kind="Line" AX="1477" AY="239" BX="1977" BY="235" BoxSize="Large" BoxX="1475" BoxY="324" />
+</Project>

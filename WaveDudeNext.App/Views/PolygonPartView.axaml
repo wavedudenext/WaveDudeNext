@@ -31,17 +31,24 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              x:DataType="model:PolygonPart">
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:PolygonPart.Side}" />
+						<controls:NumberBox Text="{Binding Side, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:PolygonPart.Side}" AutomationProperties.AutomationId="PartSide" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:PolygonPart.Sides}" />
+					<controls:NumberBox Text="{Binding Sides, UpdateSourceTrigger=LostFocus}" Minimum="3" Maximum="64" ToolTip.Tip="{meta:Hint model:PolygonPart.Sides}" AutomationProperties.AutomationId="PartSides" />
+				</controls:FormPanel>
+			</StackPanel>
+
 			<views:ShapeMaterialView />
-
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:PolygonPart.Sides}" />
-				<controls:NumberBox Text="{Binding Sides, UpdateSourceTrigger=LostFocus}" Minimum="3" Maximum="64" ToolTip.Tip="{meta:Hint model:PolygonPart.Sides}" AutomationProperties.AutomationId="PartSides" />
-
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:PolygonPart.Side}" />
-				<controls:NumberBox Text="{Binding Side, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:PolygonPart.Side}" AutomationProperties.AutomationId="PartSide" />
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

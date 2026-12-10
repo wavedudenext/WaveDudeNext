@@ -76,6 +76,10 @@ public partial class MainWindow
 		{
 			_items.AddPart(kind, CanvasCentre.X, CanvasCentre.Y);
 		}
+		else if (e.Parameter is PartPreset preset)
+		{
+			_items.AddPart(preset, CanvasCentre.X, CanvasCentre.Y);
+		}
 		else
 		{
 			OpenKindMenu(e.OriginalSource);
@@ -100,7 +104,11 @@ public partial class MainWindow
 	/// </summary>
 	private void OnAddProbe(object sender, ExecutedRoutedEventArgs e)
 	{
-		if (e.Parameter is ProbeDetector detector)
+		if (e.Parameter is ProbePreset preset)
+		{
+			_items.AddProbe(CanvasCentre.X, CanvasCentre.Y, preset);
+		}
+		else if (e.Parameter is ProbeDetector detector)
 		{
 			_items.AddProbe(CanvasCentre.X, CanvasCentre.Y, detector);
 		}
@@ -141,6 +149,23 @@ public partial class MainWindow
 	private void OnToggleEnabled(object sender, ExecutedRoutedEventArgs e) => _items.ToggleEnabled(e.Parameter);
 
 	private void OnDuplicate(object sender, ExecutedRoutedEventArgs e) => _items.Duplicate(e.Parameter);
+
+	/// <summary>The Group submenus' "+ New group" and "No group": the selected sources, parts and probes (the parameter is a row, or null for the selection).</summary>
+	private void CanGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = _items.CanGroup(e.Parameter);
+
+	/// <summary>A group of the Group submenus: the parameter is the group, the items are the selection.</summary>
+	private void CanJoinGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = e.Parameter is ItemGroup && _items.CanGroup(null);
+
+	/// <summary>"+ New group": a group of the selection, which stays selected.</summary>
+	private void OnNewGroup(object sender, ExecutedRoutedEventArgs e) => _items.NewGroup(e.Parameter);
+
+	private void OnJoinGroup(object sender, ExecutedRoutedEventArgs e) => _items.SetGroup(null, e.Parameter as ItemGroup);
+
+	private void OnLeaveGroup(object sender, ExecutedRoutedEventArgs e) => _items.SetGroup(e.Parameter, null);
+
+	private void CanRecentreGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = _items.GroupFor(e.Parameter) != null;
+
+	private void OnRecentreGroup(object sender, ExecutedRoutedEventArgs e) => _items.Recentre(e.Parameter);
 
 	/// <summary>Edit > Delete: in a text box (the menu's command starts from the element that had the focus) its selected text; else what Remove takes.</summary>
 	private void CanDelete(object sender, CanExecuteRoutedEventArgs e) =>

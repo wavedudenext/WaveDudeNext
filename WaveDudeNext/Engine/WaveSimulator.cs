@@ -83,7 +83,8 @@ namespace WaveDudeNext.Engine;
 /// steps is exactly the same physical propagation and damping as one ordinary step - just spread over more,
 /// individually stable, time steps. _subSteps is computed once per scene from its highest c²
 /// (<see cref="ComputeSubSteps"/>) and is 1 (no sub-stepping, and a multiply by the exact literal 1.0F)
-/// whenever the 3x3 kernel is used or the scene's c² does not need it.
+/// whenever the 3x3 kernel is used or the scene's c² does not need it, except that a strong dispersive glass
+/// takes more on either stencil (<see cref="SubStepsFor"/>, 2026-12-01).
 /// </para>
 /// </remarks>
 public sealed class WaveSimulator : IWaveEngine, IDisposable
@@ -115,6 +116,7 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 		_canvasWidth = scene.CanvasWidth;
 		_canvasHeight = scene.CanvasHeight;
 		_openEdges = scene.OpenEdges;
+		_perfectlyMatched = scene.PerfectlyMatched;
 		_stride = _width + 2;
 		int cellCount = _stride * (_height + 2);
 		_u = new float[cellCount];
@@ -137,8 +139,9 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 
 		_timeDecay = options.TimeDecay;
 		// the same facts the OpenCL engine logs when its kernels are built (2026-10-27)
-		Logger.Debug("CPU engine built: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, {Stencil}, {Threads} threads",
-			_width, _height, _canvasWidth, _canvasHeight, _rim, _openEdges ? "open" : "reflective", _stride, StencilText(_use4thOrderLaplacian, _subSteps), Environment.ProcessorCount);
+		Logger.Debug("CPU engine built: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, {Stencil}, {Threads} threads{Nonlinear}{Dispersive}{Gain}",
+			_width, _height, _canvasWidth, _canvasHeight, _rim, EdgesText(_openEdges, _perfectlyMatched), _stride, StencilText(_use4thOrderLaplacian, _subSteps), Environment.ProcessorCount,
+			_chi2 != null ? ", nonlinear cells" : "", DispersiveMaterial.Text(scene.DispersionLines), GainText(scene.GainMedia, _sourceFrequencyScale, _use4thOrderLaplacian));
 		SetEmitters(emitters);
 	}
 
@@ -191,6 +194,17 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	{
 		Array.Clear(_u);
 		Array.Clear(_uPrev);
+		if (_polar != null)
+		{
+			Array.Clear(_polar);
+			Array.Clear(_polarPrev!);
+		}
+		_gain?.Reset();
+		if (_psiX != null)
+		{
+			Array.Clear(_psiX);
+			Array.Clear(_psiY!);
+		}
 		if (_intensity != null)
 		{
 			Array.Clear(_intensity);
@@ -205,7 +219,9 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	/// <inheritdoc/>
 	public bool TryReplaceScene(SceneData scene)
 	{
-		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.SourceCount != _sourceIndex.Length)
+		// a scene that gains or loses its nonlinear, dispersive or gain cells gets a new engine, as the GPU engines' programs differ for them
+		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.PerfectlyMatched != _perfectlyMatched
+			|| scene.SourceCount != _sourceIndex.Length || scene.IsNonlinear != (_chi2 != null) || scene.IsDispersive != (_lorentz != null) || scene.IsGain != (_gain != null))
 		{
 			return false;
 		}
@@ -229,10 +245,44 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 			Array.Copy(scene.C2, y * _width, _c2, (y + 1) * _stride + 1, _width);
 			Array.Copy(scene.D, y * _width, _damping, (y + 1) * _stride + 1, _width);
 		}
+		if (scene.IsNonlinear)
+		{
+			_chi2 ??= new float[cellCount];
+			_chi3 ??= new float[cellCount];
+			for (int y = 0; y < _height; y++)
+			{
+				Array.Copy(scene.Chi2!, y * _width, _chi2, (y + 1) * _stride + 1, _width);
+				Array.Copy(scene.Chi3!, y * _width, _chi3, (y + 1) * _stride + 1, _width);
+			}
+		}
+		else
+		{
+			_chi2 = null;
+			_chi3 = null;
+		}
+		if (scene.IsDispersive)
+		{
+			_lorentz ??= new float[cellCount];
+			_polar ??= new float[cellCount];
+			_polarPrev ??= new float[cellCount];
+			_dispersionCode ??= new byte[cellCount];
+			for (int y = 0; y < _height; y++)
+			{
+				Array.Copy(scene.Lorentz!, y * _width, _lorentz, (y + 1) * _stride + 1, _width);
+				Array.Copy(scene.DispersionCode!, y * _width, _dispersionCode, (y + 1) * _stride + 1, _width);
+			}
+		}
+		else
+		{
+			_lorentz = null;
+			_polar = null;
+			_polarPrev = null;
+			_dispersionCode = null;
+		}
 		// see the class remarks: sub-stepping keeps the 4th order stencil stable without changing the physical
 		// wave speed or damping - _subSteps stays 1 (no sub-stepping) unless the 4th order stencil is in use and
-		// this scene's highest c² actually needs it
-		_subSteps = _use4thOrderLaplacian ? ComputeSubSteps(MaxOf(_c2)) : 1;
+		// this scene's highest c² actually needs it, or a dispersive cell does (SubStepsFor)
+		_subSteps = SubStepsFor(scene, _use4thOrderLaplacian);
 		if (_subSteps > 1)
 		{
 			// Damping is applied once per sub-step, so take the sub-step root to keep the per-step decay unchanged
@@ -248,6 +298,32 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 		else
 		{
 			_c2Mult = 1f;
+		}
+		_dispersionConstants = scene.IsDispersive ? DispersiveMaterial.StepConstants(scene.DispersionLines, _subSteps) : [];
+		if (_perfectlyMatched)
+		{
+			// its coefficients are a sub-step's, so a replaced scene of other sub-steps gets them anew
+			_layer = new PerfectlyMatchedLayer(_width, _height, _rim, _subSteps, _use4thOrderLaplacian);
+			_psiX ??= new float[cellCount];
+			_psiY ??= new float[cellCount];
+			_layerNext = new float[_layer.CellCount];
+		}
+		if (scene.IsGain)
+		{
+			_gain ??= new GainState(cellCount);
+			Array.Clear(_gain.Code);
+			for (int y = 0; y < _height; y++)
+			{
+				Array.Copy(scene.GainCode!, y * _width, _gain.Code, (y + 1) * _stride + 1, _width);
+			}
+			_gain.Constants = GainConstants(scene.GainMedia, _sourceFrequencyScale, _subSteps, _use4thOrderLaplacian);
+			_gain.MediaCount = scene.GainMedia.Length;
+			_gain.Seed = scene.GainSeed;
+			_gain.Reset();
+		}
+		else
+		{
+			_gain = null;
 		}
 		Array.Clear(_levelUsed);
 		for (int i = 0; i < _sourceIndex.Length; i++)
@@ -327,15 +403,22 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	/// </summary>
 	public float[] FieldData => _u;
 
+	/// <summary>The gain cells' inversion N (padded layout, 0 outside them), or null for a scene without gain cells; for the checks. Do not change.</summary>
+	internal float[]? GainInversion => _gain?.Inversion;
+
+	/// <summary>The gain cells' dark-state shares (padded; stage 3, 2026-12-02), or null without gain cells; for the checks.</summary>
+	internal float[]? GainDark => _gain?.Dark;
+
 	/// <summary>Scaled running intensity (padded layout), or null when the engine was created without intensity tracking. Do not change.</summary>
 	public float[]? IntensityData => _intensityOut;
 
 	/// <summary>Engine label for the UI/result: "CPU (n threads)" with the logical processor count.</summary>
 	public string Description => "CPU (" + Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture) + " threads)";
 
-	/// <summary>The stencil for the log, both engines alike: "9-point stencil", or "4th-order stencil, 3 sub-steps".</summary>
+	/// <summary>The stencil for the log, both engines alike: "9-point stencil", "9-point stencil, 2 sub-steps" (a dispersive scene, <see cref="SubStepsFor"/>), or "4th-order stencil, 3 sub-steps".</summary>
 	internal static string StencilText(bool fourthOrder, int subSteps) =>
-		fourthOrder ? "4th-order stencil, " + subSteps.ToString(CultureInfo.InvariantCulture) + (subSteps == 1 ? " sub-step" : " sub-steps") : "9-point stencil";
+		!fourthOrder && subSteps == 1 ? "9-point stencil"
+			: (fourthOrder ? "4th-order stencil, " : "9-point stencil, ") + subSteps.ToString(CultureInfo.InvariantCulture) + (subSteps == 1 ? " sub-step" : " sub-steps");
 
 	/// <summary>Elapsed simulation time in steps (one per <see cref="AdvanceOneStep"/>).</summary>
 	public double Time => _time;
@@ -501,6 +584,65 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 		}
 		double subSteps = Math.Ceiling(Math.Sqrt((double)maxC2 * FourthOrderLambdaMax / SubStepTargetLimit));
 		return Math.Max(1, (int)Math.Round(subSteps));
+	}
+
+	/// <summary>
+	/// The sub-steps a step of <paramref name="scene"/> takes on either stencil, shared with the GPU engines through
+	/// <see cref="GpuTables.Scene"/>: <see cref="ComputeSubSteps"/> of the highest c² for the 4th-order stencil (a nonlinear
+	/// cell's effective c² can rise to 1, <see cref="FinishMaterial"/>), 1 for the 9-point one, and more where a dispersive
+	/// cell needs them (2026-12-01, found by a run of random projects: a strong dispersive glass, Δε about 5 at the default
+	/// frequency scale of 2, grew without bound on the 9-point stencil within 100 steps). The coupled leapfrog of the field and
+	/// the polarisation (<see cref="FinishMaterial"/>) is stable for a cell when λ·mult ≤ 4·(ε∞ − c·Δε/(4 − c)), λ the stencil's
+	/// largest |eigenvalue|, mult = 1/n² and c = ω₀²·mult the sub-step's coupling (the two roots of the update's characteristic
+	/// equation in the second difference s, ε∞s² + (ε∞c + cΔε + λ·mult)s + λ·mult·c = 0, lie in −4..0): the polarisation's push
+	/// lowers the permittivity the stencil sees at the grid's highest frequency from ε∞ to that effective value. The sub-steps
+	/// are the fewest from the stencil's own that keep every dispersive cell inside <see cref="SubStepTargetLimit"/>, the margin
+	/// the stencils keep anyway; a scene without dispersive cells, and one whose cells are inside it, keeps the sub-steps it had.
+	/// </summary>
+	/// <param name="scene">The scene.</param>
+	/// <param name="fourthOrder">Whether the 4th-order stencil is used.</param>
+	internal static int SubStepsFor(SceneData scene, bool fourthOrder)
+	{
+		float maxC2 = MaxOf(scene.C2);
+		int subSteps = fourthOrder ? ComputeSubSteps(scene.IsNonlinear ? Math.Max(maxC2, 1f) : maxC2) : 1;
+		if (scene.Lorentz is not { } lorentz)
+		{
+			return subSteps;
+		}
+		double lambda = fourthOrder ? FourthOrderLambdaMax : NinePointLambdaMax;
+		byte[] codes = scene.DispersionCode!;
+		(double Resonance, double Damping)[] lines = scene.DispersionLines;
+		for (; subSteps < MaxDispersiveSubSteps; subSteps++)
+		{
+			double mult = 1.0 / ((double)subSteps * subSteps);
+			bool stable = true;
+			for (int i = 0; stable && i < lorentz.Length; i++)
+			{
+				float strength = lorentz[i];
+				int code = codes[i];
+				if (strength == 0f || code == 0 || code > lines.Length)
+				{
+					continue;
+				}
+				// each cell's own line (2026-12-03); its damping only helps, so the lossless bound holds for it
+				double coupling = lines[code - 1].Resonance * lines[code - 1].Resonance * mult;
+				if (!(coupling < 4.0))
+				{
+					stable = false;
+					break;
+				}
+				// a nonlinear cell's slope is held at 1 or more, not at ε∞ (FinishMaterial)
+				bool nonlinear = (scene.Chi2 != null && scene.Chi2[i] != 0f) || (scene.Chi3 != null && scene.Chi3[i] != 0f);
+				double infinity = nonlinear ? 1.0 : 1.0 / scene.C2[i];
+				double effective = infinity - coupling * strength / (4.0 - coupling);
+				stable = effective > 0.0 && lambda * mult / effective <= SubStepTargetLimit;
+			}
+			if (stable)
+			{
+				break;
+			}
+		}
+		return subSteps;
 	}
 
 	/// <summary>Largest value in <paramref name="values"/>, or 0 for an empty or all-negative array.</summary>
@@ -809,6 +951,87 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 		// which library_check proves); the columns the lanes do not cover and the first and last column of a 4th-order
 		// row, which take the 9-point stencil, go cell by cell
 		int lanes = Vector<float>.Count;
+		// the perfectly matched layer's rim from the present and previous field, before the step overwrites the previous one
+		PerfectlyMatchedLayer? layer = _layer;
+		if (layer != null)
+		{
+			layer.UpdateMemory(u, c2, _psiX!, _psiY!, stride);
+			layer.ComputeNext(u, uPrev, c2, _psiX!, _psiY!, stride, _layerNext!);
+		}
+		if (_chi2 != null || _lorentz != null || _gain != null)
+		{
+			// a scene with nonlinear (2026-11-18), dispersive or gain (2026-11-30) cells goes cell by cell; a plain cell of it takes
+			// FinishCell, bit for bit the lanes' result
+			float[]? chi2 = _chi2;
+			float[]? chi3 = _chi3;
+			float[]? lorentz = _lorentz;
+			float[]? polar = _polar;
+			float[]? polarPrev = _polarPrev;
+			// the dispersive lines' constants of a sub-step and each cell's line (2026-12-03)
+			float[] lineConstants = _dispersionConstants;
+			byte[]? lineCode = _dispersionCode;
+			GainState? gain = _gain;
+			byte[]? gainCode = gain?.Code;
+			// the noise of this sub-step: a hash of the sub-steps since the reset and the seed, which each cell's index then picks from
+			uint tickHash = gain != null ? GainMaterial.Hash(gain.Tick ^ gain.Seed) : 0U;
+			if (gain != null)
+			{
+				gain.Tick++;
+			}
+			Parallel.For(0, bands, band =>
+			{
+				int rowStart = (int)((long)h * band / bands);
+				int rowEnd = (int)((long)h * (band + 1) / bands) - 1;
+				for (int y = rowStart; y <= rowEnd; y++)
+				{
+					int row = (y + 1) * stride + 1;
+					bool rowAllows4th = use4th && y >= 1 && y <= h - 2;
+					for (int x = 0; x < w; x++)
+					{
+						int idx = row + x;
+						float center = u[idx];
+						float laplacian = rowAllows4th && x >= 1 && x <= w - 2
+							? FourthOrderFar * (u[idx - 2] + u[idx + 2] + u[idx - 2 * stride] + u[idx + 2 * stride])
+								+ FourthOrderNear * (u[idx - 1] + u[idx + 1] + u[idx - stride] + u[idx + stride])
+								+ FourthOrderCenter * center
+							: KernelCorner * (u[idx - stride - 1] + u[idx - stride + 1] + u[idx + stride - 1] + u[idx + stride + 1])
+								+ KernelEdge * (u[idx - 1] + u[idx + 1] + u[idx - stride] + u[idx + stride])
+								- center;
+						float k2 = chi2 != null ? chi2[idx] : 0f;
+						float k3 = chi3 != null ? chi3[idx] : 0f;
+						float strength = lorentz != null ? lorentz[idx] : 0f;
+						int medium = gainCode != null ? gainCode[idx] : 0;
+						if (k2 == 0f && k3 == 0f && strength == 0f && medium == 0)
+						{
+							FinishCell(uPrev, c2, d, stage1, intensity, intensityOut, track, mult, alpha, scale, idx, center, laplacian);
+						}
+						else
+						{
+							float gainPush = medium != 0 ? GainStep(gain!.G, gain.GPrev, gain.A, gain.APrev, gain.S, gain.SPrev, gain.Inversion, gain.Dark, gain.Constants, medium, idx, center, (uint)(y * w + x), tickHash) : 0f;
+							FinishMaterial(uPrev, c2, d, k2, k3, strength, polar, polarPrev, lineConstants, lineCode != null ? lineCode[idx] : 0, medium != 0, gainPush, stage1, intensity, intensityOut, track, mult, alpha, scale, idx, center, laplacian);
+						}
+					}
+				}
+			});
+		}
+		else
+		{
+			StepLinear(u, uPrev, c2, d, stage1, intensity, intensityOut, track, mult, alpha, scale, stride, w, h, use4th, bands, lanes);
+		}
+
+		layer?.Scatter(_layerNext!, uPrev, stride);
+		if (_openEdges)
+		{
+			ApplyOpenEdges(u, uPrev, c2, mult, w, h, stride);
+		}
+		// the array that received the new values is now the current field
+		_uPrev = u;
+		_u = uPrev;
+	}
+
+	/// <summary>The sub-step of a linear scene, in lanes: <see cref="UpdateField"/>'s loop as it was before the nonlinear cells.</summary>
+	private static void StepLinear(float[] u, float[] uPrev, float[] c2, float[] d, float[]? stage1, float[]? intensity, float[]? intensityOut, bool track, float mult, float alpha, float scale, int stride, int w, int h, bool use4th, int bands, int lanes)
+	{
 		Parallel.For(0, bands, band =>
 		{
 			int rowStart = (int)((long)h * band / bands);
@@ -846,14 +1069,239 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 				}
 			}
 		});
+	}
 
-		if (_openEdges)
+	/// <summary>
+	/// The update of a nonlinear cell (2026-11-18): the wave equation ∂²(n²u + P)/∂t² = ∇²u with the polarisation
+	/// P(u) = χ₂u²/(1 + (u/u_s)²) + χ₃u³, stepped as Jeroen's leapfrog in the displacement D(u) = n²u + P(u):
+	/// <c>D(next) = D(u) + (D(u) − D(uPrev))·d + lap·mult</c>, which is <see cref="FinishCell"/>'s update for P = 0, solved for next
+	/// by Newton's method from the present field. Solved exactly, not linearised: a linearised step leaves an error of about
+	/// P″·Δu²/2 a step whose sign does not alternate, and it built up into a static field (2026-11-18, measured: an offset of +1
+	/// at a probe behind a χ⁽²⁾ or χ⁽³⁾ crystal of coefficient 1, growing with time). The slope D′ is held at 1 or more, an
+	/// effective c² of at most 1, for which the sub-steps are reckoned; then the intensity as <see cref="FinishCell"/>.
+	/// The χ⁽²⁾ term saturates at the field u_s (2026-11-18, Jeroen's choice): a pure χ₂u² makes D′ = n² + 2χ₂u fall below 1
+	/// for a negative field of (n² − 1)/(2χ₂), about 0.2 for glass at χ₂ = 3, past which the step diverged. The saturated
+	/// term's least slope is −(3√3/8)·χ₂·u_s, at u = −u_s/√3, so u_s = 0.9·(n² − 1)/((3√3/8)·χ₂) keeps D′ at 1 or more
+	/// everywhere with a tenth to spare, and for weak fields (|u| ≪ u_s) the term is χ₂u²; glass with n ≤ 1 gets no χ⁽²⁾.
+	/// In single precision, each operation in the order of the GPU engines' <c>nonlinear_next</c> (compiled without
+	/// contraction), so the engines compute the same floats as far as their arithmetic allows.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A dispersive cell (2026-11-30, <see cref="DispersiveMaterial"/>) adds the polarisation P of a Lorentz line, its own part's
+	/// since 2026-12-03 (lossless above the source levels for a normal glass, damped about its reference level for an anomalous
+	/// one): ∂²(ε∞u + P)/∂t² = ∇²u with P″ + γP′ + ω₀²P = Δε·ω₀²·u, c² being 1/ε∞. Both are stepped by central differences, P
+	/// first from the present field (<see cref="LorentzStep"/>), and the field's update takes P's second difference q off the
+	/// Laplacian's push, <c>next = u + (u − uPrev)·d + (lap·mult − q)·c²</c>, or the nonlinear solve's push for a cell that is
+	/// both. With Δε of 0 or more, γ of 0 or more, ω₀Δt below 2 (<see cref="DispersiveMaterial.MaxResonance"/>) and ε∞ of 1 or
+	/// more, passive and stable wherever the stencil is. Each value is the cell's own, so the update stays in place.
+	/// </para>
+	/// <para>
+	/// A gain cell (2026-11-30, <see cref="GainMaterial"/>) adds a second polarisation, G = κ·g of a gain line, with
+	/// g″ + γg′ + ω_a²g = −N·u and an inversion N, stepped by central differences from the present field before the field
+	/// (<see cref="GainStep"/>), whose second difference the push gives up after the dispersion's: ∂²(ε∞u + P + G)/∂t² = ∇²u. A cell
+	/// may be dispersive, nonlinear and a gain medium at once. The line's damping is stepped implicitly and its centre is held
+	/// below ω_aΔt = 2 (<see cref="GainMaterial.MaxCentre"/>), so the oscillator is stable on its own; the inversion stays within
+	/// −1 and 1, so the gain is bounded, and the drain saturates it, which bounds the field a gain medium builds up.
+	/// </para>
+	/// </remarks>
+	private static void FinishMaterial(float[] uPrev, float[] c2, float[] d, float k2, float k3, float strength, float[]? polar, float[]? polarPrev, float[] lineConstants, int line,
+		bool gainCell, float gainPush, float[]? stage1, float[]? intensity, float[]? intensityOut, bool track, float mult, float alpha, float scale, int idx, float center, float laplacian)
+	{
+		float push = laplacian * mult;
+		if (strength != 0f && line != 0)
 		{
-			ApplyOpenEdges(u, uPrev, c2, mult, w, h, stride);
+			push -= LorentzStep(polar!, polarPrev!, idx, strength, lineConstants, line, center);
 		}
-		// the array that received the new values is now the current field
-		_uPrev = u;
-		_u = uPrev;
+		if (gainCell)
+		{
+			push -= gainPush;
+		}
+		float next = k2 == 0f && k3 == 0f
+			? center + (center - uPrev[idx]) * d[idx] + push * c2[idx]
+			: NonlinearNext(center, uPrev[idx], 1f / c2[idx], d[idx], k2, k3, push);
+		uPrev[idx] = next;
+		if (track)
+		{
+			float s1 = stage1![idx] * alpha + next * next * (1f - alpha);
+			stage1[idx] = s1;
+			float s2 = intensity![idx] * alpha + s1 * (1f - alpha);
+			intensity[idx] = s2;
+			intensityOut![idx] = (s1 * (1f - IntensityBlend) + s2 * IntensityBlend) * scale;
+		}
+	}
+
+	/// <summary>
+	/// One step of a dispersive cell's polarisation (<see cref="FinishMaterial"/>) with the constants of its line
+	/// (<see cref="DispersiveMaterial.StepConstants"/>, 2026-12-03): P⁺ = (A·P − B·P⁻) + C·(Δε·u − P), advanced in place; returns
+	/// P's second difference (P⁺ − P) − (P − P⁻), which the field's push gives up. The GPU kernels' <c>lorentz_step</c>,
+	/// operation for operation.
+	/// </summary>
+	/// <param name="polar">P per cell, the present value; overwritten with the next.</param>
+	/// <param name="polarPrev">P per cell a sub-step ago; overwritten with the present.</param>
+	/// <param name="idx">The cell.</param>
+	/// <param name="strength">The cell's Δε.</param>
+	/// <param name="constants">The lines' constants, <see cref="DispersiveMaterial.ConstantCount"/> each.</param>
+	/// <param name="line">The cell's line, 1 or more.</param>
+	/// <param name="center">The present field u.</param>
+	internal static float LorentzStep(float[] polar, float[] polarPrev, int idx, float strength, float[] constants, int line, float center)
+	{
+		int m = (line - 1) * DispersiveMaterial.ConstantCount;
+		float p = polar[idx];
+		float before = polarPrev[idx];
+		float next = (constants[m] * p - constants[m + 1] * before) + constants[m + 2] * (strength * center - p);
+		polar[idx] = next;
+		polarPrev[idx] = p;
+		return (next - p) - (p - before);
+	}
+
+	/// <summary>
+	/// One sub-step of a gain cell (<see cref="FinishMaterial"/>, <see cref="GainMaterial"/>) with the constants of its medium
+	/// <paramref name="medium"/> (<see cref="GainMaterial.StepConstants"/>): g⁺ = A·g − B·g⁻ − (CW·g + C·(N·u)); where the medium has noise, the spontaneous emission's own oscillator
+	/// s⁺ = (A·s − B·s⁻ − CW·s) + S·ξ·(2·√(η·e)), not driven by the field and not booked to the levels (2026-12-02);
+	/// where the medium has an absorption band its a⁺ = A_a·a − B_a·a⁻ − (CW_a·a − C_a·(ground·u)) (stage 2), then
+	/// N⁺ = N₀ + (N − N₀)·E + D·u·(g⁺ − g⁻) + D_a·u·(a⁺ − a⁻) held to N_low..1 (the pump and the upper level's decay stepped exactly,
+	/// 2026-12-02), g, s, a and N advanced in place; returns κ·((g⁺ − g) − (g − g⁻)), plus κ·((s⁺ − s) − (s − s⁻)), plus the band's κ_a·((a⁺ − a) − (a − a⁻)), the
+	/// second difference of G, which the field's push gives up. ξ is the cell's noise in the sub-step
+	/// (<see cref="GainMaterial.Noise32"/>), drawn only where the medium has noise. The GPU kernels' <c>gain_step</c>, operation
+	/// for operation.
+	/// </summary>
+	/// <param name="g">g per cell, the present value; overwritten with the next.</param>
+	/// <param name="gPrev">g per cell a sub-step ago; overwritten with the present.</param>
+	/// <param name="a">The absorption band's a per cell, the present value; overwritten with the next where the medium has a band (stage 2).</param>
+	/// <param name="aPrev">a per cell a sub-step ago; overwritten with the present.</param>
+	/// <param name="s">The spontaneous emission's polarisation s per cell, the present value; overwritten with the next where the medium has noise.</param>
+	/// <param name="sPrev">s per cell a sub-step ago; overwritten with the present.</param>
+	/// <param name="inversion">N per cell; overwritten with the next.</param>
+	/// <param name="dark">The dark state's share per cell (stage 3); overwritten with the next.</param>
+	/// <param name="constants">The media's constants, <see cref="GainMaterial.ConstantCount"/> each.</param>
+	/// <param name="medium">The cell's medium, 1 or more.</param>
+	/// <param name="idx">The cell in the padded layout.</param>
+	/// <param name="center">The present field u.</param>
+	/// <param name="cell">The cell in the unpadded grid, y·width + x, which picks its noise.</param>
+	/// <param name="tickHash">The sub-step's hash, <see cref="GainMaterial.Hash"/>(tick ^ seed).</param>
+	internal static float GainStep(float[] g, float[] gPrev, float[] a, float[] aPrev, float[] s, float[] sPrev, float[] inversion, float[] dark, float[] constants, int medium, int idx, float center, uint cell, uint tickHash)
+	{
+		int m = (medium - 1) * GainMaterial.ConstantCount;
+		float noise = constants[m + 7];
+		float xi = noise != 0f ? GainMaterial.Noise32(cell, tickHash) : 0f;
+		float now = g[idx];
+		float before = gPrev[idx];
+		float n = inversion[idx];
+		float d = dark[idx];
+		float low = constants[m + 9];
+		// the populations (stage 3, 2026-12-02): the upper level's share and the ground's, the dark state's apart
+		float upper = (n - low * (1f - d)) * constants[m + 17];
+		float drive = constants[m + 2] * now + constants[m + 3] * (n * center);
+		float next = (constants[m] * now - constants[m + 1] * before) - drive;
+		g[idx] = next;
+		gPrev[idx] = now;
+		float target = constants[m + 18] * (1f - d);
+		float raised = (target + (upper - target) * constants[m + 5]) + constants[m + 6] * center * (next - before);
+		float push = constants[m + 4] * ((next - now) - (now - before));
+		if (noise != 0f)
+		{
+			// the spontaneous emission (2026-12-02): an oscillator of the line's own, kicked by the noise with a power that follows η
+			// times the upper level's share, radiating into the field and never driven by it or booked to the levels, whose cost is
+			// the lifetime's radiative share (in g, its exchange with a strong field had swung the upper level by tenths at random,
+			// and the clamp at 0 kept the upward swings, so the noise filled the upper level it came from)
+			float weight = 2f * MathF.Sqrt(Math.Max(0f, upper * constants[m + 10]));
+			float light = s[idx];
+			float lightBefore = sPrev[idx];
+			float lightNext = ((constants[m] * light - constants[m + 1] * lightBefore) - constants[m + 2] * light) + (noise * xi) * weight;
+			s[idx] = lightNext;
+			sPrev[idx] = light;
+			push = push + constants[m + 4] * ((lightNext - light) - (light - lightBefore));
+		}
+		float bandCoupling = constants[m + 15];
+		if (bandCoupling != 0f)
+		{
+			// the absorption band (stage 2): driven by the ground's share, its energy raising emitters to the upper level
+			float bandNow = a[idx];
+			float bandBefore = aPrev[idx];
+			float ground = (1f - upper) - d;
+			float bandDrive = constants[m + 13] * bandNow - constants[m + 14] * (ground * center);
+			float bandNext = (constants[m + 11] * bandNow - constants[m + 12] * bandBefore) - bandDrive;
+			a[idx] = bandNext;
+			aPrev[idx] = bandNow;
+			raised = raised + constants[m + 16] * center * (bandNext - bandBefore);
+			push = push + bandCoupling * ((bandNext - bandNow) - (bandNow - bandBefore));
+		}
+		// the dark state (stage 3): filled from the upper level, emptied to the ground with its own lifetime
+		float filled = constants[m + 20] * upper;
+		float darkNext = Math.Clamp(filled + (d - filled) * constants[m + 19], 0f, 1f);
+		float upperNext = Math.Clamp(raised, 0f, 1f - darkNext);
+		dark[idx] = darkNext;
+		inversion[idx] = upperNext + low * ((1f - upperNext) - darkNext);
+		return push;
+	}
+
+	/// <summary>The constants of a scene's gain media for a sub-step, <see cref="GainMaterial.StepConstants"/> one after the other; the CPU's and the GPU engines'.</summary>
+	/// <param name="media">The scene's media.</param>
+	/// <param name="frequencyScale">The simulation's frequency scale.</param>
+	/// <param name="subSteps">The engine's sub-steps a step.</param>
+	/// <param name="fourthOrder">Whether the engine steps with the 4th-order Laplacian, whose wave speed the gain per pixel is reckoned with (<see cref="GainMaterial.GridSpeed"/>).</param>
+	internal static float[] GainConstants(GainMaterial[] media, double frequencyScale, int subSteps, bool fourthOrder) =>
+		[.. media.SelectMany(medium => medium.StepConstants(frequencyScale, subSteps, GainMaterial.GridSpeed(fourthOrder)))];
+
+	/// <summary>The log's mention of gain cells, every engine alike: ", gain cells (1 medium: centre 0.196 rad/step, width 0.039, gain 0.0069/px, coupling 0.000816)", or nothing.</summary>
+	/// <param name="media">The scene's gain media; none for a scene without gain cells.</param>
+	/// <param name="frequencyScale">The simulation's frequency scale.</param>
+	/// <param name="fourthOrder">Whether the engine steps with the 4th-order Laplacian.</param>
+	internal static string GainText(GainMaterial[] media, double frequencyScale, bool fourthOrder) =>
+		media.Length == 0 ? "" : ", gain cells (" + media.Length.ToString(CultureInfo.InvariantCulture) + (media.Length == 1 ? " medium: " : " media, the first: ")
+			+ "centre " + media[0].Centre(frequencyScale).ToString("0.###", CultureInfo.InvariantCulture) + " rad/step, width " + media[0].Width(frequencyScale).ToString("0.###", CultureInfo.InvariantCulture)
+			+ ", gain " + media[0].GainPerPixel(frequencyScale, GainMaterial.GridSpeed(fourthOrder)).ToString("0.####", CultureInfo.InvariantCulture) + "/px, coupling "
+			+ media[0].Coupling(frequencyScale, GainMaterial.GridSpeed(fourthOrder)).ToString("0.######", CultureInfo.InvariantCulture)
+			+ (media[0].ThreeLevel ? ", three-level" : ", four-level") + ", inversion without light " + media[0].SteadyInversion.ToString("0.###", CultureInfo.InvariantCulture)
+			+ ", recovery " + media[0].RecoveryRate.ToString("0.#####", CultureInfo.InvariantCulture) + "/step)";
+
+	/// <summary>The least slope of u²/(1 + (u/u_s)²) in units of u_s, 3√3/8, at u = −u_s/√3; see <see cref="FinishMaterial"/>.</summary>
+	internal const float SaturatedLeastSlope = 0.649519052838329f;
+
+	/// <summary>
+	/// The new field of a nonlinear cell (<see cref="FinishMaterial"/>): D(next) = D(u) + (D(u) − D(uPrev))·d + push, solved by
+	/// six Newton steps from <paramref name="center"/> (four until 2026-11-30, when the coefficient's limit rose from 10 to 50: at
+	/// χ⁽³⁾ = 50, a field up to 1 and a step of up to 0.1, four left a field error of up to 1.7e-3, six leave 3e-7, float
+	/// precision). Mirrored operation for operation by the GPU kernels' <c>nonlinear_next</c>.
+	/// </summary>
+	/// <param name="center">The present field u.</param>
+	/// <param name="previous">The previous field.</param>
+	/// <param name="n2">The cell's n², 1 / c².</param>
+	/// <param name="damping">The cell's damping factor for this sub-step.</param>
+	/// <param name="k2">χ⁽²⁾, 0 for none.</param>
+	/// <param name="k3">χ⁽³⁾, 0 for none.</param>
+	/// <param name="push">The Laplacian times the sub-step's c² multiplier.</param>
+	internal static float NonlinearNext(float center, float previous, float n2, float damping, float k2, float k3, float push)
+	{
+		float inverse = 0f;
+		if (n2 > 1f && k2 > 0f)
+		{
+			float saturation = 0.9f * (n2 - 1f) / (SaturatedLeastSlope * k2);
+			inverse = 1f / (saturation * saturation);
+		}
+		else
+		{
+			k2 = 0f;
+		}
+		float here = Displacement(center, n2, k2, k3, inverse);
+		float target = here + (here - Displacement(previous, n2, k2, k3, inverse)) * damping + push;
+		float guess = center;
+		for (int i = 0; i < 6; i++)
+		{
+			float v2 = guess * guess;
+			float rise = 1f + v2 * inverse;
+			float slope = MathF.Max(n2 + 2f * k2 * guess / (rise * rise) + 3f * k3 * v2, 1f);
+			guess -= (Displacement(guess, n2, k2, k3, inverse) - target) / slope;
+		}
+		return guess;
+	}
+
+	/// <summary>D(v) = n²v + χ₂v²/(1 + v²/u_s²) + χ₃v³ (<see cref="NonlinearNext"/>), <paramref name="inverse"/> being 1/u_s².</summary>
+	private static float Displacement(float v, float n2, float k2, float k3, float inverse)
+	{
+		float v2 = v * v;
+		return n2 * v + k2 * v2 / (1f + v2 * inverse) + k3 * v2 * v;
 	}
 
 	/// <summary>One cell of <see cref="UpdateField"/> with the 9-point stencil: the Laplacian, then <see cref="FinishCell"/>.</summary>
@@ -938,6 +1386,11 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	/// </summary>
 	internal const float EdgeSpeedFactor = 0.56213877f;
 
+	/// <summary>The edges' name for an engine's log line.</summary>
+	/// <param name="open">Whether the ring is open.</param>
+	/// <param name="perfectlyMatched">Whether the rim is a perfectly matched layer.</param>
+	internal static string EdgesText(bool open, bool perfectlyMatched) => perfectlyMatched ? "perfectly matched" : open ? "open" : "reflective";
+
 	/// <summary>
 	/// Mur's first-order absorbing condition on the ring outside the grid, after a sub-step (2026-10-19): each ring cell
 	/// takes what a wave travelling straight out would leave behind, u_ring' = u_in + k (u_in' − u_ring) with
@@ -1017,6 +1470,16 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	private const float FourthOrderLambdaMax = 32.0f / 3.0f;
 
 	/// <summary>
+	/// The 9-point stencil's largest |eigenvalue| (at kx = ky = π): the corners' 4·<see cref="KernelCorner"/>·cos kx·cos ky,
+	/// the edges' 2·<see cref="KernelEdge"/>·(cos kx + cos ky) and the centre's −1, 0.264 − 0.736 − 1 = −1.472. Used by
+	/// <see cref="SubStepsFor"/>.
+	/// </summary>
+	private const double NinePointLambdaMax = 1.0 + 4.0 * KernelEdge - 4.0 * KernelCorner;
+
+	/// <summary>The most sub-steps <see cref="SubStepsFor"/> gives a dispersive scene: c = ω₀²/n² is below 0.01 there for the highest resonance, so the polarisation's push hardly lowers the permittivity any more.</summary>
+	private const int MaxDispersiveSubSteps = 64;
+
+	/// <summary>
 	/// How far below the hard stability limit (c² * |λmax| &lt;= 4) sub-stepping aims to stay - chosen to give
 	/// roughly the same safety margin the 3x3 kernel already has in practice (its own c² * |λmax| is about 1.8
 	/// at the highest c² the app allows, i.e. about 2.2 times under the limit of 4).
@@ -1055,6 +1518,21 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 	private readonly int _canvasHeight;
 	private readonly bool _openEdges;
 
+	/// <summary>Whether the rim is a perfectly matched layer (<see cref="SceneData.PerfectlyMatched"/>).</summary>
+	private readonly bool _perfectlyMatched;
+
+	/// <summary>The perfectly matched layer's coefficients for the present sub-steps, or null without one.</summary>
+	private PerfectlyMatchedLayer? _layer;
+
+	/// <summary>The layer's ψx and ψy per cell (padded), or null without one.</summary>
+	private float[]? _psiX;
+
+	/// <inheritdoc cref="_psiX"/>
+	private float[]? _psiY;
+
+	/// <summary>The rim's next field of the sub-step in progress, one float per rim cell (<see cref="PerfectlyMatchedLayer.ComputeNext"/>).</summary>
+	private float[]? _layerNext;
+
 	/// <summary>1/<see cref="_subSteps"/>², scaling c² for the shorter sub-step (or exactly 1.0F when _subSteps = 1, a bit-for-bit no-op multiply).</summary>
 	private float _c2Mult;
 
@@ -1078,6 +1556,91 @@ public sealed class WaveSimulator : IWaveEngine, IDisposable
 
 	/// <summary>Per-cell c² = 1/n² (padded; border cells 0).</summary>
 	private readonly float[] _c2;
+
+	/// <summary>Per-cell χ⁽²⁾ (padded), or null for a linear scene; see <see cref="FinishMaterial"/>.</summary>
+	private float[]? _chi2;
+
+	/// <summary>Per-cell χ⁽³⁾ (padded), null exactly when <see cref="_chi2"/> is.</summary>
+	private float[]? _chi3;
+
+	/// <summary>Per-cell Lorentz strength Δε (padded, 0 for a cell without dispersion), or null for a scene without dispersive cells; see <see cref="FinishMaterial"/>.</summary>
+	private float[]? _lorentz;
+
+	/// <summary>Per-cell polarisation P of the present sub-step (padded), null exactly when <see cref="_lorentz"/> is; updated in place by <see cref="LorentzStep"/>.</summary>
+	private float[]? _polar;
+
+	/// <summary>Per-cell polarisation P a sub-step ago, null exactly when <see cref="_lorentz"/> is.</summary>
+	private float[]? _polarPrev;
+
+	/// <summary>Per-cell line of the dispersive cells (padded, 0 none, k the scene's line k − 1; <see cref="SceneData.DispersionCode"/>), null exactly when <see cref="_lorentz"/> is.</summary>
+	private byte[]? _dispersionCode;
+
+	/// <summary>The lines' constants of a sub-step (<see cref="DispersiveMaterial.StepConstants"/>), empty without dispersive cells.</summary>
+	private float[] _dispersionConstants = [];
+
+	/// <summary>The gain cells' state and constants (2026-11-30, <see cref="GainMaterial"/>), or null for a scene without gain cells; see <see cref="FinishMaterial"/>.</summary>
+	private GainState? _gain;
+
+	/// <summary>
+	/// The state of a scene's gain cells, all padded like the field: each cell's medium (0 none), its gain polarisation g now and a
+	/// sub-step ago and its inversion N, updated in place by <see cref="GainStep"/>; the media's constants of a sub-step
+	/// (<see cref="GainMaterial.StepConstants"/>, <see cref="GainMaterial.ConstantCount"/> floats each); the seed of the noise and
+	/// the sub-steps since the reset, which with the cell pick its noise.
+	/// </summary>
+	private sealed class GainState(int cellCount)
+	{
+		public byte[] Code { get; } = new byte[cellCount];
+		public float[] G { get; } = new float[cellCount];
+		public float[] GPrev { get; } = new float[cellCount];
+		/// <summary>The absorption band's polarisation a now and a sub-step ago (stage 2, 2026-12-02), 0 where a medium has no band.</summary>
+		public float[] A { get; } = new float[cellCount];
+		public float[] APrev { get; } = new float[cellCount];
+		/// <summary>The spontaneous emission's polarisation s now and a sub-step ago (2026-12-02), 0 where a medium has no noise.</summary>
+		public float[] S { get; } = new float[cellCount];
+		public float[] SPrev { get; } = new float[cellCount];
+		public float[] Inversion { get; } = new float[cellCount];
+		/// <summary>The dark state's share per cell (stage 3, 2026-12-02).</summary>
+		public float[] Dark { get; } = new float[cellCount];
+		public float[] Constants { get; set; } = [];
+		public uint Seed { get; set; }
+		public uint Tick { get; set; }
+		public int MediaCount { get; set; }
+
+		/// <summary>Back to the start: no polarisation, every gain cell at its medium's steady state without light, inversion and dark share (the pump has run before the light, 2026-12-02; fully inverted before), tick 0.</summary>
+		public void Reset()
+		{
+			Array.Clear(G);
+			Array.Clear(GPrev);
+			Array.Clear(A);
+			Array.Clear(APrev);
+			Array.Clear(S);
+			Array.Clear(SPrev);
+			for (int i = 0; i < Code.Length; i++)
+			{
+				Inversion[i] = StartInversion(Constants, Code[i]);
+				Dark[i] = StartDark(Constants, Code[i]);
+			}
+			Tick = 0U;
+		}
+	}
+
+	/// <summary>The inversion a cell of <paramref name="medium"/> (0 none) starts a run with: its medium's N₀ from the sub-step constants (<see cref="GainMaterial.StepConstants"/>), 0 outside a medium. Every engine's.</summary>
+	/// <param name="constants">The media's constants, <see cref="GainMaterial.ConstantCount"/> each.</param>
+	/// <param name="medium">The cell's medium, 0 for none.</param>
+	internal static float StartInversion(float[] constants, int medium)
+	{
+		int at = (medium - 1) * GainMaterial.ConstantCount + 8;
+		return medium != 0 && at < constants.Length ? constants[at] : 0f;
+	}
+
+	/// <summary>The dark share a cell of <paramref name="medium"/> starts a run with (stage 3): its medium's d₀, 0 outside a medium. Every engine's.</summary>
+	/// <param name="constants">The media's constants, <see cref="GainMaterial.ConstantCount"/> each.</param>
+	/// <param name="medium">The cell's medium, 0 for none.</param>
+	internal static float StartDark(float[] constants, int medium)
+	{
+		int at = (medium - 1) * GainMaterial.ConstantCount + 21;
+		return medium != 0 && at < constants.Length ? constants[at] : 0f;
+	}
 
 	/// <summary>
 	/// Second-stage running average of u² (padded): the 2-stage cascade's internal recursive state (12 dB/octave),

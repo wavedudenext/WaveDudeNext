@@ -67,19 +67,19 @@ param(
 # An example named with -Examples that is not listed here runs whole.
 $cutOffs = @{
 	 3 = 0
-	12 = 0
 	13 = 0
+	14 = 0
 	15 = 0
-	16 = 0
-	18 = 0
+	17 = 0
 	19 = 0
 	20 = 0
-	22 = 0
+	21 = 0
 	23 = 0
+	24 = 0
 	26 = 0
 	27 = 0
 	28 = 0
-	30 = 0
+	29 = 0
 	31 = 0
 }
 $numbers = @($Examples | ForEach-Object { $_ -split "[,; ]+" } | Where-Object { $_ -match "^\d+$" } | ForEach-Object { [int]$_ })

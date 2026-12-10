@@ -17,7 +17,9 @@
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Serialization;
 using NLog;
 using WaveDudeNext.Rendering;
@@ -33,10 +35,10 @@ namespace WaveDudeNext.Model;
 /// <see cref="System.ComponentModel"/> metadata for property grids.
 /// </summary>
 [XmlRoot("Project")]
-public sealed class Project : ObservableObject
+public sealed partial class Project : ObservableObject
 {
-	/// <summary>Format version written to new files; bump when the layout changes incompatibly.</summary>
-	public const int CurrentVersion = 4;
+	/// <summary>Format version written to new files; bump when the layout changes incompatibly. 5 since 2026-12-02: the gain medium became the active medium, its attributes renamed and a lifetime added (<see cref="UpgradeGainMedium"/>); 6 since 2026-12-03: a dispersion is given by a coefficient instead of a second point, and the default reference level is 100 (<see cref="UpgradeDispersion"/>).</summary>
+	public const int CurrentVersion = 6;
 
 	private int _version = CurrentVersion;
 	private int _seed = NewSeed();
@@ -48,6 +50,7 @@ public sealed class Project : ObservableObject
 	private ObservableCollection<OpticalPart> _parts = new();
 	private ObservableCollection<Probe> _probes = new();
 	private ObservableCollection<ColorScheme> _colorSchemes = new();
+	private ObservableCollection<ItemGroup> _groups = new();
 	/// <summary>Each project scheme's last known name, so a rename can repoint the layers that referred to the old one.</summary>
 	private readonly Dictionary<ColorScheme, string> _schemeNames = new();
 
@@ -55,6 +58,8 @@ public sealed class Project : ObservableObject
 	public Project()
 	{
 		HookSchemes(_colorSchemes);
+		HookGroups(_groups);
+		HookMembers();
 	}
 
 	private static readonly ILogger Logger = LogManager.GetLogger(typeof(Project).FullName!);
@@ -165,7 +170,13 @@ public sealed class Project : ObservableObject
 	public ObservableCollection<Source> Sources
 	{
 		get => _sources;
-		set => SetProperty(ref _sources, value);
+		set
+		{
+			if (SetProperty(ref _sources, value))
+			{
+				HookMembers();
+			}
+		}
 	}
 
 	/// <summary>
@@ -190,6 +201,7 @@ public sealed class Project : ObservableObject
 	[XmlElement("Diffuser", typeof(DiffuserPart))]
 	[XmlElement("InterferenceFilter", typeof(InterferenceFilterPart))]
 	[XmlElement("SimpleGrating", typeof(SimpleGratingPart))]
+	[XmlElement("MultiSlit", typeof(MultiSlitPart))]
 	[XmlElement("FacettedGrating", typeof(FacettedGratingPart))]
 	[XmlElement("MetaLens", typeof(MetaLensPart))]
 	[XmlElement("MetaPrism", typeof(MetaPrismPart))]
@@ -199,7 +211,13 @@ public sealed class Project : ObservableObject
 	public ObservableCollection<OpticalPart> Parts
 	{
 		get => _parts;
-		set => SetProperty(ref _parts, value);
+		set
+		{
+			if (SetProperty(ref _parts, value))
+			{
+				HookMembers();
+			}
+		}
 	}
 
 	/// <summary>
@@ -211,7 +229,34 @@ public sealed class Project : ObservableObject
 	public ObservableCollection<Probe> Probes
 	{
 		get => _probes;
-		set => SetProperty(ref _probes, value);
+		set
+		{
+			if (SetProperty(ref _probes, value))
+			{
+				HookMembers();
+			}
+		}
+	}
+
+	/// <summary>
+	/// The groups of sources, parts and probes (2026-12-08, Jeroen's request), in the order they appear in the project tree.
+	/// The members name their group (<see cref="IGroupMember.Group"/>); a group holds its name, centre and rotation. Observable;
+	/// always present, empty in a new project.
+	/// </summary>
+	[XmlElement("Group")]
+	[Browsable(false)]
+	public ObservableCollection<ItemGroup> Groups
+	{
+		get => _groups;
+		set
+		{
+			ObservableCollection<ItemGroup> old = _groups;
+			if (SetProperty(ref _groups, value))
+			{
+				UnhookGroups(old);
+				HookGroups(value);
+			}
+		}
 	}
 
 	/// <summary>
@@ -404,6 +449,69 @@ public sealed class Project : ObservableObject
 		return part;
 	}
 
+	/// <summary>
+	/// Appends a new mirror (2026-12-02, the Add part menus' Mirror entry): a <see cref="LensPart"/> prepared by
+	/// <see cref="LensPart.PrepareMirror"/>, named "Mirror n" with the first free n, centred on canvas pixel (<paramref name="x"/>,
+	/// <paramref name="y"/>) as <see cref="AddPart(Type, int, int)"/> does.
+	/// </summary>
+	public LensPart AddMirror(int x, int y)
+	{
+		var mirror = new LensPart();
+		mirror.PrepareMirror();
+		mirror.Name = NumberedName(LensPart.MirrorName(mirror.NameStem, true), Parts.Select(p => p.Name));
+		mirror.X = x;
+		mirror.Y = y;
+		Parts.Add(mirror);
+		return mirror;
+	}
+
+	/// <summary>
+	/// Appends a new part of a <see cref="PartPreset"/> (the Add part menus' entries that are no kind of their own), centred on
+	/// canvas pixel (<paramref name="x"/>, <paramref name="y"/>) as <see cref="AddPart(Type, int, int)"/> does: a mirror
+	/// (<see cref="AddMirror"/>), or a new rectangle with its material set (2026-12-03, Jeroen's request): an active medium with
+	/// the gain medium's, the fluorescent dye's or the saturable absorber's settings, or a second-order nonlinearity; named by
+	/// what it is ("Laser gain medium 1", "Non-linear material 1", "Fluorescent object 1", "Saturable absorber 1").
+	/// </summary>
+	public OpticalPart AddPart(PartPreset preset, int x, int y)
+	{
+		if (preset == PartPreset.Mirror)
+		{
+			return AddMirror(x, y);
+		}
+		var part = new RectanglePart();
+		part.PrepareNew();
+		string stem;
+		switch (preset)
+		{
+			case PartPreset.NonlinearMaterial:
+				part.Nonlinearity = Nonlinearity.SecondOrder;
+				stem = "Non-linear material";
+				break;
+			case PartPreset.GainMedium:
+				part.ActiveMedium = true;
+				part.Preset = ActiveMediumPreset.GainMedium;
+				stem = "Laser gain medium";
+				break;
+			case PartPreset.Fluorescent:
+				part.ActiveMedium = true;
+				part.Preset = ActiveMediumPreset.Fluorescent;
+				stem = "Fluorescent object";
+				break;
+			case PartPreset.SaturableAbsorber:
+				part.ActiveMedium = true;
+				part.Preset = ActiveMediumPreset.SaturableAbsorber;
+				stem = "Saturable absorber";
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(preset), preset, null);
+		}
+		part.Name = NumberedName(stem, Parts.Select(p => p.Name));
+		part.X = x;
+		part.Y = y;
+		Parts.Add(part);
+		return part;
+	}
+
 	/// <summary>Appends a new part of type <typeparamref name="T"/> as <see cref="AddPart(Type)"/> does, and returns it.</summary>
 	public T AddPart<T>() where T : OpticalPart, new() => (T)AddPart(typeof(T));
 
@@ -423,7 +531,24 @@ public sealed class Project : ObservableObject
 	{
 		string stem = detector == ProbeDetector.Standard ? "Probe" : "Detector";
 		var probe = new Probe { Name = NumberedName(stem, Probes.Select(p => p.Name)), AX = x, AY = y, BX = x + 100, BY = y, Detector = detector };
+		if (detector == ProbeDetector.Correlation)
+		{
+			// a new correlation detector's value axis fixed from 0 to 3 (2026-12-01, Jeroen's choice): g(2) of classical light lies
+			// between 1 and 2 at τ = 0, so bars of one run can be read against another's; set on a new detector only, so a saved
+			// one keeps its own axis
+			probe.AutoScaleY = false;
+			probe.YMin = 0.0;
+			probe.YMax = 3.0;
+		}
 		Probes.Add(probe);
+		return probe;
+	}
+
+	/// <summary>Appends a new standard probe of <paramref name="preset"/> at (<paramref name="x"/>, <paramref name="y"/>) as <see cref="AddProbe(int, int, ProbeDetector)"/> does (2026-12-01), and returns it.</summary>
+	public Probe AddProbe(int x, int y, ProbePreset preset)
+	{
+		Probe probe = AddProbe(x, y, ProbeDetector.Standard);
+		probe.Apply(preset);
 		return probe;
 	}
 
@@ -566,6 +691,97 @@ public sealed class Project : ObservableObject
 		Save(stream);
 	}
 
+	/// <summary>The gain medium's attributes of a file before version 5 and the names they have since (2026-12-02, the active medium).</summary>
+	private static readonly (string Old, string New)[] GainRenames =
+	[
+		("GainMedium", "ActiveMedium"),
+		("GainCentre", "EmissionCentre"),
+		("GainBandwidth", "EmissionBandwidth"),
+		("SmallSignalGain", "EmissionGain"),
+		("GainNoise", "SpontaneousEmission"),
+	];
+
+	/// <summary>
+	/// A document of a file before version 5 brought to the active medium (2026-12-02, Jeroen's choice to convert): the gain
+	/// medium's attributes renamed (<see cref="GainRenames"/>), and a part that was a gain medium given the longest lifetime
+	/// (<see cref="GainSettings.MaxLifetime"/>) in a four-level scheme, the default, so it stays what it was: fully inverted
+	/// without light, recovering at its pump rate, its saturation and gain as before. Done on the document, before it is read,
+	/// since the old names no longer have properties. Returns whether anything was changed.
+	/// </summary>
+	private static bool UpgradeGainMedium(XDocument document)
+	{
+		bool changed = false;
+		foreach (XElement element in document.Root?.Elements() ?? [])
+		{
+			foreach ((string old, string renamed) in GainRenames)
+			{
+				if (element.Attribute(old) is { } attribute)
+				{
+					attribute.Remove();
+					element.SetAttributeValue(renamed, attribute.Value);
+					changed = true;
+				}
+			}
+			if ((string?)element.Attribute("ActiveMedium") == "true" && element.Attribute("Lifetime") == null)
+			{
+				element.SetAttributeValue("Lifetime", GainSettings.MaxLifetime.ToString("R", CultureInfo.InvariantCulture));
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	/// <summary>
+	/// A document of a file before version 6 brought to the dispersion coefficient (2026-12-03, Jeroen's design): a part with a
+	/// dispersive glass gets the coefficient of the line its two points gave (<see cref="DispersionSettings.CoefficientOfTwoPoints"/>,
+	/// the same lossless line), and the reference level it meant where it named none (20, the default then); every part's second
+	/// index and second level go. Done on the document, before it is read, since the old names no longer have properties. Returns
+	/// whether anything was changed.
+	/// </summary>
+	private static bool UpgradeDispersion(XDocument document)
+	{
+		static double Read(XElement element, string name, double fallback) =>
+			double.TryParse((string?)element.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : fallback;
+		bool changed = false;
+		foreach (XElement element in document.Root?.Elements() ?? [])
+		{
+			if ((string?)element.Attribute("Dispersive") == "true")
+			{
+				double index = Read(element, "RefractiveIndex", ShapePart.DefaultIndex);
+				double level = Read(element, "ReferenceLevel", DispersionSettings.Version5ReferenceLevel);
+				double coefficient = DispersionSettings.CoefficientOfTwoPoints(index, level, Read(element, "SecondIndex", 1.65), Read(element, "SecondLevel", 200));
+				element.SetAttributeValue("ReferenceLevel", level.ToString("R", CultureInfo.InvariantCulture));
+				element.SetAttributeValue("DispersionCoefficient", coefficient.ToString("R", CultureInfo.InvariantCulture));
+				changed = true;
+			}
+			foreach (string name in (string[])["SecondIndex", "SecondLevel"])
+			{
+				if (element.Attribute(name) is { } attribute)
+				{
+					attribute.Remove();
+					changed = true;
+				}
+			}
+		}
+		return changed;
+	}
+
+	/// <summary>The format version a project file's root names (its Version attribute), or <see cref="CurrentVersion"/> when it names none or cannot be read so far.</summary>
+	private static int VersionOf(byte[] bytes)
+	{
+		try
+		{
+			using var reader = XmlReader.Create(new MemoryStream(bytes), ReaderSettings);
+			return reader.MoveToContent() == XmlNodeType.Element && int.TryParse(reader.GetAttribute("Version"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version)
+				? version : CurrentVersion;
+		}
+		catch (XmlException)
+		{
+			// the serializer reads it next and reports what is wrong with it
+			return CurrentVersion;
+		}
+	}
+
 	/// <summary>
 	/// Reads a project written by <see cref="Save(Stream)"/>. Values are clamped into range and
 	/// the source emitters are generated from the settings and the seed.
@@ -573,8 +789,30 @@ public sealed class Project : ObservableObject
 	/// <exception cref="InvalidOperationException">The stream does not hold a project document.</exception>
 	public static Project Load(Stream stream)
 	{
-		using var reader = XmlReader.Create(stream, ReaderSettings);
-		if (Serializer.Deserialize(reader) is not Project project)
+		// a file before version 5 is brought to the active medium first (UpgradeGainMedium), one before version 6 to the dispersion
+		// coefficient (UpgradeDispersion), the document rewritten and read again by an ordinary reader: XDocument's own reader
+		// cannot read the scene image's base64
+		using var copy = new MemoryStream();
+		stream.CopyTo(copy);
+		byte[] bytes = copy.ToArray();
+		int fileVersion = VersionOf(bytes);
+		if (fileVersion < 6)
+		{
+			XDocument document;
+			using (var reader = XmlReader.Create(new MemoryStream(bytes), ReaderSettings))
+			{
+				document = XDocument.Load(reader);
+			}
+			bool gainChanged = fileVersion < 5 && UpgradeGainMedium(document);
+			if (UpgradeDispersion(document) | gainChanged)
+			{
+				using var rewritten = new MemoryStream();
+				document.Save(rewritten);
+				bytes = rewritten.ToArray();
+			}
+		}
+		using var serialized = XmlReader.Create(new MemoryStream(bytes), ReaderSettings);
+		if (Serializer.Deserialize(serialized) is not Project project)
 		{
 			throw new InvalidOperationException("The document is not a WaveDude Next project.");
 		}
@@ -654,6 +892,14 @@ public sealed class Project : ObservableObject
 		foreach (Probe probe in Probes)
 		{
 			probe.Normalize();
+		}
+		foreach (ItemGroup group in Groups)
+		{
+			group.Normalize();
+			if (group.Name.Length == 0)
+			{
+				group.Name = NumberedName("Group", Groups.Select(g => g.Name));
+			}
 		}
 		foreach (ColorScheme scheme in ColorSchemes)
 		{

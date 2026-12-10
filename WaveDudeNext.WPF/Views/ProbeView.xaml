@@ -22,11 +22,14 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:WaveDudeNext.WPF.Controls"
              xmlns:meta="clr-namespace:WaveDudeNext.WPF.Markup"
+             xmlns:panes="clr-namespace:WaveDudeNext.WPF.Panes"
              xmlns:converters="clr-namespace:WaveDudeNext.WPF.Converters"
-             xmlns:model="clr-namespace:WaveDudeNext.Model;assembly=WaveDudeNext">
+             xmlns:model="clr-namespace:WaveDudeNext.Model;assembly=WaveDudeNext"
+             xmlns:ui="clr-namespace:WaveDudeNext.UI;assembly=WaveDudeNext.UI">
 
 	<UserControl.Resources>
 		<converters:MeasurementsForLayerConverter x:Key="MeasurementsForLayer" />
+		<BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 		<!-- point B only applies to a line probe -->
 		<Style x:Key="LineOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource {x:Type controls:NumberBox}}">
 			<Style.Triggers>
@@ -64,7 +67,16 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<Style x:Key="DetectorOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource {x:Type controls:NumberBox}}">
 			<Setter Property="IsEnabled" Value="False" />
 			<Style.Triggers>
-				<DataTrigger Binding="{Binding IsDetector}" Value="True">
+				<DataTrigger Binding="{Binding UsesSensitivity}" Value="True">
+					<Setter Property="IsEnabled" Value="True" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<!-- the correlation detector's delays and intensity window (2026-12-01) -->
+		<Style x:Key="CorrelationOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource {x:Type controls:NumberBox}}">
+			<Setter Property="IsEnabled" Value="False" />
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding IsCorrelation}" Value="True">
 					<Setter Property="IsEnabled" Value="True" />
 				</DataTrigger>
 			</Style.Triggers>
@@ -78,11 +90,20 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				</DataTrigger>
 			</Style.Triggers>
 		</Style>
-		<!-- a logarithmic value axis only on the intensity layer (the field's amplitude changes sign), the decades only with it -->
+		<!-- a logarithmic value axis only on the intensity layer or for a spectrum (the field's amplitude changes sign), the decades only with it -->
 		<Style x:Key="IntensityOnlyCombo" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource EnumComboBox}">
 			<Style.Triggers>
-				<DataTrigger Binding="{Binding Layer}" Value="Field">
+				<DataTrigger Binding="{Binding AllowsLogarithmic}" Value="False">
 					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<!-- the spectrum's time constant and frequency range (2026-11-19) only with it -->
+		<Style x:Key="SpectrumOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource {x:Type controls:NumberBox}}">
+			<Setter Property="IsEnabled" Value="False" />
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding ShowsSpectrum}" Value="True">
+					<Setter Property="IsEnabled" Value="True" />
 				</DataTrigger>
 			</Style.Triggers>
 		</Style>
@@ -107,48 +128,31 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionGeneral}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Name}" />
-				<TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="{meta:Hint model:Probe.Name}" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+			<StackPanel controls:FormSection.Key="SectionGeneral">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Name}" />
+					<TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="{meta:Hint model:Probe.Name}" />
 
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.Active}"
-				          IsChecked="{Binding Active}" ToolTip="{meta:Hint model:Probe.Active}" AutomationProperties.AutomationId="ProbeActive" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.Active}"
+					          IsChecked="{Binding Active}" ToolTip="{meta:Hint model:Probe.Active}" AutomationProperties.AutomationId="ProbeActive" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.StartAfter}" />
-				<controls:NumberBox Text="{Binding StartAfter}" Minimum="0" ToolTip="{meta:Hint model:Probe.StartAfter}" />
-			</controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Group}" />
+					<ComboBox ItemsSource="{Binding Project.Groups, RelativeSource={RelativeSource AncestorType={x:Type panes:PropertiesPane}}, Converter={StaticResource GroupChoices}}"
+					          SelectedValuePath="Name" SelectedValue="{Binding Group}" ItemTemplate="{StaticResource GroupChoiceTemplate}"
+					          ToolTip="{meta:Hint model:Probe.Group}" AutomationProperties.AutomationId="ProbeGroup" />
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionMeasurement}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Detector}" />
-				<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:ProbeDetector}"
-				          SelectedItem="{Binding Detector}" ToolTip="{meta:Hint model:Probe.Detector}" AutomationProperties.AutomationId="ProbeDetector" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.StartAfter}" />
+					<controls:NumberBox Text="{Binding StartAfter}" Minimum="0" ToolTip="{meta:Hint model:Probe.StartAfter}" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Sensitivity}" />
-				<controls:NumberBox Style="{StaticResource DetectorOnly}" Text="{Binding Sensitivity}" Minimum="0" Maximum="1000000" DragStep="0.5" Decimals="2"
-				                    ToolTip="{meta:Hint model:Probe.Sensitivity}" AutomationProperties.AutomationId="ProbeSensitivity" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BinSize}" />
-				<controls:NumberBox Style="{StaticResource ImagingOnly}" Text="{Binding BinSize}" Minimum="1" Maximum="20"
-				                    ToolTip="{meta:Hint model:Probe.BinSize}" AutomationProperties.AutomationId="ProbeBinSize" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Layer}" />
-				<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeLayer}"
-				          SelectedItem="{Binding Layer}" ToolTip="{meta:Hint model:Probe.Layer}" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Measurement}" />
-				<!-- only the measurements the layer offers: amplitude for the field, value / integrated value for the intensity -->
-				<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{Binding Layer, Converter={StaticResource MeasurementsForLayer}}"
-				          SelectedItem="{Binding Measurement}" ToolTip="{meta:Hint model:Probe.Measurement}" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Kind}" />
-				<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeKind}"
-				          SelectedItem="{Binding Kind}" ToolTip="{meta:Hint model:Probe.Kind}" />
-			</controls:FormPanel>
-
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionPosition}" />
-			<controls:FormPanel>
+			<!-- the position under a header that folds (2026-12-01, Jeroen's request, as a part's Size and position): one state for
+			     every probe, closed at each start -->
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionPosition}" ToolTip="{DynamicResource TipProbePosition}"
+			              IsChecked="{Binding Source={x:Static ui:Settings.Default}, Path=ProbePositionExpanded, Mode=TwoWay}"
+			              AutomationProperties.Name="{DynamicResource TipProbePosition}" AutomationProperties.AutomationId="ProbePositionToggle" />
+			<controls:FormPanel Visibility="{Binding Source={x:Static ui:Settings.Default}, Path=ProbePositionExpanded, Converter={StaticResource BoolToVisibility}}">
 				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.AX}" />
 				<controls:NumberBox Text="{Binding AX}" Minimum="0" ToolTip="{meta:Hint model:Probe.AX}" />
 
@@ -162,52 +166,127 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				<controls:NumberBox Style="{StaticResource LineOnly}" Text="{Binding BY}" Minimum="0" ToolTip="{meta:Hint model:Probe.BY}" />
 			</controls:FormPanel>
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionGraph}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxSize}" />
-				<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:ProbeBoxSize}"
-				          SelectedItem="{Binding BoxSize}" ToolTip="{meta:Hint model:Probe.BoxSize}" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionMeasurement}" controls:FormSection.Key="SectionMeasurement" AutomationProperties.AutomationId="Section:SectionMeasurement" />
+			<StackPanel controls:FormSection.Key="SectionMeasurement">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Detector}" />
+					<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:ProbeDetector}"
+					          SelectedItem="{Binding Detector}" ToolTip="{meta:Hint model:Probe.Detector}" AutomationProperties.AutomationId="ProbeDetector" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxX}" />
-				<controls:NumberBox Text="{Binding BoxX}" Minimum="0" ToolTip="{meta:Hint model:Probe.BoxX}" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Sensitivity}" />
+					<controls:NumberBox Style="{StaticResource DetectorOnly}" Text="{Binding Sensitivity}" Minimum="0" Maximum="1000000" DragStep="0.5" Decimals="2"
+					                    ToolTip="{meta:Hint model:Probe.Sensitivity}" AutomationProperties.AutomationId="ProbeSensitivity" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxY}" />
-				<controls:NumberBox Text="{Binding BoxY}" Minimum="0" ToolTip="{meta:Hint model:Probe.BoxY}" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BinSize}" />
+					<controls:NumberBox Style="{StaticResource ImagingOnly}" Text="{Binding BinSize}" Minimum="1" Maximum="20"
+					                    ToolTip="{meta:Hint model:Probe.BinSize}" AutomationProperties.AutomationId="ProbeBinSize" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxWidth}" />
-				<controls:NumberBox Style="{StaticResource CustomSizeOnly}" Text="{Binding BoxWidth}" Minimum="60" Maximum="4096" Increment="10" ToolTip="{meta:Hint model:Probe.BoxWidth}" />
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.CorrelationMode}" />
+				<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:CorrelationMode}" SelectedItem="{Binding CorrelationMode}" IsEnabled="{Binding IsCorrelation}"
+				          ToolTip="{meta:Hint model:Probe.CorrelationMode}" AutomationProperties.AutomationId="ProbeCorrelationMode" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxHeight}" />
-				<controls:NumberBox Style="{StaticResource CustomSizeOnly}" Text="{Binding BoxHeight}" Minimum="30" Maximum="4096" Increment="10" ToolTip="{meta:Hint model:Probe.BoxHeight}" />
-			</controls:FormPanel>
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.CorrelationRange}" />
+				<controls:NumberBox Style="{StaticResource CorrelationOnly}" Text="{Binding CorrelationRange}" Minimum="1" Maximum="5000" Increment="10"
+				                    ToolTip="{meta:Hint model:Probe.CorrelationRange}" AutomationProperties.AutomationId="ProbeCorrelationRange" />
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionAxes}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.ScaleMode}" />
-				<ComboBox Style="{StaticResource SeriesOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeScaleMode}"
-				          SelectedItem="{Binding ScaleMode}" ToolTip="{meta:Hint model:Probe.ScaleMode}" AutomationProperties.AutomationId="ProbeScaleMode" />
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.CorrelationBin}" />
+				<controls:NumberBox Style="{StaticResource CorrelationOnly}" Text="{Binding CorrelationBin}" Minimum="1" Maximum="{Binding CorrelationRange}"
+				                    ToolTip="{meta:Hint model:Probe.CorrelationBin}" AutomationProperties.AutomationId="ProbeCorrelationBin" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Window}" />
-				<controls:NumberBox Text="{Binding Window}" Minimum="10" Maximum="1000000" Increment="10" ToolTip="{meta:Hint model:Probe.Window}" />
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.IntensityWindow}" />
+				<controls:NumberBox Style="{StaticResource CorrelationOnly}" Text="{Binding IntensityWindow}" Minimum="1" Maximum="10000"
+				                    ToolTip="{meta:Hint model:Probe.IntensityWindow}" AutomationProperties.AutomationId="ProbeIntensityWindow" />
 
-				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource SeriesOnlyCheck}" Content="{meta:Label model:Probe.AutoScaleX}"
-				          IsChecked="{Binding AutoScaleX}" ToolTip="{meta:Hint model:Probe.AutoScaleX}" AutomationProperties.AutomationId="ProbeAutoScaleX" />
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.AutoScaleY}"
-				          IsChecked="{Binding AutoScaleY}" ToolTip="{meta:Hint model:Probe.AutoScaleY}" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Layer}" />
+					<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeLayer}"
+					          SelectedItem="{Binding Layer}" ToolTip="{meta:Hint model:Probe.Layer}" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YScale}" />
-				<ComboBox Style="{StaticResource IntensityOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeValueScale}"
-				          SelectedItem="{Binding YScale}" ToolTip="{meta:Hint model:Probe.YScale}" AutomationProperties.AutomationId="ProbeYScale" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Measurement}" />
+					<!-- only the measurements the layer offers: amplitude for the field, value / integrated value for the intensity -->
+					<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{Binding Layer, Converter={StaticResource MeasurementsForLayer}}"
+					          SelectedItem="{Binding Measurement}" ToolTip="{meta:Hint model:Probe.Measurement}" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Decades}" />
-				<controls:NumberBox Style="{StaticResource LogarithmicOnly}" Text="{Binding Decades}" Minimum="1" Maximum="12" ToolTip="{meta:Hint model:Probe.Decades}" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Kind}" />
+					<ComboBox Style="{StaticResource StandardOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeKind}"
+					          SelectedItem="{Binding Kind}" ToolTip="{meta:Hint model:Probe.Kind}" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YMin}" />
-				<controls:NumberBox Text="{Binding YMin}" Increment="0.1" ToolTip="{meta:Hint model:Probe.YMin}" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionGraph}" controls:FormSection.Key="SectionGraph" AutomationProperties.AutomationId="Section:SectionGraph" />
+			<StackPanel controls:FormSection.Key="SectionGraph">
+				<controls:FormPanel>
+					<!-- the spectrum (2026-11-19) is a view of a series: not of a line probe's profile -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Graph}" />
+					<ComboBox Style="{StaticResource SeriesOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeGraphKind}"
+					          SelectedItem="{Binding Graph}" ToolTip="{meta:Hint model:Probe.Graph}" AutomationProperties.AutomationId="ProbeGraph" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YMax}" />
-				<controls:NumberBox Text="{Binding YMax}" Increment="0.1" ToolTip="{meta:Hint model:Probe.YMax}" />
-			</controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.TimeConstant}" />
+					<controls:NumberBox Style="{StaticResource SpectrumOnly}" Text="{Binding TimeConstant}" Minimum="10" Maximum="100000" Increment="10"
+					                    ToolTip="{meta:Hint model:Probe.TimeConstant}" AutomationProperties.AutomationId="ProbeTimeConstant" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.MaxFrequency}" />
+					<controls:NumberBox Style="{StaticResource SpectrumOnly}" Text="{Binding MaxFrequency}" Minimum="1" Maximum="5000" Increment="5"
+					                    ToolTip="{meta:Hint model:Probe.MaxFrequency}" AutomationProperties.AutomationId="ProbeMaxFrequency" />
+
+					<!-- the averaged spectrum and the smoothing of a curve (2026-12-03) -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.AverageSpectrum}" IsEnabled="{Binding ShowsSpectrum}"
+					          IsChecked="{Binding AverageSpectrum}" ToolTip="{meta:Hint model:Probe.AverageSpectrum}" AutomationProperties.AutomationId="ProbeAverageSpectrum" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Smoothing}" />
+					<controls:NumberBox Text="{Binding Smoothing}" Minimum="0" Maximum="1000" DragStep="0.5" Decimals="1" IsEnabled="{Binding CanSmooth}"
+					                    ToolTip="{meta:Hint model:Probe.Smoothing}" AutomationProperties.AutomationId="ProbeSmoothing" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxSize}" />
+					<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:ProbeBoxSize}"
+					          SelectedItem="{Binding BoxSize}" ToolTip="{meta:Hint model:Probe.BoxSize}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxX}" />
+					<controls:NumberBox Text="{Binding BoxX}" Minimum="0" ToolTip="{meta:Hint model:Probe.BoxX}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxY}" />
+					<controls:NumberBox Text="{Binding BoxY}" Minimum="0" ToolTip="{meta:Hint model:Probe.BoxY}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxWidth}" />
+					<controls:NumberBox Style="{StaticResource CustomSizeOnly}" Text="{Binding BoxWidth}" Minimum="60" Maximum="4096" Increment="10" ToolTip="{meta:Hint model:Probe.BoxWidth}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.BoxHeight}" />
+					<controls:NumberBox Style="{StaticResource CustomSizeOnly}" Text="{Binding BoxHeight}" Minimum="30" Maximum="4096" Increment="10" ToolTip="{meta:Hint model:Probe.BoxHeight}" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionAxes}" controls:FormSection.Key="SectionAxes" AutomationProperties.AutomationId="Section:SectionAxes" />
+			<StackPanel controls:FormSection.Key="SectionAxes">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.ScaleMode}" />
+					<ComboBox Style="{StaticResource SeriesOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeScaleMode}"
+					          SelectedItem="{Binding ScaleMode}" ToolTip="{meta:Hint model:Probe.ScaleMode}" AutomationProperties.AutomationId="ProbeScaleMode" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Window}" />
+					<controls:NumberBox Text="{Binding Window}" Minimum="10" Maximum="1000000" Increment="10" ToolTip="{meta:Hint model:Probe.Window}" />
+
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource SeriesOnlyCheck}" Content="{meta:Label model:Probe.AutoScaleX}"
+					          IsChecked="{Binding AutoScaleX}" ToolTip="{meta:Hint model:Probe.AutoScaleX}" AutomationProperties.AutomationId="ProbeAutoScaleX" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.AutoScaleY}"
+					          IsChecked="{Binding AutoScaleY}" ToolTip="{meta:Hint model:Probe.AutoScaleY}" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.ShowXAxisTitle}"
+					          IsChecked="{Binding ShowXAxisTitle}" ToolTip="{meta:Hint model:Probe.ShowXAxisTitle}" AutomationProperties.AutomationId="ProbeShowXAxisTitle" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Probe.ShowYAxisTitle}"
+					          IsChecked="{Binding ShowYAxisTitle}" ToolTip="{meta:Hint model:Probe.ShowYAxisTitle}" AutomationProperties.AutomationId="ProbeShowYAxisTitle" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YScale}" />
+					<ComboBox Style="{StaticResource IntensityOnlyCombo}" ItemsSource="{meta:EnumValues model:ProbeValueScale}"
+					          SelectedItem="{Binding YScale}" ToolTip="{meta:Hint model:Probe.YScale}" AutomationProperties.AutomationId="ProbeYScale" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.Decades}" />
+					<controls:NumberBox Style="{StaticResource LogarithmicOnly}" Text="{Binding Decades}" Minimum="1" Maximum="12" ToolTip="{meta:Hint model:Probe.Decades}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YMin}" />
+					<controls:NumberBox Text="{Binding YMin}" Increment="0.1" ToolTip="{meta:Hint model:Probe.YMin}" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.YMax}" />
+					<controls:NumberBox Text="{Binding YMax}" Increment="0.1" ToolTip="{meta:Hint model:Probe.YMax}" />
+				</controls:FormPanel>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

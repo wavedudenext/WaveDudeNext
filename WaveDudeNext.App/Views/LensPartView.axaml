@@ -37,73 +37,128 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<StackPanel Margin="8">
 			<views:PartCommonView />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionMaterial}" />
-			<controls:FormPanel>
-				<!-- the box toggles the flag through its binding, then its click renames the part to match (Lens 1 to Mirror 1 and back) -->
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.Mirror}" Click="OnMirrorToggled"
-				          IsChecked="{Binding Mirror}" ToolTip.Tip="{meta:Hint model:LensPart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<!-- the diameter and the centre thickness head the shape (2026-12-02, Jeroen's request), not the size and position -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Diameter}" />
+					<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
 
-				<!-- a mirror has no index, no coating and no absorption -->
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.RefractiveIndex}" />
-				<controls:NumberBox Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" IsEnabled="{Binding !Mirror}"
-				                    ToolTip.Tip="{meta:Hint model:LensPart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Thickness}" />
+					<controls:NumberBox Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:LensPart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Coating}" />
-				<controls:NumberBox Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="50" IsEnabled="{Binding !Mirror}"
-				                    ToolTip.Tip="{meta:Hint model:LensPart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+					<!-- the lens's state in one box: on for a diverging lens; ticking it flips both radii -->
+					<!-- the Concave box is the lens's alone: a Fresnel lens's surfaces are hollowed by a negative radius (the WPF head's ConcaveBox) -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.IsConcave}" IsVisible="{Binding !$parent[views:LensPartView].ZonesShown}"
+					          IsChecked="{Binding IsConcave}" ToolTip.Tip="{meta:Hint model:LensPart.IsConcave}" AutomationProperties.AutomationId="PartConcave" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
-				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}" IsEnabled="{Binding !Mirror}"
-				          ToolTip.Tip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
+					<!-- each surface's radius with its conic constant (2026-12-02, Jeroen's request): 0 a sphere, −1 a parabola -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.R1}" />
+					<controls:NumberBox Text="{Binding R1, UpdateSourceTrigger=LostFocus}" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.R1}" AutomationProperties.AutomationId="PartR1" />
 
-				<!-- the faces: the first surface is the front, the second the back, the rim the sides -->
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.FrontCoated}" IsEnabled="{Binding !Mirror}"
-				          IsChecked="{Binding FrontCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.BackCoated}" IsEnabled="{Binding !Mirror}"
-				          IsChecked="{Binding BackCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.SidesCoated}" IsEnabled="{Binding !Mirror}"
-				          IsChecked="{Binding SidesCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Conic1}" />
+					<controls:NumberBox Text="{Binding Conic1, UpdateSourceTrigger=LostFocus}" Minimum="-100" Maximum="100" Increment="0.1" ToolTip.Tip="{meta:Hint model:LensPart.Conic1}" AutomationProperties.AutomationId="PartConic1" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Absorption}" />
-				<controls:NumberBox Text="{Binding Absorption, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="255" Increment="5" IsEnabled="{Binding !Mirror}"
-				                    ToolTip.Tip="{meta:Hint model:LensPart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.R2}" />
+					<controls:NumberBox Text="{Binding R2, UpdateSourceTrigger=LostFocus}" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.R2}" AutomationProperties.AutomationId="PartR2" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.AbsorptionRamp}" />
-				<controls:NumberBox Text="{Binding AbsorptionRamp, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="400" Increment="5" IsEnabled="{Binding !Mirror}"
-				                    ToolTip.Tip="{meta:Hint model:LensPart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Conic2}" />
+					<controls:NumberBox Text="{Binding Conic2, UpdateSourceTrigger=LostFocus}" Minimum="-100" Maximum="100" Increment="0.1" ToolTip.Tip="{meta:Hint model:LensPart.Conic2}" AutomationProperties.AutomationId="PartConic2" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Diameter}" />
-				<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
+					<!-- a Fresnel lens's zones (2026-12-01, the WPF head's ZonesRow, missing here until then): shown only where the
+					     Fresnel lens's template sets ZonesShown; bound by name, since a plain lens has no such properties -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:FresnelLensPart.Zones}" IsVisible="{Binding $parent[views:LensPartView].ZonesShown}" />
+					<controls:NumberBox Text="{ReflectionBinding Zones, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100" IsVisible="{Binding $parent[views:LensPartView].ZonesShown}"
+					                    ToolTip.Tip="{meta:Hint model:FresnelLensPart.Zones}" AutomationProperties.AutomationId="PartZones" />
 
-				<!-- the lens's state in one box: on for a diverging lens; ticking it flips both radii -->
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.IsConcave}"
-				          IsChecked="{Binding IsConcave}" ToolTip.Tip="{meta:Hint model:LensPart.IsConcave}" AutomationProperties.AutomationId="PartConcave" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:FresnelLensPart.Division}" IsVisible="{Binding $parent[views:LensPartView].ZonesShown}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:ZoneDivision}" SelectedItem="{ReflectionBinding Division}"
+					          IsVisible="{Binding $parent[views:LensPartView].ZonesShown}" ToolTip.Tip="{meta:Hint model:FresnelLensPart.Division}" AutomationProperties.AutomationId="PartZoneDivision" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.R1}" />
-				<controls:NumberBox Text="{Binding R1, UpdateSourceTrigger=LostFocus}" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.R1}" AutomationProperties.AutomationId="PartR1" />
+					<!-- read-only: what the radii leave at the rim; 0 when the surfaces meet there -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelEdgeThickness}" />
+					<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipEdgeThickness}" AutomationProperties.AutomationId="PartEdgeThickness">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource EdgeThickness}">
+								<Binding Path="Diameter" />
+								<Binding Path="Thickness" />
+								<Binding Path="R1" />
+								<Binding Path="R2" />
+								<Binding Path="ZoneCount" />
+								<Binding Path="ZoneDivision" />
+								<Binding Path="Conic1" />
+								<Binding Path="Conic2" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.R2}" />
-				<controls:NumberBox Text="{Binding R2, UpdateSourceTrigger=LostFocus}" Increment="10" ToolTip.Tip="{meta:Hint model:LensPart.R2}" AutomationProperties.AutomationId="PartR2" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionMaterial}" controls:FormSection.Key="SectionMaterial" AutomationProperties.AutomationId="Section:SectionMaterial" />
+			<StackPanel controls:FormSection.Key="SectionMaterial">
+				<controls:FormPanel>
+					<!-- the box toggles the flag through its binding, then its click renames the part to match (Lens 1 to Mirror 1 and back) -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.Mirror}" Click="OnMirrorToggled"
+					          IsChecked="{Binding Mirror}" ToolTip.Tip="{meta:Hint model:LensPart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Thickness}" />
-				<controls:NumberBox Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:LensPart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
+					<!-- a mirror has no index, no coating and no absorption -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.RefractiveIndex}" />
+					<controls:NumberBox Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" IsEnabled="{Binding !Mirror}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
 
-				<!-- read-only: what the radii leave at the rim; 0 when the surfaces meet there -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelEdgeThickness}" />
-				<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipEdgeThickness}" AutomationProperties.AutomationId="PartEdgeThickness">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource EdgeThickness}">
-							<Binding Path="Diameter" />
-							<Binding Path="Thickness" />
-							<Binding Path="R1" />
-							<Binding Path="R2" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Coating}" />
+					<controls:NumberBox Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="50" IsEnabled="{Binding !Mirror}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}" IsEnabled="{Binding !Mirror}"
+					          ToolTip.Tip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
+
+					<!-- the faces: the first surface is the front, the second the back, the rim the sides -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.FrontCoated}" IsEnabled="{Binding !Mirror}"
+					          IsChecked="{Binding FrontCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.BackCoated}" IsEnabled="{Binding !Mirror}"
+					          IsChecked="{Binding BackCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:CoatedPart.SidesCoated}" IsEnabled="{Binding !Mirror}"
+					          IsChecked="{Binding SidesCoated}" ToolTip.Tip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.Absorption}" />
+					<controls:NumberBox Text="{Binding Absorption, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="255" Increment="5" IsEnabled="{Binding !Mirror}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.AbsorptionRamp}" />
+					<controls:NumberBox Text="{Binding AbsorptionRamp, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="400" Increment="5" IsEnabled="{Binding !Mirror}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
+
+					<!-- the dispersion (2026-11-30): the refractive index above holds at the reference level -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.Dispersive}" IsEnabled="{Binding !Mirror}"
+					          IsChecked="{Binding Dispersive}" ToolTip.Tip="{meta:Hint model:LensPart.Dispersive}" AutomationProperties.AutomationId="PartDispersive" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.ReferenceLevel}" />
+					<controls:NumberBox Text="{Binding ReferenceLevel, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" Increment="5" IsEnabled="{Binding IsDispersive}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.ReferenceLevel}" AutomationProperties.AutomationId="PartReferenceLevel" />
+
+					<!-- 2026-12-03: the change over 100 levels at the reference level, negative for an absorption line of the given width -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.DispersionCoefficient}" />
+					<controls:NumberBox Text="{Binding DispersionCoefficient, UpdateSourceTrigger=LostFocus}" Minimum="{Binding MinDispersionCoefficient}" Maximum="{Binding MaxDispersionCoefficient}" Increment="0.01" IsEnabled="{Binding IsDispersive}"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.DispersionCoefficient}" AutomationProperties.AutomationId="PartDispersionCoefficient" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:LensPart.LineWidth}" />
+					<controls:NumberBox Text="{Binding LineWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100" Increment="1"
+					                    ToolTip.Tip="{meta:Hint model:LensPart.LineWidth}" AutomationProperties.AutomationId="PartLineWidth">
+						<controls:NumberBox.IsEnabled>
+							<MultiBinding Converter="{x:Static BoolConverters.And}">
+								<Binding Path="IsDispersive" />
+								<Binding Path="IsAnomalousDispersion" />
+							</MultiBinding>
+						</controls:NumberBox.IsEnabled>
+					</controls:NumberBox>
+
+					<!-- read-only: what an anomalous dispersion's line absorbs a wavelength at the reference level -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelDispersionLoss}" />
+					<TextBlock Classes="FormReadout" Text="{Binding DispersionLoss, StringFormat={}{0:P1}}" ToolTip.Tip="{DynamicResource TipDispersionLoss}" AutomationProperties.AutomationId="PartDispersionLoss" />
+				</controls:FormPanel>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

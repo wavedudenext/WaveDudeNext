@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="920034323">
+	<Description>A continuous source has a narrow-band spectrum, whereas a source generating extremely short pulses inherently has a broad spectrum.</Description>
+	<Simulation TimeDecay="3" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="4.72" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="2.96" Preview="false" />
+	</Display>
+	<Source Name="Continuous source" X="147" Y="240" Kind="GaussianBeam" />
+	<Source Name="Pulsed source" X="159" Y="827" Mode="Pulsed" PulseWidth="3" OffWidth="50" Kind="GaussianBeam" />
+	<Rectangle Name="Rectangle 1" X="960" Y="543" Absorption="187" AbsorptionRamp="150" Length="1936" Width="82" />
+	<Probe Name="Spectrum CW" Graph="Spectrum" TimeConstant="1500" AX="745" AY="251" BoxSize="Custom" BoxX="998" BoxY="21" BoxWidth="685" BoxHeight="451" />
+	<Probe Name="Spectrum pulse" Graph="Spectrum" TimeConstant="200" AverageSpectrum="true" Smoothing="1" AX="749" AY="835" BoxSize="Custom" BoxX="1002" BoxY="616" BoxWidth="700" BoxHeight="436" />
+</Project>

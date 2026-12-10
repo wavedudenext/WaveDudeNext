@@ -122,6 +122,42 @@ public sealed class AppCommands : INotifyPropertyChanged
 
 	private ICommand _toggleEnabled = RelayCommand.Disabled;
 
+	/// <summary>Makes a new group of the parameter or the selection (the Group submenus' "+ New group", 2026-12-08).</summary>
+	public ICommand NewGroup
+	{
+		get => _newGroup;
+		set => Set(ref _newGroup, value);
+	}
+
+	private ICommand _newGroup = RelayCommand.Disabled;
+
+	/// <summary>Puts the selection into the group that is the parameter (a group of the Group submenus).</summary>
+	public ICommand JoinGroup
+	{
+		get => _joinGroup;
+		set => Set(ref _joinGroup, value);
+	}
+
+	private ICommand _joinGroup = RelayCommand.Disabled;
+
+	/// <summary>Takes the parameter or the selection out of its groups (the Group submenus' "No group").</summary>
+	public ICommand LeaveGroup
+	{
+		get => _leaveGroup;
+		set => Set(ref _leaveGroup, value);
+	}
+
+	private ICommand _leaveGroup = RelayCommand.Disabled;
+
+	/// <summary>Puts the centre of the group that is the parameter, or the current item's group, at its members' centroid.</summary>
+	public ICommand RecentreGroup
+	{
+		get => _recentreGroup;
+		set => Set(ref _recentreGroup, value);
+	}
+
+	private ICommand _recentreGroup = RelayCommand.Disabled;
+
 	/// <summary>Adds the parameter to the multi-selection or takes it out.</summary>
 	public ICommand ToggleSelected
 	{
@@ -538,6 +574,10 @@ public sealed class AppCommands : INotifyPropertyChanged
 			yield return MoveUp;
 			yield return MoveDown;
 			yield return ToggleEnabled;
+			yield return NewGroup;
+			yield return JoinGroup;
+			yield return LeaveGroup;
+			yield return RecentreGroup;
 			yield return ToggleSelected;
 			yield return SelectAll;
 			yield return Cut;

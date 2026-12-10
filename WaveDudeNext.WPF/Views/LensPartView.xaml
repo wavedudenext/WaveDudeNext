@@ -42,6 +42,22 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				</DataTrigger>
 			</Style.Triggers>
 		</Style>
+		<!-- the dispersion's numbers: glass with dispersion switched on (2026-11-30) -->
+		<Style x:Key="DispersiveOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource GlassOnly}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding Dispersive}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<!-- the absorption line's width: an anomalous dispersion's alone (2026-12-03) -->
+		<Style x:Key="AnomalousOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource DispersiveOnly}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding IsAnomalousDispersion}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
 		<Style x:Key="GlassOnlyCombo" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource EnumComboBox}">
 			<Style.Triggers>
 				<DataTrigger Binding="{Binding Mirror}" Value="True">
@@ -104,77 +120,112 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<StackPanel Margin="8">
 			<views:PartCommonView />
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionMaterial}" />
-			<controls:FormPanel>
-				<!-- the box toggles the flag through its binding, then its command renames the part to match (Lens 1 to Mirror 1 and back) -->
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.Mirror}"
-				          IsChecked="{Binding Mirror}" ToolTip="{meta:Hint model:LensPart.Mirror}" AutomationProperties.AutomationId="PartMirror"
-				          Command="{x:Static commands:PartCommands.MirrorToggled}" CommandParameter="{Binding}" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<!-- the diameter and the centre thickness head the shape (2026-12-02, Jeroen's request), not the size and position -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Diameter}" />
+					<controls:NumberBox Text="{Binding Diameter}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:LensPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.RefractiveIndex}" />
-				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding RefractiveIndex}" Minimum="1" Maximum="2.55" Increment="0.01"
-				                    ToolTip="{meta:Hint model:LensPart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Thickness}" />
+					<controls:NumberBox Text="{Binding Thickness}" Minimum="1" ToolTip="{meta:Hint model:LensPart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Coating}" />
-				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Coating}" Minimum="0" Maximum="50"
-				                    ToolTip="{meta:Hint model:LensPart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+					<!-- the lens's state in one box: on for a diverging lens; ticking it flips both radii -->
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource ConcaveBox}" Content="{meta:Label model:LensPart.IsConcave}"
+					          IsChecked="{Binding IsConcave}" ToolTip="{meta:Hint model:LensPart.IsConcave}" AutomationProperties.AutomationId="PartConcave" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
-				<ComboBox Style="{StaticResource GlassOnlyCombo}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}"
-				          ToolTip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
+					<!-- each surface's radius with its conic constant (2026-12-02, Jeroen's request): 0 a sphere, −1 a parabola -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.R1}" />
+					<controls:NumberBox Text="{Binding R1}" Increment="10" ToolTip="{meta:Hint model:LensPart.R1}" AutomationProperties.AutomationId="PartR1" />
 
-				<!-- the faces: the first surface is the front, the second the back, the rim the sides (2026-10-29) -->
-				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.FrontCoated}"
-				          IsChecked="{Binding FrontCoated}" ToolTip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
-				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.BackCoated}"
-				          IsChecked="{Binding BackCoated}" ToolTip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
-				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.SidesCoated}"
-				          IsChecked="{Binding SidesCoated}" ToolTip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Conic1}" />
+					<controls:NumberBox Text="{Binding Conic1}" Minimum="-100" Maximum="100" Increment="0.1" ToolTip="{meta:Hint model:LensPart.Conic1}" AutomationProperties.AutomationId="PartConic1" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Absorption}" />
-				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Absorption}" Minimum="0" Maximum="255" Increment="5"
-				                    ToolTip="{meta:Hint model:LensPart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.R2}" />
+					<controls:NumberBox Text="{Binding R2}" Increment="10" ToolTip="{meta:Hint model:LensPart.R2}" AutomationProperties.AutomationId="PartR2" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.AbsorptionRamp}" />
-				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding AbsorptionRamp}" Minimum="1" Maximum="400" Increment="5"
-				                    ToolTip="{meta:Hint model:LensPart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
-			</controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Conic2}" />
+					<controls:NumberBox Text="{Binding Conic2}" Minimum="-100" Maximum="100" Increment="0.1" ToolTip="{meta:Hint model:LensPart.Conic2}" AutomationProperties.AutomationId="PartConic2" />
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Diameter}" />
-				<controls:NumberBox Text="{Binding Diameter}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:LensPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
+					<ContentControl controls:FormPanel.FullWidth="True" Style="{StaticResource ZonesRowHost}" />
 
-				<!-- the lens's state in one box: on for a diverging lens; ticking it flips both radii -->
-				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource ConcaveBox}" Content="{meta:Label model:LensPart.IsConcave}"
-				          IsChecked="{Binding IsConcave}" ToolTip="{meta:Hint model:LensPart.IsConcave}" AutomationProperties.AutomationId="PartConcave" />
+					<!-- read-only: what the radii leave at the rim; 0 when the surfaces meet there (with zones, the outer zone's sags) -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelEdgeThickness}" />
+					<TextBlock Style="{StaticResource FormReadout}" ToolTip="{DynamicResource TipEdgeThickness}" AutomationProperties.AutomationId="PartEdgeThickness">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource EdgeThickness}">
+								<Binding Path="Diameter" />
+								<Binding Path="Thickness" />
+								<Binding Path="R1" />
+								<Binding Path="R2" />
+								<Binding Path="ZoneCount" />
+								<Binding Path="ZoneDivision" />
+								<Binding Path="Conic1" />
+								<Binding Path="Conic2" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.R1}" />
-				<controls:NumberBox Text="{Binding R1}" Increment="10" ToolTip="{meta:Hint model:LensPart.R1}" AutomationProperties.AutomationId="PartR1" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionMaterial}" controls:FormSection.Key="SectionMaterial" AutomationProperties.AutomationId="Section:SectionMaterial" />
+			<StackPanel controls:FormSection.Key="SectionMaterial">
+				<controls:FormPanel>
+					<!-- the box toggles the flag through its binding, then its command renames the part to match (Lens 1 to Mirror 1 and back) -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:LensPart.Mirror}"
+					          IsChecked="{Binding Mirror}" ToolTip="{meta:Hint model:LensPart.Mirror}" AutomationProperties.AutomationId="PartMirror"
+					          Command="{x:Static commands:PartCommands.MirrorToggled}" CommandParameter="{Binding}" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.R2}" />
-				<controls:NumberBox Text="{Binding R2}" Increment="10" ToolTip="{meta:Hint model:LensPart.R2}" AutomationProperties.AutomationId="PartR2" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.RefractiveIndex}" />
+					<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding RefractiveIndex}" Minimum="1" Maximum="2.55" Increment="0.01"
+					                    ToolTip="{meta:Hint model:LensPart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Thickness}" />
-				<controls:NumberBox Text="{Binding Thickness}" Minimum="1" ToolTip="{meta:Hint model:LensPart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Coating}" />
+					<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Coating}" Minimum="0" Maximum="50"
+					                    ToolTip="{meta:Hint model:LensPart.Coating}" AutomationProperties.AutomationId="PartCoating" />
 
-				<ContentControl controls:FormPanel.FullWidth="True" Style="{StaticResource ZonesRowHost}" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
+					<ComboBox Style="{StaticResource GlassOnlyCombo}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}"
+					          ToolTip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
 
-				<!-- read-only: what the radii leave at the rim; 0 when the surfaces meet there (with zones, the outer zone's sags) -->
-				<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelEdgeThickness}" />
-				<TextBlock Style="{StaticResource FormReadout}" ToolTip="{DynamicResource TipEdgeThickness}" AutomationProperties.AutomationId="PartEdgeThickness">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource EdgeThickness}">
-							<Binding Path="Diameter" />
-							<Binding Path="Thickness" />
-							<Binding Path="R1" />
-							<Binding Path="R2" />
-							<Binding Path="ZoneCount" />
-							<Binding Path="ZoneDivision" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
+					<!-- the faces: the first surface is the front, the second the back, the rim the sides (2026-10-29) -->
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.FrontCoated}"
+					          IsChecked="{Binding FrontCoated}" ToolTip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.BackCoated}"
+					          IsChecked="{Binding BackCoated}" ToolTip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:CoatedPart.SidesCoated}"
+					          IsChecked="{Binding SidesCoated}" ToolTip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.Absorption}" />
+					<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Absorption}" Minimum="0" Maximum="255" Increment="5"
+					                    ToolTip="{meta:Hint model:LensPart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.AbsorptionRamp}" />
+					<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding AbsorptionRamp}" Minimum="1" Maximum="400" Increment="5"
+					                    ToolTip="{meta:Hint model:LensPart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
+
+					<!-- the dispersion (2026-11-30): the refractive index above holds at the reference level -->
+					<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:LensPart.Dispersive}"
+					          IsChecked="{Binding Dispersive}" ToolTip="{meta:Hint model:LensPart.Dispersive}" AutomationProperties.AutomationId="PartDispersive" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.ReferenceLevel}" />
+					<controls:NumberBox Style="{StaticResource DispersiveOnly}" Text="{Binding ReferenceLevel}" Minimum="1" Maximum="255" Increment="5"
+					                    ToolTip="{meta:Hint model:LensPart.ReferenceLevel}" AutomationProperties.AutomationId="PartReferenceLevel" />
+
+					<!-- 2026-12-03: the change over 100 levels at the reference level, negative for an absorption line of the given width -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.DispersionCoefficient}" />
+					<controls:NumberBox Style="{StaticResource DispersiveOnly}" Text="{Binding DispersionCoefficient}" Minimum="{Binding MinDispersionCoefficient}" Maximum="{Binding MaxDispersionCoefficient}" Increment="0.01"
+					                    ToolTip="{meta:Hint model:LensPart.DispersionCoefficient}" AutomationProperties.AutomationId="PartDispersionCoefficient" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:LensPart.LineWidth}" />
+					<controls:NumberBox Style="{StaticResource AnomalousOnly}" Text="{Binding LineWidth}" Minimum="1" Maximum="100" Increment="1"
+					                    ToolTip="{meta:Hint model:LensPart.LineWidth}" AutomationProperties.AutomationId="PartLineWidth" />
+
+					<!-- read-only: what an anomalous dispersion's line absorbs a wavelength at the reference level -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelDispersionLoss}" />
+					<TextBlock Style="{StaticResource FormReadout}" Text="{Binding DispersionLoss, StringFormat={}{0:P1}}" ToolTip="{DynamicResource TipDispersionLoss}" AutomationProperties.AutomationId="PartDispersionLoss" />
+				</controls:FormPanel>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

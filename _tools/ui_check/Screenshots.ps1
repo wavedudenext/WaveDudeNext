@@ -48,7 +48,7 @@
 
 param(
 	[string]$Exe = (Join-Path $PSScriptRoot "..\..\WaveDudeNext.WPF\bin\Debug\net10.0-windows\WaveDudeNext.WPF.exe"),
-	[string]$Example = (Join-Path $PSScriptRoot "..\..\Examples\Example16_Wave_in_2_boxes.wdproj"),
+	[string]$Example = (Join-Path $PSScriptRoot "..\..\Examples\Example27_Wave_in_2_boxes.wdproj"),
 	[string]$Out = (Join-Path $PSScriptRoot "..\..\Assets"),
 	[int]$Frame = 1200,
 	[string]$PngFolder = "",
@@ -722,9 +722,10 @@ try {
 			Open-Menu 0
 			for ($i = 0; $i -lt 12 -and (PopupFocusedId) -ne "MenuExamples"; $i++) { Key $VK_DOWN 120 }
 			if ((PopupFocusedId) -eq "MenuExamples") {
+				# the subjects (2026-12-03) and the first one's examples; each example's description is its project's Description element
 				Key $VK_RIGHT 400
-				# each entry's description is its project's Description element (the entries have no tooltip)
-				Menu-Figure "menu-file-examples" "The File > Examples submenu: the shipped example projects." { param($item) Example-Description $item.Current.Name }
+				Key $VK_RIGHT 400
+				Menu-Figure "menu-file-examples" "The File > Examples submenu: the shipped example projects by subject." { param($item) Example-Description $item.Current.Name }
 			}
 			else { Problem "the Examples entry of the File menu was not reached" }
 			Close-Menus

@@ -35,64 +35,70 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	</UserControl.Resources>
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
-			<!-- the plate's material; its coating on the back alone, the front carrying the layers -->
-			<views:ShapeMaterialView BackOnly="True" />
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:InterferenceFilterPart.Length}" />
-				<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:InterferenceFilterPart.Length}" AutomationProperties.AutomationId="PartLength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:InterferenceFilterPart.Width}" />
-				<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:InterferenceFilterPart.Width}" AutomationProperties.AutomationId="PartWidth" />
-				<!-- read-only: the layers' thicknesses added up -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelStackThickness}" />
-				<TextBlock Classes="FormReadout" Text="{Binding StackThickness, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipStackThickness}" AutomationProperties.AutomationId="PartStackThickness" />
-			</controls:FormPanel>
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:InterferenceFilterPart.Length}" />
+						<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:InterferenceFilterPart.Length}" AutomationProperties.AutomationId="PartLength" />
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:InterferenceFilterPart.Width}" />
+						<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:InterferenceFilterPart.Width}" AutomationProperties.AutomationId="PartWidth" />
+						<!-- read-only: the layers' thicknesses added up -->
+						<TextBlock Classes="FormLabel" Text="{DynamicResource LabelStackThickness}" />
+						<TextBlock Classes="FormReadout" Text="{Binding StackThickness, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipStackThickness}" AutomationProperties.AutomationId="PartStackThickness" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
 			<!-- the layers, the outermost first: a row each with a grip to drag it by, its number, thickness and index, up, down
 			     and remove; an add button below. Inside the template the string keys are referenced directly, as upstream does.
 			     The row's number and whether it is the last come from two attached properties the view sets on each container
 			     (Avalonia has no AlternationIndex); the buttons are the view's own handlers, as the point list's are -->
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionLayers}" />
-			<TextBlock Classes="FormHint" Text="{DynamicResource HintFilterLayers}" />
-			<Grid Margin="0,0,0,2" ColumnDefinitions="14,20,*,*,66">
-				<TextBlock Grid.Column="2" Classes="FormLabel" Text="{meta:Label model:FilterLayer.Thickness}" Margin="2,0" />
-				<TextBlock Grid.Column="3" Classes="FormLabel" Text="{meta:Label model:FilterLayer.RefractiveIndex}" Margin="2,0" />
-			</Grid>
-			<ItemsControl x:Name="list" ItemsSource="{Binding Layers}" Focusable="False" AutomationProperties.AutomationId="PartLayers">
-				<ItemsControl.ItemTemplate>
-					<DataTemplate x:DataType="model:FilterLayer">
-						<Grid Margin="0,0,0,4" Background="Transparent" ColumnDefinitions="14,20,*,*,66">
-							<!-- the grip: a drag by it moves the row through the list -->
-							<Border Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth" ToolTip.Tip="{DynamicResource TipDragLayer}"
-							        PointerPressed="OnGripPressed" PointerMoved="OnGripMoved" PointerReleased="OnGripReleased">
-								<Path Data="{StaticResource GripGeometry}" Stroke="{DynamicResource GrayText}" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" />
-							</Border>
-							<TextBlock Grid.Column="1" Classes="FormLabel" Foreground="{DynamicResource GrayText}"
-							           Text="{Binding $parent[ContentPresenter].(views:InterferenceFilterPartView.Index), Converter={StaticResource Ordinal}}" />
-							<controls:NumberBox Grid.Column="2" Margin="0,0,2,0" Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1000" DragStep="0.1" Decimals="2"
-							                    ToolTip.Tip="{DynamicResource Hint.FilterLayer.Thickness}" AutomationProperties.Name="{DynamicResource Label.FilterLayer.Thickness}" />
-							<controls:NumberBox Grid.Column="3" Margin="2,0,0,0" Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01"
-							                    ToolTip.Tip="{DynamicResource Hint.FilterLayer.RefractiveIndex}" AutomationProperties.Name="{DynamicResource Label.FilterLayer.RefractiveIndex}" />
-							<StackPanel Grid.Column="4" Orientation="Horizontal">
-								<Button Theme="{DynamicResource RowGlyphButton}" Content="{StaticResource ChevronUpGeometry}" Tag="Up"
-								        ToolTip.Tip="{DynamicResource TipLayerUp}" AutomationProperties.Name="{DynamicResource TipLayerUp}" Click="OnMoveLayerUp"
-								        IsEnabled="{Binding $parent[ContentPresenter].(views:InterferenceFilterPartView.Index), Converter={StaticResource GreaterThan}, ConverterParameter=0}" />
-								<Button Theme="{DynamicResource RowGlyphButton}" Content="{StaticResource ChevronDownGeometry}" Tag="Down"
-								        ToolTip.Tip="{DynamicResource TipLayerDown}" AutomationProperties.Name="{DynamicResource TipLayerDown}" Click="OnMoveLayerDown"
-								        IsEnabled="{Binding !$parent[ContentPresenter].(views:InterferenceFilterPartView.IsLast)}" />
-								<Button Theme="{DynamicResource RemovePointButton}" ToolTip.Tip="{DynamicResource TipRemoveLayer}" AutomationProperties.Name="{DynamicResource TipRemoveLayer}"
-								        Click="OnRemoveLayer" />
-							</StackPanel>
-						</Grid>
-					</DataTemplate>
-				</ItemsControl.ItemTemplate>
-			</ItemsControl>
-			<StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-				<Button Padding="8,2" Margin="0,2,6,0" Content="{DynamicResource ButtonAddLayer}" ToolTip.Tip="{DynamicResource TipAddLayer}"
-				        Click="OnAddLayer" AutomationProperties.AutomationId="PartAddLayer" />
-				<Button Padding="8,2" Margin="0,2,6,0" Content="{DynamicResource ButtonRemoveAllLayers}" ToolTip.Tip="{DynamicResource TipRemoveAllLayers}"
-				        Click="OnRemoveAllLayers" IsEnabled="{Binding Layers.Count, Converter={StaticResource GreaterThan}, ConverterParameter=0}" AutomationProperties.AutomationId="PartRemoveAllLayers" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionLayers}" controls:FormSection.Key="SectionLayers" AutomationProperties.AutomationId="Section:SectionLayers" />
+			<StackPanel controls:FormSection.Key="SectionLayers">
+				<TextBlock Classes="FormHint" Text="{DynamicResource HintFilterLayers}" />
+				<Grid Margin="0,0,0,2" ColumnDefinitions="14,20,*,*,66">
+					<TextBlock Grid.Column="2" Classes="FormLabel" Text="{meta:Label model:FilterLayer.Thickness}" Margin="2,0" />
+					<TextBlock Grid.Column="3" Classes="FormLabel" Text="{meta:Label model:FilterLayer.RefractiveIndex}" Margin="2,0" />
+				</Grid>
+				<ItemsControl x:Name="list" ItemsSource="{Binding Layers}" Focusable="False" AutomationProperties.AutomationId="PartLayers">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="model:FilterLayer">
+							<Grid Margin="0,0,0,4" Background="Transparent" ColumnDefinitions="14,20,*,*,66">
+								<!-- the grip: a drag by it moves the row through the list -->
+								<Border Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth" ToolTip.Tip="{DynamicResource TipDragLayer}"
+								        PointerPressed="OnGripPressed" PointerMoved="OnGripMoved" PointerReleased="OnGripReleased">
+									<Path Data="{StaticResource GripGeometry}" Stroke="{DynamicResource GrayText}" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+								</Border>
+								<TextBlock Grid.Column="1" Classes="FormLabel" Foreground="{DynamicResource GrayText}"
+								           Text="{Binding $parent[ContentPresenter].(views:InterferenceFilterPartView.Index), Converter={StaticResource Ordinal}}" />
+								<controls:NumberBox Grid.Column="2" Margin="0,0,2,0" Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="1000" DragStep="0.1" Decimals="2"
+								                    ToolTip.Tip="{DynamicResource Hint.FilterLayer.Thickness}" AutomationProperties.Name="{DynamicResource Label.FilterLayer.Thickness}" />
+								<controls:NumberBox Grid.Column="3" Margin="2,0,0,0" Text="{Binding RefractiveIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01"
+								                    ToolTip.Tip="{DynamicResource Hint.FilterLayer.RefractiveIndex}" AutomationProperties.Name="{DynamicResource Label.FilterLayer.RefractiveIndex}" />
+								<StackPanel Grid.Column="4" Orientation="Horizontal">
+									<Button Theme="{DynamicResource RowGlyphButton}" Content="{StaticResource ChevronUpGeometry}" Tag="Up"
+									        ToolTip.Tip="{DynamicResource TipLayerUp}" AutomationProperties.Name="{DynamicResource TipLayerUp}" Click="OnMoveLayerUp"
+									        IsEnabled="{Binding $parent[ContentPresenter].(views:InterferenceFilterPartView.Index), Converter={StaticResource GreaterThan}, ConverterParameter=0}" />
+									<Button Theme="{DynamicResource RowGlyphButton}" Content="{StaticResource ChevronDownGeometry}" Tag="Down"
+									        ToolTip.Tip="{DynamicResource TipLayerDown}" AutomationProperties.Name="{DynamicResource TipLayerDown}" Click="OnMoveLayerDown"
+									        IsEnabled="{Binding !$parent[ContentPresenter].(views:InterferenceFilterPartView.IsLast)}" />
+									<Button Theme="{DynamicResource RemovePointButton}" ToolTip.Tip="{DynamicResource TipRemoveLayer}" AutomationProperties.Name="{DynamicResource TipRemoveLayer}"
+									        Click="OnRemoveLayer" />
+								</StackPanel>
+							</Grid>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+				<StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+					<Button Padding="8,2" Margin="0,2,6,0" Content="{DynamicResource ButtonAddLayer}" ToolTip.Tip="{DynamicResource TipAddLayer}"
+					        Click="OnAddLayer" AutomationProperties.AutomationId="PartAddLayer" />
+					<Button Padding="8,2" Margin="0,2,6,0" Content="{DynamicResource ButtonRemoveAllLayers}" ToolTip.Tip="{DynamicResource TipRemoveAllLayers}"
+					        Click="OnRemoveAllLayers" IsEnabled="{Binding Layers.Count, Converter={StaticResource GreaterThan}, ConverterParameter=0}" AutomationProperties.AutomationId="PartRemoveAllLayers" />
+				</StackPanel>
 			</StackPanel>
+
+			<!-- the plate's material; its coating on the back alone, the front carrying the layers -->
+			<views:ShapeMaterialView BackOnly="True" />
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

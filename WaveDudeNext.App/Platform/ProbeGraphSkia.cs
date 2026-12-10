@@ -61,11 +61,12 @@ public static class ProbeGraphSkia
 	/// instead), so <paramref name="pixelsPerDip"/> only names the scale the style was made for, as the WPF signature did.
 	/// </summary>
 	/// <param name="pixelsPerDip">The scale the box will be drawn at: 1 for an export, the DPI scale of a preview.</param>
-	public static ProbeGraphStyle MakeStyle(float pixelsPerDip)
+	/// <param name="axisTitle">The axis titles in the UI's language, English without them.</param>
+	public static ProbeGraphStyle MakeStyle(float pixelsPerDip, Func<ProbeAxisTitle, string>? axisTitle = null)
 	{
 		_ = pixelsPerDip;
 		using var font = new SKFont(Typeface, FontSize);
-		return new ProbeGraphStyle(FontSize, font.Spacing, MeasureWidth);
+		return new ProbeGraphStyle(FontSize, font.Spacing, MeasureWidth, axisTitle);
 	}
 
 	/// <summary>The advance width of one label in the graph font, with a font of its own so any thread may measure.</summary>
@@ -145,6 +146,23 @@ public static class ProbeGraphSkia
 			stroke.Color = FrameColor;
 			canvas.DrawRect(plotLeft + half, plotTop + half, layout.PlotWidth, layout.PlotHeight, stroke);
 			DrawCurve(canvas, layout);
+			// the axis titles (2026-11-19): the horizontal one centred under the step labels, the vertical one on its side, reading
+			// upwards, centred on the plot in its column at the left edge (the WPF drawing's placement, from the baseline)
+			fill.Color = LabelColor;
+			if (layout.XTitle.Length > 0)
+			{
+				float xWidth = font.MeasureText(layout.XTitle);
+				canvas.DrawText(layout.XTitle, MathF.Round(plotLeft + (layout.PlotWidth - xWidth) / 2), MathF.Round(layout.XTitleTop) - ascent, SKTextAlign.Left, font, fill);
+			}
+			if (layout.YTitle.Length > 0)
+			{
+				float yWidth = font.MeasureText(layout.YTitle);
+				float centre = MathF.Round(plotTop + (layout.PlotHeight + yWidth) / 2);
+				canvas.Save();
+				canvas.RotateDegrees(-90f, ProbeGraph.EdgePad, centre);
+				canvas.DrawText(layout.YTitle, ProbeGraph.EdgePad, centre - ascent, SKTextAlign.Left, font, fill);
+				canvas.Restore();
+			}
 		}
 		// the title strip: the readout right-aligned in its own colour, the title in the remaining width
 		float readoutWidth = 0f;
@@ -159,7 +177,7 @@ public static class ProbeGraphSkia
 		canvas.DrawText(title, ProbeGraph.EdgePad + 3, layout.TitleTop - ascent, SKTextAlign.Left, font, fill);
 	}
 
-	/// <summary>Strokes the curve clipped to the plot area; a single point is a small dot (unclipped, as in WPF).</summary>
+	/// <summary>Strokes the curve clipped to the plot area, or fills a filled one (a detector's bars); a single point is a small dot (unclipped, as in WPF).</summary>
 	private static void DrawCurve(SKCanvas canvas, ProbeGraphLayout layout)
 	{
 		if (layout.Curve.Length == 0)
@@ -179,11 +197,22 @@ public static class ProbeGraphSkia
 		{
 			path.LineTo(layout.Curve[i].X, layout.Curve[i].Y);
 		}
-		paint.Style = SKPaintStyle.Stroke;
-		paint.StrokeWidth = layout.LineWidth;
-		paint.StrokeJoin = SKStrokeJoin.Round;
 		canvas.Save();
 		canvas.ClipRect(SKRect.Create(layout.PlotX, layout.PlotY, layout.PlotWidth, layout.PlotHeight));
+		if (layout.Filled)
+		{
+			// a detector's bars (ProbeGraphLayout.Filled), filled in their blue and not stroked (a stroke would run along the zero
+			// line between them); the outline's ends lie on the zero line, so the area closes along it
+			path.Close();
+			paint.Style = SKPaintStyle.Fill;
+			paint.Color = new SKColor(ProbeGraphLayout.BarColour.R, ProbeGraphLayout.BarColour.G, ProbeGraphLayout.BarColour.B);
+		}
+		else
+		{
+			paint.Style = SKPaintStyle.Stroke;
+			paint.StrokeWidth = layout.LineWidth;
+			paint.StrokeJoin = SKStrokeJoin.Round;
+		}
 		canvas.DrawPath(path, paint);
 		canvas.Restore();
 	}

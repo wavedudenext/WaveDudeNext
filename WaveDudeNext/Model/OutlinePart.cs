@@ -59,6 +59,9 @@ public sealed class OutlinePart : ShapePart
 	/// <inheritdoc/>
 	public override string NameStem => "Outline";
 
+	/// <summary>A geometric shape can be an active medium (2026-12-02, Jeroen's choice).</summary>
+	public override bool CanBeActiveMedium => true;
+
 	/// <summary>The outline's vertices relative to the centre, before rotation; fewer than three points paint nothing.</summary>
 	[XmlElement("Point")]
 	[Category("Shape")]

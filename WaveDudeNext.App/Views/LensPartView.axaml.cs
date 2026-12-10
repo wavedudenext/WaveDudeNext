@@ -16,19 +16,30 @@
 // version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 // <https://www.gnu.org/licenses/>.
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using WaveDudeNext.Model;
 
 namespace WaveDudeNext.App.Views;
 
-/// <summary>Editor for a <see cref="LensPart"/>: a lens or a curved or flat mirror.</summary>
+/// <summary>Editor for a <see cref="LensPart"/>: a lens or a curved or flat mirror; with <see cref="ZonesShown"/>, a <see cref="FresnelLensPart"/>'s too, with its zones rows.</summary>
 public partial class LensPartView : UserControl
 {
+	/// <summary>Defines the <see cref="ZonesShown"/> property.</summary>
+	public static readonly StyledProperty<bool> ZonesShownProperty = AvaloniaProperty.Register<LensPartView, bool>(nameof(ZonesShown));
+
 	/// <summary>Creates the view.</summary>
 	public LensPartView()
 	{
 		InitializeComponent();
+	}
+
+	/// <summary>Whether the zones rows are shown and the Concave box hidden: the Fresnel lens's template sets it, as the WPF head's does (2026-12-01).</summary>
+	public bool ZonesShown
+	{
+		get => GetValue(ZonesShownProperty);
+		set => SetValue(ZonesShownProperty, value);
 	}
 
 	/// <summary>

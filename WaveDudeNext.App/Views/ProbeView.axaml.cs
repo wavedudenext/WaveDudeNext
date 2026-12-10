@@ -17,15 +17,23 @@
 // <https://www.gnu.org/licenses/>.
 
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using WaveDudeNext.UI;
 
 namespace WaveDudeNext.App.Views;
 
-/// <summary>Editor for a <see cref="WaveDudeNext.Model.Probe"/>: measurement, position, graph box and axes.</summary>
+/// <summary>
+/// Editor for a <see cref="WaveDudeNext.Model.Probe"/>: position, measurement, graph box and axes. The position folds under its
+/// header, one state for every probe (<see cref="Settings.ProbePositionExpanded"/>), bound here in code as the part forms' sections are.
+/// </summary>
 public partial class ProbeView : UserControl
 {
-	/// <summary>Creates the view.</summary>
+	/// <summary>Creates the view and binds the position's toggle to its shared state.</summary>
 	public ProbeView()
 	{
 		InitializeComponent();
+		positionToggle.Bind(ToggleButton.IsCheckedProperty, CompiledBinding.Create((Settings s) => s.ProbePositionExpanded, Settings.Default, mode: BindingMode.TwoWay));
+		positionPanel.Bind(IsVisibleProperty, CompiledBinding.Create((Settings s) => s.ProbePositionExpanded, Settings.Default));
 	}
 }

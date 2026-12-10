@@ -31,22 +31,26 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
 			<views:PartCommonView />
+
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionLattice}" controls:FormSection.Key="SectionLattice" AutomationProperties.AutomationId="Section:SectionLattice" />
+			<StackPanel controls:FormSection.Key="SectionLattice">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Columns}" />
+					<controls:NumberBox Text="{Binding Columns, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Columns}" AutomationProperties.AutomationId="PartColumns" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Rows}" />
+					<controls:NumberBox Text="{Binding Rows, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Rows}" AutomationProperties.AutomationId="PartRows" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.ColumnSpacing}" />
+					<controls:NumberBox Text="{Binding ColumnSpacing, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.ColumnSpacing}" AutomationProperties.AutomationId="PartColumnSpacing" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.RowSpacing}" />
+					<controls:NumberBox Text="{Binding RowSpacing, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.RowSpacing}" AutomationProperties.AutomationId="PartRowSpacing" />
+					<!-- at most half the smaller spacing: the box's top follows the spacings -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Diameter}" />
+					<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="{Binding MaxDiameter}" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
+				</controls:FormPanel>
+			</StackPanel>
+
 			<!-- the dots' material: mirror or glass, index, absorption; no coating rows, the dots take no band -->
 			<views:ShapeMaterialView CoatingShown="False" />
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionLattice}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Columns}" />
-				<controls:NumberBox Text="{Binding Columns, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Columns}" AutomationProperties.AutomationId="PartColumns" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Rows}" />
-				<controls:NumberBox Text="{Binding Rows, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Rows}" AutomationProperties.AutomationId="PartRows" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.ColumnSpacing}" />
-				<controls:NumberBox Text="{Binding ColumnSpacing, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.ColumnSpacing}" AutomationProperties.AutomationId="PartColumnSpacing" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.RowSpacing}" />
-				<controls:NumberBox Text="{Binding RowSpacing, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.RowSpacing}" AutomationProperties.AutomationId="PartRowSpacing" />
-				<!-- at most half the smaller spacing: the box's top follows the spacings -->
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SimpleGratingPart.Diameter}" />
-				<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="{Binding MaxDiameter}" ToolTip.Tip="{meta:Hint model:SimpleGratingPart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

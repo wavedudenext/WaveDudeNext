@@ -109,6 +109,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<SolidColorBrush x:Key="DropPreviewFill" Color="#60007ACC" />
 	<!-- the timeline's ticks: visible but subtle on the bar's ScrollBarBackground (2026-11-10, the user's request) -->
 	<SolidColorBrush x:Key="TimelineTick" Color="#FF78787F" />
+	<!-- the band of a form's folding section header: subtle but clearly apart from the pane and the rows (2026-12-08, Jeroen's request) -->
+	<SolidColorBrush x:Key="SectionHeaderBackground" Color="#FF3B3B42" />
 	<SolidColorBrush x:Key="DropPreviewBorder" Color="#FF007ACC" />
 
 	<!-- buttons / inputs -->

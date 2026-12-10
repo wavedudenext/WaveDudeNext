@@ -281,8 +281,8 @@ The Scene form of a project with a scene image. The canvas is either blank, with
 4. **Embedded image**: The size of the embedded scene image; the canvas takes this size.
 5. **Width**: Width of a blank canvas in pixels.
 6. **Height**: Height of a blank canvas in pixels.
-7. **Edges**: Open lets a wave leave the canvas, as if it sat in open space; Reflective is a hard wall, as in Wave Dude 2D.
-8. **Damping edge**: Thickness in pixels of the absorbing frame: positive inside the canvas, where it shows as a dark margin; negative outside it, simulated but never shown. 0 turns it off. A new project has open edges with a rim outside, the combination that returns the least.
+7. **Edges**: Open lets a wave leave the canvas, as if it sat in open space; Reflective is a hard wall, as in Wave Dude 2D; Perfectly matched (PML) surrounds the canvas with a perfectly matched layer, an absorber that takes in a wave at any angle with hardly any of it coming back: for a pulse from the canvas's centre about a fortieth of what the damping rim of the same thickness returns, and a sixth to a twelfth for a wave that runs almost along an edge.
+8. **Damping edge**: Thickness in pixels of the absorbing frame: positive inside the canvas, where it shows as a dark margin; negative outside it, simulated but never shown. 0 turns it off. With Perfectly matched edges the layer always lies outside the canvas and is as thick as this number, whatever its sign; at 0 the edge is a hard wall. A new project has open edges with a rim outside.
 9. **Refractive index**: Refractive index of a blank canvas, 1.0 to 2.55; the wave speed is 1/n pixels per step.
 10. **Image sources**: Lets the green channel of the scene image emit waves; the pixel value is the frequency level.
 11. **Image source amplitude**: Peak amplitude of the image sources.
@@ -347,21 +347,21 @@ The form of a point source.
 2. **Enabled**: Includes the source in simulation runs.
 3. **X**: Horizontal position of the emitter, or of the array centre, in canvas pixels.
 4. **Y**: Vertical position of the emitter, or of the array centre, in canvas pixels.
-5. **Frequency**: Frequency as a level up to 255, decimals allowed, the same scale as the green channel of image sources. Above 255 the grid cannot sample the wave.
-6. **Amplitude**: Amplitude in percent, 0 to 100, decimals allowed.
-7. **Phase**: Phase offset in degrees, -180 to 180.
-8. **Wavelength**: Estimated from the wave speed and the frequency (λ = c / f): emitters one wavelength apart radiate in phase along that direction. Holds for the 4th-order Laplacian; the 9-point stencil's speed varies with the frequency.
-9. **Mode**: Emit continuously or in bursts.
-10. **Pulse shape**: Envelope of each burst, Gaussian or a smoothed square; pulsed mode only.
-11. **Pulse width**: Length of each burst in cycles of the source frequency; pulsed mode only.
-12. **Off width**: Length of the gap between bursts in cycles; pulsed mode only.
-13. **Detach after step**: Simulation step at which the source fades out; -1 keeps it on for the whole run.
-14. **Composite source**: Emits from an array of emitters instead of a single point; the settings below shape the array.
-15. **Columns**: Number of emitters across. Odd counts keep the centre emitter on the source position.
-16. **Rows**: Number of emitters down.
-17. **Horizontal spacing**: Distance between neighbouring columns in canvas pixels.
-18. **Vertical spacing**: Distance between neighbouring rows in canvas pixels.
-19. **Rotation**: Rotation of the grid about the source position in degrees, counter-clockwise on the screen; 0 keeps the rows horizontal. On the pictures, the lever of a selected composite source turns it.
+5. **Rotation**: Rotation in degrees, counter-clockwise on the screen: the direction a Gaussian beam or a plane wave travels, 0 to the right, or the turn of a composite source's grid about its position, 0 keeping the rows horizontal. On the pictures, the lever of a selected beam or composite source turns it. Greyed for a single point source, which has none.
+6. **Frequency**: Frequency as a level up to 255, decimals allowed, the same scale as the green channel of image sources. Above 255 the grid cannot sample the wave.
+7. **Amplitude**: Amplitude in percent, 0 to 100, decimals allowed.
+8. **Phase**: Phase offset in degrees, -180 to 180.
+9. **Wavelength**: Estimated from the wave speed and the frequency (λ = c / f): emitters one wavelength apart radiate in phase along that direction. Holds for the 4th-order Laplacian; the 9-point stencil's speed varies with the frequency.
+10. **Mode**: Emit continuously or in bursts.
+11. **Pulse shape**: Envelope of each burst, Gaussian or a smoothed square; pulsed mode only.
+12. **Pulse width**: Length of each burst in cycles of the source frequency; pulsed mode only.
+13. **Off width**: Length of the gap between bursts in cycles; pulsed mode only.
+14. **Detach after step**: Simulation step at which the source fades out; -1 keeps it on for the whole run.
+15. **Composite source**: Emits from an array of emitters instead of a single point; the settings below shape the array.
+16. **Columns**: Number of emitters across. Odd counts keep the centre emitter on the source position.
+17. **Rows**: Number of emitters down.
+18. **Horizontal spacing**: Distance between neighbouring columns in canvas pixels.
+19. **Vertical spacing**: Distance between neighbouring rows in canvas pixels.
 20. **Frequency**: Random offsets, added per emitter: each emitter's level is offset by up to ± this amount. 0 turns it off.
 21. **Phase**: Each emitter's phase is offset by up to ± this many degrees. 0 turns it off.
 22. **Off width**: Each gap between bursts is offset by up to ± this many cycles, re-drawn every period. 0 turns it off.
@@ -453,6 +453,40 @@ A lens, a polygon, a rectangle, an ellipse, a triangle, an outline and a diffuse
 13. **Coat the sides**: Puts the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
 14. **Absorption**: How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
 15. **Absorption ramp**: Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
+
+### Dispersion
+
+A lens, a polygon, a rectangle, an ellipse, a triangle, an outline and a diffuser of glass can be dispersive: their refractive index then depends on a wave's frequency, as a glass's does on the colour of light, so a prism spreads the frequencies apart and a lens focuses each at another distance. The settings are in the Material section, greyed until Dispersive is ticked; a mirror ignores them.
+
+- **Dispersive**: Makes the glass dispersive.
+- **Reference level**: The source frequency level, 1 to 255, at which the refractive index above holds.
+- **Dispersion coefficient**: How much the refractive index changes over 100 source levels at the reference level. A positive coefficient is normal dispersion, as in every clear glass: the index rises with the frequency. A negative coefficient is anomalous dispersion, where the index falls with the frequency; that only happens inside an absorption line, so the part then absorbs waves near the reference level, the more the closer they are to it. The box keeps the index between 1.00 and 2.55 at every source level and offers only the coefficients that do.
+- **Line width**: For anomalous dispersion, the width in source levels of the absorption line, 1 to 100. A narrower line absorbs less for the same coefficient, but the index changes as wanted over fewer levels.
+- **Absorption per wavelength**: What the absorption line takes from a wave at the reference level over one wavelength in the part; 0 for normal dispersion.
+
+### Active medium
+
+A polygon, a rectangle, an ellipse, a triangle and an outline of glass can be an active medium: a material of emitters that light can raise to an upper level and that give the energy back as light. One model covers a laser's gain medium, a fluorescent dye, a saturable absorber and a dye that bleaches. The emitters have three states: on the ground, on the upper level, and in a dark state that neither absorbs nor emits. A pump raises emitters from the ground; waves in the absorption band raise them too, which is optical pumping. From the upper level they fall back by themselves over their lifetime, emitting with the quantum efficiency, and a share of them goes to the dark state instead, from which they return slowly. Where more emitters are up than down, waves near the emission line are amplified; a strong wave drains the upper level and the gain falls. The settings are at the end of the Material section and are greyed until Active medium is ticked; a mirror ignores them.
+
+- **Active medium**: Makes the glass an active medium.
+- **Preset**: Sets every setting below but the emission centre at once, for a common kind of medium, the absorption band placed relative to the emission centre. Gain medium is a pumped laser medium, a new part's settings. Fluorescent is an unpumped dye that absorbs above its emission line and glows after it was lit. Saturable absorber absorbs at the emission line, bleaches under a little light and recovers quickly without glowing. Bleaching fluorophore is the fluorescent dye that also goes dark under light and recovers slowly. The box shows the preset the settings match, and Custom when they match none.
+- **Emission centre**: The source frequency level at the middle of the emission line, the band the medium amplifies and glows in.
+- **Emission bandwidth**: The width of the emission line in levels, where the gain has fallen to half its value at the centre.
+- **Gain at full inversion**: By how much a weak wave at the line's centre grows over 100 pixels with every emitter on the upper level: 2 doubles its amplitude, 1 is no emission line. The actual gain follows from how many emitters are up.
+- **Level scheme**: Where the emission line ends. Four-level: on a level that empties at once, so the medium without pump is transparent at the line and any pump makes it amplify. Three-level: on the ground, so the medium without pump absorbs at the line and amplifies only once the pump rate times the lifetime exceeds 1.
+- **Pump rate**: The share of the emitters on the ground the pump raises to the upper level each step; 0 for a medium that only light excites.
+- **Lifetime**: How long, in steps, an emitter stays on the upper level before it decays by itself. After a wave has drained the medium, it recovers at the pump rate plus one over the lifetime.
+- **Saturation level**: The intensity, as the intensity picture shows it at an intensity scale of 1, at which a steady wave halves the number of emitters up, and so the gain.
+- **Spontaneous emission**: The strength of the weak random light the emitters on the upper level send out, from which a laser starts and which is the glow of a fluorescent medium; 0 makes a pure amplifier. It follows the project's random seed. The glow fades with the lifetime once the light that raised the emitters has gone. In a medium of a higher index than its surroundings, much of the glow is held in by total reflection at the faces and lingers after the emitters have decayed; a medium of the surroundings' index lets it out.
+- **Quantum efficiency**: The share of the decays from the upper level that emit light, 0 to 1: high for a fluorescent dye, 0 for an absorber that turns light into heat.
+- **Absorption band centre**: The source frequency level at the middle of the band in which the emitters on the ground absorb, raising themselves to the upper level. A dye absorbs at higher frequencies than it emits.
+- **Absorption bandwidth**: The width of the absorption band in levels.
+- **Band absorption**: By how much a weak wave at the band's centre is weakened over 100 pixels with every emitter on the ground: 2 halves its amplitude, 1 is no absorption band.
+- **Bleaching level**: The intensity at which a steady wave in the absorption band raises enough emitters to halve the band's absorption: the medium bleaches. Low values make a saturable absorber.
+- **Bleaching yield**: The share of the decays from the upper level that go to the dark state instead of the ground, 0 to 1. Light that keeps raising the emitters piles them up there, and the band and the glow fade: reversible photobleaching. 0 is no dark state.
+- **Dark-state lifetime**: How long, in steps, an emitter stays in the dark state before it returns to the ground: how slowly a bleached medium recovers.
+- **Inversion without light**: The share of emitters up less the share on the level the line ends on, where the medium settles without light and where every run starts; below 0 the medium absorbs at the emission line. A read-out.
+- **Gain without light**: The growth of a weak wave over 100 pixels at the line's centre in the medium without light; below 1 it absorbs. A read-out.
 
 ### Lens
 

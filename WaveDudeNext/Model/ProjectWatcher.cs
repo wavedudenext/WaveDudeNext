@@ -53,6 +53,9 @@ public sealed record ProjectChange(object Item, string? Property, PropertyValueC
 	public bool AffectsSimulation => Item switch
 	{
 		Scene when Property == nameof(Scene.ImagePath) => false,
+		// a group's name in a member changes nothing a run computes (2026-12-08); the group itself moves its members, whose own changes say so
+		IGroupMember when Property == nameof(IGroupMember.Group) => false,
+		ItemGroup or ObservableCollection<ItemGroup> => false,
 		Scene or Simulation or Source or SourceArray or OpticalPart or PartPoint or FiberNode or FilterLayer => true,
 		Project => Property is nameof(Project.Seed) or nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Sources) or nameof(Project.Parts),
 		ObservableCollection<ColorScheme> or ObservableCollection<Probe> => false,
@@ -107,7 +110,7 @@ public sealed class ProjectWatcher : IDisposable
 
 	private void OnProjectPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Display) or nameof(Project.Sources) or nameof(Project.Parts) or nameof(Project.Probes) or nameof(Project.ColorSchemes))
+		if (e.PropertyName is nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Display) or nameof(Project.Sources) or nameof(Project.Parts) or nameof(Project.Probes) or nameof(Project.ColorSchemes) or nameof(Project.Groups))
 		{
 			Resubscribe();
 		}
@@ -191,6 +194,11 @@ public sealed class ProjectWatcher : IDisposable
 		foreach (ColorScheme scheme in _project.ColorSchemes)
 		{
 			Subscribe(scheme);
+		}
+		SubscribeCollection(_project.Groups);
+		foreach (ItemGroup group in _project.Groups)
+		{
+			Subscribe(group);
 		}
 	}
 

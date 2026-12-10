@@ -98,6 +98,25 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
 		</Style>
 
+		<!-- one submenu per subject of the examples (2026-12-03, Jeroen's request): its number and its name in the language shown
+		     (2026-12-06, "2. Lenses and imaging", the digit the access key), its examples -->
+		<Style x:Key="ExampleGroupMenuItemStyle" TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
+			<Setter Property="Header">
+				<Setter.Value>
+					<MultiBinding>
+						<MultiBinding.Converter>
+							<converters:ExampleGroupHeaderConverter />
+						</MultiBinding.Converter>
+						<Binding />
+						<Binding Path="Current" Source="{x:Static localization:LanguageController.Instance}" />
+					</MultiBinding>
+				</Setter.Value>
+			</Setter>
+			<Setter Property="ItemsSource" Value="{Binding Examples}" />
+			<Setter Property="ItemContainerStyle" Value="{StaticResource ExampleMenuItemStyle}" />
+			<Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+		</Style>
+
 		<!-- one entry per registered pane: check mark follows IsShown, click toggles -->
 		<Style x:Key="PaneMenuItemStyle" TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
 			<Setter Property="Header" Value="{Binding Title}" />
@@ -225,6 +244,10 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<CommandBinding Command="{x:Static commands:ProjectCommands.MoveUp}" CanExecute="CanMoveUp" Executed="OnMoveUp" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.MoveDown}" CanExecute="CanMoveDown" Executed="OnMoveDown" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.ToggleEnabled}" CanExecute="CanToggleEnabled" Executed="OnToggleEnabled" />
+		<CommandBinding Command="{x:Static commands:ProjectCommands.NewGroup}" CanExecute="CanGroup" Executed="OnNewGroup" />
+		<CommandBinding Command="{x:Static commands:ProjectCommands.JoinGroup}" CanExecute="CanJoinGroup" Executed="OnJoinGroup" />
+		<CommandBinding Command="{x:Static commands:ProjectCommands.LeaveGroup}" CanExecute="CanGroup" Executed="OnLeaveGroup" />
+		<CommandBinding Command="{x:Static commands:ProjectCommands.RecentreGroup}" CanExecute="CanRecentreGroup" Executed="OnRecentreGroup" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.SelectAll}" CanExecute="CanSelectAll" Executed="OnSelectAll" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.ToggleSelected}" CanExecute="CanToggleSelected" Executed="OnToggleSelected" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.BrowseSceneImage}" Executed="OnBrowseSceneImage" />
@@ -249,10 +272,10 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				<MenuItem Header="{DynamicResource MenuFileRecent}"
 				          ItemsSource="{Binding RecentFiles, Source={x:Static ui:Settings.Default}}"
 				          ItemContainerStyle="{StaticResource RecentFileMenuItemStyle}" controls:MenuIcon.Drawing="Recent" />
-				<!-- the shipped examples, embedded in the application (2026-10-29) -->
+				<!-- the shipped examples, embedded in the application (2026-10-29), by subject (2026-12-03) -->
 				<MenuItem Header="{DynamicResource MenuFileExamples}" AutomationProperties.AutomationId="MenuExamples"
-				          ItemsSource="{x:Static ui:Examples.All}"
-				          ItemContainerStyle="{StaticResource ExampleMenuItemStyle}" controls:MenuIcon.Drawing="Examples" />
+				          ItemsSource="{x:Static ui:Examples.Groups}"
+				          ItemContainerStyle="{StaticResource ExampleGroupMenuItemStyle}" controls:MenuIcon.Drawing="Examples" />
 				<Separator />
 				<MenuItem Command="ApplicationCommands.Save" Header="{DynamicResource MenuFileSave}" controls:MenuIcon.Drawing="Save" />
 				<MenuItem Command="ApplicationCommands.SaveAs" Header="{DynamicResource MenuFileSaveAs}" InputGestureText="Ctrl+Shift+S" controls:MenuIcon.Drawing="SaveAs" />

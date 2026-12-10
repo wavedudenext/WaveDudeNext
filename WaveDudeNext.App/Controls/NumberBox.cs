@@ -201,6 +201,51 @@ public sealed class NumberBox : TextBox
 		SelectAll();
 	}
 
+	/// <summary>
+	/// Hands typed text to the bound property as one it takes (Enter, <see cref="EditBehavior"/>, and the focus leaving;
+	/// 2026-12-01, Jeroen's report: "0,1" typed into the Absorption box, an int, failed in the binding): text that is no
+	/// number goes back to the property's value; a number is clamped to <see cref="Minimum"/> and <see cref="Maximum"/> and
+	/// handed over; when the property refuses it (the binding's conversion error, a whole-number property given a
+	/// fraction) it is rounded and handed over again, and when that fails too the property's value comes back.
+	/// </summary>
+	public void Commit()
+	{
+		if (IsReadOnly || BindingOperations.GetBindingExpressionBase(this, TextProperty) is not { } binding)
+		{
+			return;
+		}
+		if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) || !double.IsFinite(value))
+		{
+			binding.UpdateTarget();
+			DataValidationErrors.ClearErrors(this);
+			return;
+		}
+		double clamped = Math.Clamp(value, Minimum, Maximum);
+		if (clamped != value)
+		{
+			SetCurrentValue(TextProperty, clamped.ToString(CultureInfo.CurrentCulture));
+		}
+		binding.UpdateSource();
+		if (DataValidationErrors.GetHasErrors(this))
+		{
+			SetCurrentValue(TextProperty, Math.Round(clamped, MidpointRounding.AwayFromZero).ToString(CultureInfo.CurrentCulture));
+			binding.UpdateSource();
+			if (DataValidationErrors.GetHasErrors(this))
+			{
+				binding.UpdateTarget();
+				DataValidationErrors.ClearErrors(this);
+			}
+		}
+	}
+
+	/// <inheritdoc/>
+	protected override void OnLostFocus(FocusChangedEventArgs e)
+	{
+		// before the binding takes the text when the focus leaves the box
+		Commit();
+		base.OnLostFocus(e);
+	}
+
 	/// <summary>How many decimals the increment needs ("0.01" → 2); 0 for whole numbers.</summary>
 	private static int DecimalsOf(double increment)
 	{

@@ -47,8 +47,16 @@ public sealed class SceneData
 	/// </summary>
 	public const double MirrorRefractiveIndex = 1000.0;
 
-	private SceneData(int w, int h, int rim, bool openEdges, float[] c2, float[] d, int[] srcX, int[] srcY, byte[] srcLevel)
+	private SceneData(int w, int h, int rim, bool openEdges, float[] c2, float[] d, int[] srcX, int[] srcY, byte[] srcLevel, float[]? chi2, float[]? chi3, DispersionCells? dispersion = null,
+		GainCells? gain = null, bool perfectlyMatched = false)
 	{
+		PerfectlyMatched = perfectlyMatched;
+		Lorentz = dispersion?.Strength;
+		DispersionCode = dispersion?.Code;
+		DispersionLines = dispersion?.Lines ?? [];
+		GainCode = gain?.Code;
+		GainMedia = gain?.Media ?? [];
+		GainSeed = gain?.Seed ?? 0U;
 		Width = w;
 		Height = h;
 		Rim = rim;
@@ -58,13 +66,72 @@ public sealed class SceneData
 		SourceX = srcX;
 		SourceY = srcY;
 		SourceLevel = srcLevel;
+		Chi2 = chi2;
+		Chi3 = chi3;
 	}
+
+	/// <summary>
+	/// The χ⁽²⁾ coefficient per cell of the grid (row-major like <see cref="C2"/>), or null for a linear scene: the
+	/// nonlinear parts' polarisation χ·u² added to n²·u (2026-11-18).
+	/// </summary>
+	public float[]? Chi2 { get; }
+
+	/// <summary>The χ⁽³⁾ coefficient per cell (polarisation χ·u³), or null; see <see cref="Chi2"/>.</summary>
+	public float[]? Chi3 { get; }
+
+	/// <summary>Whether the scene has nonlinear cells, for which every engine compiles or takes its nonlinear step.</summary>
+	public bool IsNonlinear => Chi2 != null || Chi3 != null;
+
+	/// <summary>
+	/// The Lorentz strength Δε of each cell of the grid (row-major like <see cref="C2"/>; 2026-11-30), 0 for a cell without
+	/// dispersion, or null for a scene without a dispersive part. A dispersive cell's <see cref="C2"/> is 1/ε∞, the
+	/// instantaneous part of its permittivity, and the engines add the polarisation P of P″ + γP′ + ω₀²P = Δε·ω₀²·u, ω₀ and γ
+	/// being its line's (<see cref="DispersionCode"/>, <see cref="DispersionLines"/>), to ε∞·u (<see cref="DispersiveMaterial"/>).
+	/// </summary>
+	public float[]? Lorentz { get; }
+
+	/// <summary>The line of each cell of the grid (row-major like <see cref="C2"/>; 2026-12-03): 0 for none, k for <see cref="DispersionLines"/>[k − 1]; null with <see cref="Lorentz"/>.</summary>
+	public byte[]? DispersionCode { get; }
+
+	/// <summary>The lines <see cref="DispersionCode"/> names (2026-12-03, a line per dispersive part): the resonance ω₀ and the damping γ in radians per step; empty without them.</summary>
+	public (double Resonance, double Damping)[] DispersionLines { get; }
+
+	/// <summary>Whether the scene has dispersive cells, for which every engine keeps the polarisation and the GPU engines compile their dispersive step.</summary>
+	public bool IsDispersive => Lorentz != null;
+
+	/// <summary>
+	/// The gain medium of each cell of the grid (row-major like <see cref="C2"/>; 2026-11-30): 0 for none, k for
+	/// <see cref="GainMedia"/>[k − 1]; null for a scene without a gain part. The engines keep a gain polarisation and an inversion
+	/// in each such cell (<see cref="GainMaterial"/>).
+	/// </summary>
+	public byte[]? GainCode { get; }
+
+	/// <summary>The gain media <see cref="GainCode"/> names, at most 255; empty without them.</summary>
+	public GainMaterial[] GainMedia { get; }
+
+	/// <summary>The seed of the gain media's spontaneous emission, derived from the project's seed (<see cref="Runs.RunSpec.GainSeed"/>); 0 without them.</summary>
+	public uint GainSeed { get; }
+
+	/// <summary>Whether the scene has gain cells, for which every engine keeps their state and the GPU engines compile their gain step.</summary>
+	public bool IsGain => GainCode != null;
+
+	/// <summary>The dispersive cells' strengths, their lines' numbers and the lines, carried together into the constructor.</summary>
+	private sealed record DispersionCells(float[] Strength, byte[] Code, (double Resonance, double Damping)[] Lines);
+
+	/// <summary>A gain map, its media and its seed, carried together into the constructor.</summary>
+	private sealed record GainCells(byte[] Code, GainMaterial[] Media, uint Seed);
 
 	/// <summary>Cells of the grid beyond each side of the canvas (a damping edge outside the canvas); 0 when the grid is the canvas.</summary>
 	public int Rim { get; }
 
 	/// <summary>Whether the ring beyond the grid lets a wave leave (Mur's first-order condition) rather than reflecting it.</summary>
 	public bool OpenEdges { get; }
+
+	/// <summary>
+	/// Whether the rim is a perfectly matched layer (<see cref="PerfectlyMatchedLayer"/>, 2026-12-06) rather than a damped band: then
+	/// <see cref="Rim"/> is at least 1, <see cref="D"/> is not lowered in it, and the ring beyond is a wall.
+	/// </summary>
+	public bool PerfectlyMatched { get; }
 
 	/// <summary>Width of the canvas in cells: <see cref="Width"/> less the rim on both sides.</summary>
 	public int CanvasWidth => Width - 2 * Rim;
@@ -88,7 +155,17 @@ public sealed class SceneData
 	/// <param name="useSources">Collect green pixels as sources; otherwise the source arrays are empty.</param>
 	/// <param name="dampingEdge">Thickness of the absorbing border in pixels: positive inside the canvas, negative outside it (the rim), 0 for none.</param>
 	/// <param name="openEdges">Whether the ring beyond the grid absorbs a wave rather than reflecting it.</param>
-	public static SceneData FromBgra(ReadOnlySpan<byte> bgra, int width, int height, int strideBytes, bool useSources, int dampingEdge, bool openEdges = false)
+	/// <param name="chi2">The χ⁽²⁾ coefficient per canvas pixel (row-major, <paramref name="width"/> × <paramref name="height"/>), or null; copied.</param>
+	/// <param name="chi3">The χ⁽³⁾ coefficient per canvas pixel, or null; copied.</param>
+	/// <param name="dispersion">The dispersive material of each canvas pixel, 0 for none and k for <paramref name="materials"/>[k − 1], or null (see <see cref="ApplyDispersion"/>).</param>
+	/// <param name="materials">The materials <paramref name="dispersion"/> names.</param>
+	/// <param name="frequencyScale">The simulation's frequency scale, which places the lines (<see cref="DispersiveMaterial.Line"/>).</param>
+	/// <param name="gain">The gain medium of each canvas pixel, 0 for none and k for <paramref name="gainMedia"/>[k − 1], or null (see <see cref="GainCode"/>); copied, a mirror pixel's cleared.</param>
+	/// <param name="gainMedia">The media <paramref name="gain"/> names.</param>
+	/// <param name="gainSeed">The seed of the media's spontaneous emission (<see cref="GainSeed"/>).</param>
+	/// <param name="perfectlyMatched">Whether the damping edge's thickness is a perfectly matched layer outside the canvas (<see cref="PerfectlyMatched"/>).</param>
+	public static SceneData FromBgra(ReadOnlySpan<byte> bgra, int width, int height, int strideBytes, bool useSources, int dampingEdge, bool openEdges = false, float[]? chi2 = null, float[]? chi3 = null,
+		byte[]? dispersion = null, DispersiveMaterial[]? materials = null, double frequencyScale = 2.0, byte[]? gain = null, GainMaterial[]? gainMedia = null, uint gainSeed = 0U, bool perfectlyMatched = false)
 	{
 		float[] c2 = new float[width * height];
 		float[] d = new float[width * height];
@@ -117,41 +194,137 @@ public sealed class SceneData
 				}
 			}
 		}
-		return WithRim(width, height, dampingEdge, openEdges, c2, d, sourceX.ToArray(), sourceY.ToArray(), sourceLevel.ToArray());
+		bool nonlinear = chi2 != null || chi3 != null;
+		float[]? ownChi2 = nonlinear ? (float[]?)chi2?.Clone() ?? new float[width * height] : null;
+		float[]? ownChi3 = nonlinear ? (float[]?)chi3?.Clone() ?? new float[width * height] : null;
+		DispersionCells? dispersionCells = dispersion != null && materials is { Length: > 0 } ? ApplyDispersion(bgra, width, height, strideBytes, c2, dispersion, materials, frequencyScale) : null;
+		GainCells? gainCells = gain != null && gainMedia is { Length: > 0 } ? ApplyGain(bgra, width, height, strideBytes, gain, gainMedia, gainSeed) : null;
+		return WithRim(width, height, dampingEdge, openEdges, c2, d, sourceX.ToArray(), sourceY.ToArray(), sourceLevel.ToArray(), ownChi2, ownChi3, dispersionCells, gainCells, perfectlyMatched);
+	}
+
+	/// <summary>
+	/// The gain cells of the canvas (2026-11-30): the painted map copied, a code beyond the media or on a mirror pixel (red 0) made
+	/// 0, and the media whose coupling is 0 (a gain of 1) dropped from the cells too, so an engine has work only where a medium
+	/// amplifies. Null when no cell is left.
+	/// </summary>
+	private static GainCells? ApplyGain(ReadOnlySpan<byte> bgra, int width, int height, int strideBytes, byte[] gain, GainMaterial[] media, uint seed)
+	{
+		byte[] code = new byte[width * height];
+		bool any = false;
+		for (int y = 0; y < height; y++)
+		{
+			ReadOnlySpan<byte> row = bgra.Slice(y * strideBytes, width * 4);
+			for (int x = 0; x < width; x++)
+			{
+				int index = y * width + x;
+				int medium = gain[index];
+				if (medium == 0 || medium > media.Length || row[x * 4 + 2] == 0 || !media[medium - 1].IsActive)
+				{
+					continue;
+				}
+				code[index] = (byte)medium;
+				any = true;
+			}
+		}
+		return any ? new GainCells(code, media, seed) : null;
+	}
+
+	/// <summary>
+	/// The Lorentz strength and the line of every canvas pixel a dispersive part marked, with its c² made 1/ε∞ (2026-11-30; a
+	/// line per material since 2026-12-03): the pixel's red is its index n at the material's reference level, as painted, and the
+	/// pixel gets the material's dispersion in the measure its permittivity is the glass's, w = (n² − 1)/(n₁² − 1) clamped to 0..1
+	/// (n₁ the material's index there): Δε = w·Δε₁ and ε∞ = n² − Δε·f₁ (<see cref="DispersiveMaterial.Fit"/>, f₁ the line's real
+	/// factor at the reference level, 0 at an anomalous line's centre), so the body is the material, an edge pixel or the
+	/// coating's band, whose index lies between the glass's and the medium's, a mix of glass and vacuum, and ε∞ stays at 1 or
+	/// more wherever the material's own does. A mirror pixel (red 0) has none, nor a material without a line. Null when no pixel has any.
+	/// </summary>
+	private static DispersionCells? ApplyDispersion(ReadOnlySpan<byte> bgra, int width, int height, int strideBytes, float[] c2, byte[] dispersion, DispersiveMaterial[] materials, double frequencyScale)
+	{
+		var fits = new (double Strength, double Reference, double Glass)[materials.Length];
+		var lines = new (double Resonance, double Damping)[materials.Length];
+		for (int m = 0; m < materials.Length; m++)
+		{
+			(_, double strength, double reference) = materials[m].Fit(frequencyScale);
+			(double, double)? line = materials[m].Line(frequencyScale);
+			lines[m] = line ?? (0.0, 0.0);
+			fits[m] = (line != null ? strength : 0.0, reference, materials[m].Index * materials[m].Index - 1.0);
+		}
+		float[] lorentz = new float[width * height];
+		byte[] codes = new byte[width * height];
+		bool any = false;
+		for (int y = 0; y < height; y++)
+		{
+			ReadOnlySpan<byte> row = bgra.Slice(y * strideBytes, width * 4);
+			for (int x = 0; x < width; x++)
+			{
+				int index = y * width + x;
+				int code = dispersion[index];
+				int red = row[x * 4 + 2];
+				if (code == 0 || code > materials.Length || red == 0)
+				{
+					continue;
+				}
+				(double strength, double reference, double glass) = fits[code - 1];
+				double n = Math.Clamp(red / 100.0, 1.0, 10.0);
+				double share = glass > 0.0 ? Math.Clamp((n * n - 1.0) / glass, 0.0, 1.0) : 0.0;
+				double cellStrength = share * strength;
+				if (cellStrength <= 0.0)
+				{
+					continue;
+				}
+				double infinity = Math.Max(1.0, n * n - cellStrength * reference);
+				c2[index] = (float)(1.0 / infinity);
+				lorentz[index] = (float)cellStrength;
+				codes[index] = (byte)code;
+				any = true;
+			}
+		}
+		return any ? new DispersionCells(lorentz, codes, lines) : null;
 	}
 
 	/// <summary>
 	/// The scene as the engines take it: for a damping edge inside the canvas the canvas itself with the band applied; for one
 	/// outside it a grid grown by that many cells on each side, the rim continuing the canvas's edge cells, with the band in
-	/// the rim, and the sources moved into grid coordinates.
+	/// the rim, and the sources moved into grid coordinates. For a perfectly matched layer the grid grows by the edge's
+	/// thickness whatever its sign and no band is applied: the layer is the engines' (<see cref="PerfectlyMatchedLayer"/>).
 	/// </summary>
-	private static SceneData WithRim(int width, int height, int dampingEdge, bool openEdges, float[] c2, float[] d, int[] sourceX, int[] sourceY, byte[] sourceLevel)
+	private static SceneData WithRim(int width, int height, int dampingEdge, bool openEdges, float[] c2, float[] d, int[] sourceX, int[] sourceY, byte[] sourceLevel, float[]? chi2 = null, float[]? chi3 = null,
+		DispersionCells? dispersion = null, GainCells? gain = null, bool perfectlyMatched = false)
 	{
-		int rim = Math.Max(0, -dampingEdge);
+		int rim = PerfectlyMatchedLayer.RimOf(dampingEdge, perfectlyMatched);
+		// a perfectly matched layer of no thickness is the wall behind it
+		perfectlyMatched &= rim > 0;
 		if (rim == 0)
 		{
 			ApplyBorder(d, width, height, dampingEdge);
-			return new SceneData(width, height, 0, openEdges, c2, d, sourceX, sourceY, sourceLevel);
+			return new SceneData(width, height, 0, openEdges, c2, d, sourceX, sourceY, sourceLevel, chi2, chi3, dispersion, gain);
 		}
 		int gridWidth = width + 2 * rim;
 		int gridHeight = height + 2 * rim;
 		float[] gridC2 = Grow(c2, width, height, rim);
 		float[] gridD = Grow(d, width, height, rim);
-		ApplyRim(gridD, gridWidth, gridHeight, rim);
+		if (!perfectlyMatched)
+		{
+			ApplyRim(gridD, gridWidth, gridHeight, rim);
+		}
 		for (int i = 0; i < sourceX.Length; i++)
 		{
 			sourceX[i] += rim;
 			sourceY[i] += rim;
 		}
-		return new SceneData(gridWidth, gridHeight, rim, openEdges, gridC2, gridD, sourceX, sourceY, sourceLevel);
+		// the rim continues the canvas's edge cells, a crystal at the edge included, as it does the index
+		return new SceneData(gridWidth, gridHeight, rim, openEdges, gridC2, gridD, sourceX, sourceY, sourceLevel,
+			chi2 != null ? Grow(chi2, width, height, rim) : null, chi3 != null ? Grow(chi3, width, height, rim) : null,
+			dispersion != null ? dispersion with { Strength = Grow(dispersion.Strength, width, height, rim), Code = Grow(dispersion.Code, width, height, rim) } : null,
+			gain != null ? gain with { Code = Grow(gain.Code, width, height, rim) } : null, perfectlyMatched);
 	}
 
 	/// <summary>A <paramref name="w"/> × <paramref name="h"/> array embedded in one grown by <paramref name="rim"/> cells on each side, the rim repeating the nearest edge cell.</summary>
-	private static float[] Grow(float[] values, int w, int h, int rim)
+	private static T[] Grow<T>(T[] values, int w, int h, int rim)
 	{
 		int gw = w + 2 * rim;
 		int gh = h + 2 * rim;
-		var grid = new float[gw * gh];
+		var grid = new T[gw * gh];
 		for (int gy = 0; gy < gh; gy++)
 		{
 			int y = Math.Clamp(gy - rim, 0, h - 1);
@@ -174,14 +347,15 @@ public sealed class SceneData
 	/// <param name="dampingEdge">Thickness of the absorbing border in pixels: positive inside the canvas, negative outside it (the rim), 0 for none.</param>
 	/// <param name="refractiveIndex">Background refractive index (1.0 by default, the same rule as a scene image's red channel: index = red / 100).</param>
 	/// <param name="openEdges">Whether the ring beyond the grid absorbs a wave rather than reflecting it.</param>
-	public static SceneData Empty(int w, int h, int dampingEdge, double refractiveIndex = 1.0, bool openEdges = false)
+	/// <param name="perfectlyMatched">Whether the damping edge's thickness is a perfectly matched layer outside the canvas (<see cref="PerfectlyMatched"/>).</param>
+	public static SceneData Empty(int w, int h, int dampingEdge, double refractiveIndex = 1.0, bool openEdges = false, bool perfectlyMatched = false)
 	{
 		float speed = (float)(1.0 / Math.Clamp(refractiveIndex, 1.0, 10.0));
 		float[] c2 = new float[w * h];
 		float[] d = new float[w * h];
 		Array.Fill(c2, speed * speed);
 		Array.Fill(d, 1f);
-		return WithRim(w, h, dampingEdge, openEdges, c2, d, [], [], []);
+		return WithRim(w, h, dampingEdge, openEdges, c2, d, [], [], [], perfectlyMatched: perfectlyMatched);
 	}
 
 	/// <summary>

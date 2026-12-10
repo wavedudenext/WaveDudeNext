@@ -29,6 +29,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<UserControl.Resources>
 		<converters:ColorSchemeBrushConverter x:Key="ColorSchemeBrush" />
 		<converters:RgbBrushConverter x:Key="RgbBrush" />
+		<converters:RgbTextConverter x:Key="RgbText" />
 		<!-- the "reduce" step applies to a sampled table only -->
 		<Style x:Key="RemoveStopButton" TargetType="{x:Type Button}">
 			<Setter Property="Width" Value="18" />
@@ -117,7 +118,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 							<!-- the swatch opens the colour picker (Space, Enter, Down); ids carry the stop's position -->
 							<controls:ColorPickerButton DockPanel.Dock="Left" Margin="4,0" Color="{Binding Color}" ToolTip="{DynamicResource TipStopSwatch}"
 							                            AutomationProperties.AutomationId="{Binding Position, StringFormat='StopSwatch:{0}'}" />
-							<TextBox Text="{Binding Color}" ToolTip="{DynamicResource TipStopColor}"
+							<TextBox Text="{Binding Color, Converter={StaticResource RgbText}}" ToolTip="{DynamicResource TipStopColor}"
 							         AutomationProperties.AutomationId="{Binding Position, StringFormat='StopColor:{0}'}" />
 						</DockPanel>
 					</DataTemplate>

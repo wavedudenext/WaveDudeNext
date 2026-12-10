@@ -47,6 +47,8 @@ public sealed class ProbeGraphPainter
 	private static readonly Typeface LabelTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 	private static readonly Brush ShadowBrush = Frozen(new SolidColorBrush(Color.FromArgb(220, 0, 0, 0)));
 	private readonly int _every;
+	private readonly double _frequencyScale;
+	private readonly Func<ProbeAxisTitle, string> _axisTitles;
 	private readonly int _totalSteps;
 	private readonly int _width;
 	private readonly int _height;
@@ -66,6 +68,9 @@ public sealed class ProbeGraphPainter
 		_markers = markers;
 		_items = [.. project.Probes.Where(probe => probe.Active).Select((probe, i) => (probe.Clone(), TraceOf(spec.Probes, traces, probe), i + 1))];
 		_every = spec.VisualizeEvery;
+		_frequencyScale = spec.Engine.SourceFrequencyScale;
+		// the axis titles in the UI's language now: the export's thread cannot reach the resources
+		_axisTitles = ProbeGraphDrawing.AxisTitlesNow();
 		_totalSteps = Math.Max(1, spec.Steps);
 		_width = spec.Width;
 		_height = spec.Height;
@@ -94,10 +99,10 @@ public sealed class ProbeGraphPainter
 					continue;
 				}
 				bool line = probe.Kind == ProbeKind.Line;
-				DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: false), probe.AX, probe.AY);
+				DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: false), probe.AX, probe.AY, probe);
 				if (line)
 				{
-					DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: true), probe.BX, probe.BY);
+					DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: true), probe.BX, probe.BY, probe);
 				}
 			}
 		}
@@ -105,7 +110,7 @@ public sealed class ProbeGraphPainter
 		{
 			return;
 		}
-		_style ??= ProbeGraphDrawing.MakeStyle(1.0);
+		_style ??= ProbeGraphDrawing.MakeStyle(1.0, _axisTitles);
 		foreach ((Probe probe, ProbeTrace? trace, _) in _items)
 		{
 			if (probe.Layer != layer)
@@ -117,7 +122,7 @@ public sealed class ProbeGraphPainter
 			{
 				continue;
 			}
-			ProbeGraphData data = trace != null ? ProbeGraphData.At(trace, frame * _every, frame) : default;
+			ProbeGraphData data = trace != null ? ProbeGraphData.At(trace, frame * _every, frame, _frequencyScale) : default;
 			ProbeGraphLayout layout = ProbeGraph.Layout(probe, data, _totalSteps, box.Width, box.Height, _style, CultureInfo.CurrentCulture);
 			if (!layout.IsVisible)
 			{
@@ -137,7 +142,7 @@ public sealed class ProbeGraphPainter
 	}
 
 	/// <summary>A marker's label above and to the right of the cross at (<paramref name="x"/>, <paramref name="y"/>): bold, white over a shadow two pixels in, like the author's.</summary>
-	private void DrawLabel(Span<int> frame, string text, int x, int y)
+	private void DrawLabel(Span<int> frame, string text, int x, int y, Probe probe)
 	{
 		double fontPx = ProbeMarkers.FontSize(_height);
 		var shadow = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelTypeface, fontPx, ShadowBrush, 1.0);
@@ -154,7 +159,7 @@ public sealed class ProbeGraphPainter
 		bitmap.Render(visual);
 		var buffer = new byte[boxWidth * boxHeight * 4];
 		bitmap.CopyPixels(buffer, boxWidth * 4, 0);
-		(int left, int top) = ProbeMarkers.LabelOrigin(x, y, _height);
+		(int left, int top) = ProbeMarkers.LabelOrigin(x, y, _height, probe);
 		Blend(buffer, new BoxRect(left, top, boxWidth, boxHeight), frame);
 	}
 

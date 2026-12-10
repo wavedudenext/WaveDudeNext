@@ -141,6 +141,9 @@ public sealed class SceneOverlay : Panel
 
 	/// <summary>Room between the end of the first row and the rotation handle, in pixels.</summary>
 	private const double AngleHandleGap = 14.0;
+
+	/// <summary>Distance of a group's rotation handle from its centre, in pixels.</summary>
+	private const double GroupHandleReach = 44.0;
 	private const double ElementDotRadius = 2.5;
 	private static readonly IBrush HaloBrush = new ImmutableSolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0));
 	private static readonly IBrush FallbackHandleBrush = new ImmutableSolidColorBrush(Color.FromArgb(0xFF, 0xC8, 0xC8, 0xC8));
@@ -168,6 +171,8 @@ public sealed class SceneOverlay : Panel
 	private bool _suppressDrag;
 	/// <summary>The angle a rotation handle's item had when its drag started, to restore on Escape.</summary>
 	private double _dragStartAngle;
+	/// <summary>A group's members as its lever's drag found them, turned from there and put back on Escape; null for any other drag.</summary>
+	private GroupTurn? _groupTurn;
 
 	/// <summary>The drawing's three bands as children, below the handles; see <see cref="DrawingLayer"/>.</summary>
 	private readonly DrawingLayer[] _layers;
@@ -388,12 +393,14 @@ public sealed class SceneOverlay : Panel
 				old.Sources.CollectionChanged -= OnCollectionChanged;
 				old.Parts.CollectionChanged -= OnCollectionChanged;
 				old.Probes.CollectionChanged -= OnCollectionChanged;
+				old.Groups.CollectionChanged -= OnCollectionChanged;
 			}
 			if (change.NewValue is Project project)
 			{
 				project.Sources.CollectionChanged += OnCollectionChanged;
 				project.Parts.CollectionChanged += OnCollectionChanged;
 				project.Probes.CollectionChanged += OnCollectionChanged;
+				project.Groups.CollectionChanged += OnCollectionChanged;
 			}
 			Rebuild();
 		}
@@ -461,7 +468,7 @@ public sealed class SceneOverlay : Panel
 			}
 			Regenerate(source);
 			AddThumb(source, MarkerRole.Source, "SourceMarker", source.Name, "Source:" + source.Name);
-			if (source.Array != null)
+			if (source.HasLever)
 			{
 				AddThumb(source, MarkerRole.SourceAngle, "AngleMarker", source.Name, "SourceAngle:" + source.Name, "TipAngleMarkerFormat");
 			}
@@ -524,11 +531,20 @@ public sealed class SceneOverlay : Panel
 			{
 				continue;
 			}
-			AddThumb(probe, MarkerRole.ProbeA, "ProbeMarker", probe.Name, "Probe:" + probe.Name + ":A");
+			// a correlation detector's two points are larger (2026-12-07, Jeroen's request), as in the WPF head
+			string theme = probe.IsCorrelation ? "CorrelationProbeMarker" : "ProbeMarker";
+			AddThumb(probe, MarkerRole.ProbeA, theme, probe.Name, "Probe:" + probe.Name + ":A");
 			if (probe.Kind == ProbeKind.Line)
 			{
-				AddThumb(probe, MarkerRole.ProbeB, "ProbeMarker", probe.Name + " B", "Probe:" + probe.Name + ":B");
+				AddThumb(probe, MarkerRole.ProbeB, theme, probe.Name + " B", "Probe:" + probe.Name + ":B");
 			}
+		}
+		foreach (ItemGroup group in project.Groups)
+		{
+			// a group's centre and lever (2026-12-08, Jeroen's choice), shown while the group or one of its members is selected
+			Subscribe(group);
+			AddThumb(group, MarkerRole.GroupCentre, "GroupMarker", group.Name, "Group:" + group.Name);
+			AddThumb(group, MarkerRole.GroupAngle, "AngleMarker", group.Name, "GroupAngle:" + group.Name, "TipAngleMarkerFormat");
 		}
 		UpdateSelection();
 		InvalidateDrawing();
@@ -578,8 +594,8 @@ public sealed class SceneOverlay : Panel
 	{
 		switch (sender)
 		{
-			case Probe when e.PropertyName is nameof(Probe.Kind) or nameof(Probe.Layer):
-			case Source when e.PropertyName == nameof(Source.Array):
+			case Probe when e.PropertyName is nameof(Probe.Kind) or nameof(Probe.Layer) or nameof(Probe.Detector):
+			case Source when e.PropertyName is nameof(Source.Array) or nameof(Source.Kind):
 			case OutlinePart when e.PropertyName == nameof(OutlinePart.Points):
 			case FiberPart when e.PropertyName == nameof(FiberPart.Nodes):
 				Rebuild();
@@ -597,6 +613,11 @@ public sealed class SceneOverlay : Panel
 			Rebuild();
 			return;
 		}
+		if (e.PropertyName == nameof(IGroupMember.Group))
+		{
+			// whether a group's handles show follows its members
+			UpdateSelection();
+		}
 		InvalidateArrange();
 		InvalidateDrawing();
 	}
@@ -604,7 +625,7 @@ public sealed class SceneOverlay : Panel
 	/// <summary>Keeps a composite source's emitter dots current while it is edited (they are only regenerated for a run otherwise).</summary>
 	private void Regenerate(Source source)
 	{
-		if (_regenerating || Project is not { } project || source.Array == null)
+		if (_regenerating || Project is not { } project || !source.HasLever)
 		{
 			return;
 		}
@@ -628,11 +649,25 @@ public sealed class SceneOverlay : Panel
 			// handles hidden by Display (2026-10-29, the user's design) except a selected item's, which shows them either way; the
 			// rotation handle, grip, point, node and Bézier handles only while their source or part is the current item (the
 			// user's rule, 2026-10-14); hidden, they are out of the Tab cycle too
-			bool shown = HandlesInPreview || thumb.IsSelectedMarker;
-			thumb.IsVisible = shown && (!IsDetail(thumb.Role) || ReferenceEquals(thumb.Item, selected));
+			thumb.IsVisible = thumb.Item is ItemGroup group ? IsGroupShown(group)
+				: (HandlesInPreview || thumb.IsSelectedMarker) && (!IsDetail(thumb.Role) || ReferenceEquals(thumb.Item, selected));
 		}
 		InvalidateArrange();
 		InvalidateDrawing();
+	}
+
+	/// <summary>Whether a group's centre and lever show: while it, or one of its members, is selected (2026-12-08, Jeroen's choice).</summary>
+	private bool IsGroupShown(ItemGroup group) =>
+		IsSelected(group)
+		|| (SelectedItem is IGroupMember current && ItemGroups.Matches(group, current.Group))
+		|| (SelectedItems?.OfType<IGroupMember>().Any(member => ItemGroups.Matches(group, member.Group)) ?? false);
+
+	/// <summary>What a drag or a nudge of <paramref name="item"/>'s handle moves: with the other selected items when it is one of several, and every member of a group any of them is in, with the group's centre (2026-12-08); null when that is the item alone.</summary>
+	private List<IMovable>? MovedWith(object item)
+	{
+		IEnumerable<object> items = SelectedItems is { Count: > 1 } set && set.Contains(item) ? set : [item];
+		List<IMovable> moved = ItemGroups.WithGroups(items, Project?.Groups);
+		return moved.Count > 1 ? moved : null;
 	}
 
 	/// <summary>The items with the selected one last, so what is drawn for it lies over the others (the user's rule, 2026-10-18).</summary>
@@ -714,7 +749,10 @@ public sealed class SceneOverlay : Panel
 	}
 
 	/// <summary>Whether a handle is shown for the current item alone: a rotation handle, a grip, a point, node or Bézier handle.</summary>
-	private static bool IsDetail(MarkerRole role) => role is MarkerRole.SourceAngle or MarkerRole.PartAngle || HasCanvasPosition(role);
+	private static bool IsDetail(MarkerRole role) => role is MarkerRole.SourceAngle or MarkerRole.PartAngle or MarkerRole.GroupAngle || HasCanvasPosition(role);
+
+	/// <summary>Whether the handle is a rotation lever.</summary>
+	private static bool IsLever(MarkerRole role) => role is MarkerRole.SourceAngle or MarkerRole.PartAngle or MarkerRole.GroupAngle;
 
 	/// <summary>Whether a handle sits on a continuous canvas position of its own (<see cref="CanvasOf"/>): a grip, a point, node, Bézier handle or lens vertex.</summary>
 	private static bool HasCanvasPosition(MarkerRole role) => role is MarkerRole.PartGrip or MarkerRole.PartPoint or MarkerRole.PartSurface or MarkerRole.FiberIn or MarkerRole.FiberOut;
@@ -732,6 +770,7 @@ public sealed class SceneOverlay : Panel
 	private static (double X, double Y)? GripOf(OpticalPart part) => part switch
 	{
 		RectanglePart rectangle => (rectangle.Length / 2.0, rectangle.Width / 2.0),
+		MultiSlitPart slit => (slit.Length / 2.0, slit.Width / 2.0),
 		EllipsePart ellipse => (ellipse.Length / 2.0, ellipse.Width / 2.0),
 		LensPart lens => (lens.Thickness / 2.0, lens.Diameter / 2.0),
 		PolygonPart polygon => polygon.Vertices()[0],
@@ -755,13 +794,18 @@ public sealed class SceneOverlay : Panel
 				rectangle.Length = Math.Max(1, rectangle.Linked ? Math.Max(along, across) : along);
 				rectangle.Width = Math.Max(1, rectangle.Linked ? Math.Max(along, across) : across);
 				break;
+			case MultiSlitPart slit:
+				// the plate's corner, as a rectangle's; the slits keep their width and spacing
+				slit.Length = Math.Max(1, along);
+				slit.Width = Math.Max(1, across);
+				break;
 			case EllipsePart ellipse:
 				// the grip sits on the corner of the bounding box, as the rectangle's does
 				ellipse.Length = Math.Max(1, ellipse.Linked ? Math.Max(along, across) : along);
 				ellipse.Width = Math.Max(1, ellipse.Linked ? Math.Max(along, across) : across);
 				break;
 			case LensPart lens:
-				// stretched like a rectangle: across the diameter, along the whole profile, the arcs refitted (2026-10-26)
+				// across the diameter, along the centre thickness, the surfaces kept; it stops where they would conflict (2026-12-02)
 				lens.SetExtents(across, along);
 				break;
 			case PolygonPart polygon:
@@ -812,8 +856,17 @@ public sealed class SceneOverlay : Panel
 	/// </summary>
 	private Point AnglePoint(object item, Size size)
 	{
+		if (item is ItemGroup group)
+		{
+			// a group's lever at a fixed reach, longer than a part's least one so the two read apart where they meet
+			Point pivot = ToView(group.X, group.Y, size);
+			double turned = group.Angle * Math.PI / 180.0;
+			return new Point(pivot.X + GroupHandleReach * Math.Cos(turned), pivot.Y - GroupHandleReach * Math.Sin(turned));
+		}
 		(int x, int y, double angle, double extent) = item switch
 		{
+			// a beam's handle points the way it travels, across its line, at the least reach
+			Source { IsBeam: true } beam => (beam.X, beam.Y, beam.Direction, 0.0),
 			Source { Array: { } array } source => (source.X, source.Y, array.Angle, (array.SizeX - 1) / 2.0 * array.SpacingX),
 			OpticalPart part => (part.X, part.Y, part.Angle, part.AxisReach),
 			_ => (0, 0, 0.0, 0.0),
@@ -827,8 +880,9 @@ public sealed class SceneOverlay : Panel
 	/// <summary>The angle of a composite source's array or a part, in degrees.</summary>
 	private static double AngleOf(object item) => item switch
 	{
-		Source source => source.Array?.Angle ?? 0.0,
+		Source source => source.LeverAngle,
 		OpticalPart part => part.Angle,
+		ItemGroup group => group.Angle,
 		_ => 0.0,
 	};
 
@@ -847,13 +901,16 @@ public sealed class SceneOverlay : Panel
 	{
 		switch (item)
 		{
-			case Source { Array: { } array }:
-				array.Angle = degrees;
-				array.Normalize();
+			case Source { HasLever: true } source:
+				source.LeverAngle = degrees;
 				break;
 			case OpticalPart part:
 				part.Angle = degrees;
 				part.Normalize();
+				break;
+			case ItemGroup group:
+				// the setter turns the members by the change
+				group.Angle = ItemGroups.Wrap(degrees);
 				break;
 		}
 	}
@@ -865,6 +922,7 @@ public sealed class SceneOverlay : Panel
 		(OpticalPart part, _) => (part.X, part.Y),
 		(Probe probe, MarkerRole.ProbeB) => (probe.BX, probe.BY),
 		(Probe probe, _) => (probe.AX, probe.AY),
+		(ItemGroup group, _) => (group.X, group.Y),
 		_ => (0, 0),
 	};
 
@@ -975,7 +1033,7 @@ public sealed class SceneOverlay : Panel
 			(int x, int y) = PointOf(thumb);
 			Point centre = thumb.Role switch
 			{
-				MarkerRole.SourceAngle or MarkerRole.PartAngle => AnglePoint(thumb.Item, finalSize),
+				MarkerRole.SourceAngle or MarkerRole.PartAngle or MarkerRole.GroupAngle => AnglePoint(thumb.Item, finalSize),
 				_ when HasCanvasPosition(thumb.Role) && CanvasOf(thumb) is { } canvas => ToViewExact(canvas.X, canvas.Y, finalSize),
 				_ => ToView(x, y, finalSize),
 			};
@@ -1046,11 +1104,61 @@ public sealed class SceneOverlay : Panel
 			}
 			Point a = ToView(probe.AX, probe.AY, size);
 			Point b = ToView(probe.BX, probe.BY, size);
+			if (probe.IsCorrelation)
+			{
+				RenderCorrelationArrow(dc, a, b, isSelected ? accent : line, isSelected);
+				continue;
+			}
 			// a dark line under the dashed light one, so the line reads on any picture
 			dc.DrawLine(new Pen(HaloBrush, isSelected ? 3.5 : 3.0), a, b);
 			dc.DrawLine(new Pen(isSelected ? accent : line, isSelected ? 1.5 : 1.0, DashStyle.Dash), a, b);
 		}
 	}
+
+	/// <summary>
+	/// A correlation detector's two points (2026-12-07, Jeroen's request): a faint two-headed arrow between them, not a
+	/// line, so they read as two detectors that belong together rather than as the ends of one line. It stops short of the
+	/// markers by <see cref="CorrelationArrowGap"/> view pixels and is left out where they nearly touch; as in the WPF head.
+	/// </summary>
+	private void RenderCorrelationArrow(DrawingContext dc, Point a, Point b, IBrush brush, bool isSelected)
+	{
+		Vector along = b - a;
+		double length = Math.Sqrt(along.X * along.X + along.Y * along.Y);
+		if (length < 2 * CorrelationArrowGap + 2 * CorrelationArrowHead)
+		{
+			return;
+		}
+		along /= length;
+		var across = new Vector(-along.Y, along.X);
+		Point start = a + along * CorrelationArrowGap;
+		Point end = b - along * CorrelationArrowGap;
+		var geometry = new StreamGeometry();
+		using (StreamGeometryContext g = geometry.Open())
+		{
+			g.BeginFigure(start, false);
+			g.LineTo(end);
+			g.EndFigure(false);
+			g.BeginFigure(start + along * CorrelationArrowHead + across * CorrelationArrowHead * 0.6, false);
+			g.LineTo(start);
+			g.LineTo(start + along * CorrelationArrowHead - across * CorrelationArrowHead * 0.6);
+			g.EndFigure(false);
+			g.BeginFigure(end - along * CorrelationArrowHead + across * CorrelationArrowHead * 0.6, false);
+			g.LineTo(end);
+			g.LineTo(end - along * CorrelationArrowHead - across * CorrelationArrowHead * 0.6);
+			g.EndFigure(false);
+		}
+		using (dc.PushOpacity(isSelected ? 0.55 : 0.35))
+		{
+			dc.DrawGeometry(null, new Pen(HaloBrush, 2.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), geometry);
+			dc.DrawGeometry(null, new Pen(brush, 1.0, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), geometry);
+		}
+	}
+
+	/// <summary>View pixels between a correlation detector's marker centre and its arrow's tip: the marker's half width and a gap.</summary>
+	private const double CorrelationArrowGap = 18;
+
+	/// <summary>Length of the correlation arrow's heads in view pixels.</summary>
+	private const double CorrelationArrowHead = 6;
 
 	/// <summary>The sources: the current one's axis to its rotation handle and every composite source's emitter dots.</summary>
 	private void RenderSources(DrawingContext dc, Project project, object? selected, Size size)
@@ -1062,7 +1170,7 @@ public sealed class SceneOverlay : Panel
 		foreach (Source source in SelectedLast(project.Sources, selected))
 		{
 			bool isSelected = IsSelected(source);
-			if (source.Array == null || (!HandlesInPreview && !isSelected))
+			if (!source.HasLever || (!HandlesInPreview && !isSelected))
 			{
 				continue;
 			}
@@ -1073,6 +1181,18 @@ public sealed class SceneOverlay : Panel
 				Point axisEnd = AnglePoint(source, size);
 				dc.DrawLine(new Pen(HaloBrush, 3.0), ToView(source.X, source.Y, size), axisEnd);
 				dc.DrawLine(new Pen(dots, 1.0, DashStyle.Dot), ToView(source.X, source.Y, size), axisEnd);
+			}
+			if (source.IsBeam)
+			{
+				// a beam's line of emitters, one per pixel, drawn as the line from its first emitter to its last
+				if (source.Elements.Count > 0)
+				{
+					Point first = ToView(source.Elements[0].X, source.Elements[0].Y, size);
+					Point last = ToView(source.Elements[^1].X, source.Elements[^1].Y, size);
+					dc.DrawLine(new Pen(HaloBrush, 3.5), first, last);
+					dc.DrawLine(new Pen(dots, 1.5), first, last);
+				}
+				continue;
 			}
 			foreach (SourceElement element in source.Elements)
 			{
@@ -1092,20 +1212,23 @@ public sealed class SceneOverlay : Panel
 				continue;
 			}
 			// the part's outline as painted, in the accent colour, so the shape reads apart from the scene's glow
-			(double X, double Y)[] outline = part.Outline();
-			if (outline.Length >= 2)
+			(double X, double Y)[][] figures = part.OutlineFigures();
+			if (figures.Any(outline => outline.Length >= 2))
 			{
 				var geometry = new StreamGeometry();
 				using (StreamGeometryContext context = geometry.Open())
 				{
-					(double x0, double y0) = part.ToCanvas(outline[0].X, outline[0].Y);
-					context.BeginFigure(ToViewExact(x0, y0, size), false);
-					for (int i = 1; i < outline.Length; i++)
+					foreach ((double X, double Y)[] outline in figures.Where(outline => outline.Length >= 2))
 					{
-						(double x, double y) = part.ToCanvas(outline[i].X, outline[i].Y);
-						context.LineTo(ToViewExact(x, y, size), true);
+						(double x0, double y0) = part.ToCanvas(outline[0].X, outline[0].Y);
+						context.BeginFigure(ToViewExact(x0, y0, size), false);
+						for (int i = 1; i < outline.Length; i++)
+						{
+							(double x, double y) = part.ToCanvas(outline[i].X, outline[i].Y);
+							context.LineTo(ToViewExact(x, y, size), true);
+						}
+						context.EndFigure(part.OutlineClosed);
 					}
-					context.EndFigure(part.OutlineClosed);
 				}
 				dc.DrawGeometry(null, new Pen(HaloBrush, 3.0, lineJoin: PenLineJoin.Round), geometry);
 				dc.DrawGeometry(null, new Pen(accent, 1.0, lineJoin: PenLineJoin.Round), geometry);
@@ -1144,6 +1267,18 @@ public sealed class SceneOverlay : Panel
 				}
 			}
 		}
+		foreach (ItemGroup group in project.Groups)
+		{
+			// a group's lever from its centre to its rotation handle, while its handles show (2026-12-08)
+			if (!IsGroupShown(group))
+			{
+				continue;
+			}
+			Point pivot = ToView(group.X, group.Y, size);
+			Point end = AnglePoint(group, size);
+			dc.DrawLine(new Pen(HaloBrush, 3.0), pivot, end);
+			dc.DrawLine(new Pen(IsSelected(group) ? accent : LineBrushNow, 1.0, DashStyle.Dash), pivot, end);
+		}
 		if (_marquee is { } marquee)
 		{
 			// the marquee: a faint accent fill under a dashed accent edge
@@ -1167,16 +1302,17 @@ public sealed class SceneOverlay : Panel
 		foreach (MarkerThumb thumb in Handles.OrderBy(thumb => thumb.IsSelectedMarker))
 		{
 			// the name beside the main handle; hidden by Display except a selected item's (2026-10-29, the user's design)
-			if (thumb.Role is MarkerRole.ProbeB || IsDetail(thumb.Role) || (!LabelsInPreview && !thumb.IsSelectedMarker))
+			if (thumb.Role is MarkerRole.ProbeB || IsDetail(thumb.Role) || (!LabelsInPreview && !thumb.IsSelectedMarker)
+				|| (thumb.Item is ItemGroup && !thumb.IsVisible))
 			{
 				continue;
 			}
 			(int x, int y) = PointOf(thumb);
 			Point centre = ToView(x, y, size);
-			string name = thumb.Item switch { Source source => source.Name, OpticalPart part => part.Name, Probe probe => probe.Name, _ => "" };
+			string name = (thumb.Item as WaveDudeNext.Model.INamed)?.Name ?? "";
 			var label = new FormattedText(name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, LabelSize, thumb.IsSelectedMarker ? accent : labelBrush);
 			// beside the point; below it for a composite source or a part, whose rotation handle sits beside it at 0 degrees
-			bool below = thumb.Item is Source { Array: not null } or OpticalPart;
+			bool below = thumb.Item is Source { HasLever: true } or OpticalPart or ItemGroup;
 			double lx = below ? Math.Clamp(centre.X - label.Width / 2, 0, Math.Max(0, size.Width - label.Width)) : Math.Min(centre.X + LabelOffset, Math.Max(0, size.Width - label.Width));
 			double ly = below ? Math.Min(centre.Y + LabelOffset, Math.Max(0, size.Height - label.Height)) : Math.Clamp(centre.Y - label.Height / 2, 0, Math.Max(0, size.Height - label.Height));
 			var origin = new Point(lx, ly);
@@ -1448,7 +1584,20 @@ public sealed class SceneOverlay : Panel
 		_group = null;
 		_groupApplied = (0, 0);
 		_suppressDrag = false;
+		_groupTurn = null;
 		_dragStartAngle = AngleOf(thumb.Item);
+		if (thumb.Item is ItemGroup group)
+		{
+			// a group's centre moves its members with it; its lever turns them from where they are now
+			if (thumb.Role == MarkerRole.GroupAngle)
+			{
+				_groupTurn = new GroupTurn(group);
+			}
+			else
+			{
+				_group = ItemGroups.WithGroups([group], Project?.Groups);
+			}
+		}
 		if (HasCanvasPosition(thumb.Role) && CanvasOf(thumb) is { } handle)
 		{
 			thumb.GrabOffsetX = thumb.PressCanvasX - handle.X;
@@ -1477,9 +1626,10 @@ public sealed class SceneOverlay : Panel
 					set.Add(thumb.Item);
 				}
 			}
-			else if (set.Count > 1 && set.Contains(thumb.Item))
+			else
 			{
-				_group = [.. set.OfType<IMovable>()];
+				// one of several selected items moves them all, and a member of a group its whole group (2026-12-08)
+				_group = MovedWith(thumb.Item);
 			}
 		}
 		SelectedItem = thumb.Item;
@@ -1499,6 +1649,10 @@ public sealed class SceneOverlay : Panel
 			{
 				Movable.MoveAll(_group, -_groupApplied.Dx, -_groupApplied.Dy);
 			}
+			else if (_groupTurn != null)
+			{
+				_groupTurn.Cancel();
+			}
 			else if (thumb.Role is MarkerRole.SourceAngle or MarkerRole.PartAngle)
 			{
 				SetAngle(thumb.Item, _dragStartAngle);
@@ -1508,13 +1662,14 @@ public sealed class SceneOverlay : Panel
 				SetPoint(thumb, thumb.DragStartX, thumb.DragStartY);
 			}
 		}
-		else if (_group != null && _groupApplied == (0, 0) && SelectedItems is { } set && thumb.PointerModifiers == KeyModifiers.None)
+		else if (_group != null && _groupApplied == (0, 0) && MovesWhole(thumb.Role) && SelectedItems is { } set && thumb.PointerModifiers == KeyModifiers.None)
 		{
 			set.Clear();
 			set.Add(thumb.Item);
 			SelectedItem = thumb.Item;
 		}
 		_group = null;
+		_groupTurn = null;
 		_groupApplied = (0, 0);
 		_suppressDrag = false;
 	}
@@ -1528,6 +1683,17 @@ public sealed class SceneOverlay : Panel
 		double scale = Scale;
 		if (scale <= 0 || _suppressDrag)
 		{
+			return;
+		}
+		if (_groupTurn != null && thumb.Item is ItemGroup turned)
+		{
+			// the lever follows the pointer around the centre, the members turned from where they were at the press; Shift snaps to 15 degrees
+			Point pivot = ToView(turned.X, turned.Y);
+			Point pointer = thumb.PointerPosition;
+			double degrees = Math.Atan2(-(pointer.Y - pivot.Y), pointer.X - pivot.X) * 180.0 / Math.PI;
+			double unit = thumb.PointerModifiers.HasFlag(KeyModifiers.Shift) ? 15.0 : 1.0;
+			degrees = Math.Round(degrees / unit) * unit;
+			_groupTurn.Apply(ItemGroups.Wrap(degrees - _groupTurn.StartAngle));
 			return;
 		}
 		if (thumb.Role is MarkerRole.SourceAngle or MarkerRole.PartAngle)
@@ -1586,7 +1752,7 @@ public sealed class SceneOverlay : Panel
 			return;
 		}
 		int step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? KeyStepFast : KeyStep;
-		if (thumb.Role is MarkerRole.SourceAngle or MarkerRole.PartAngle)
+		if (IsLever(thumb.Role))
 		{
 			int turn = e.Key switch { Key.Right or Key.Up => step, Key.Left or Key.Down => -step, _ => 0 };
 			if (turn != 0)
@@ -1608,11 +1774,13 @@ public sealed class SceneOverlay : Panel
 		{
 			return;
 		}
-		if (MovesWhole(thumb.Role) && SelectedItems is { Count: > 1 } set && set.Contains(thumb.Item))
+		// a group's centre, one of several selected items or a member of a group moves them all (2026-12-08)
+		List<IMovable>? moved = thumb.Item is ItemGroup own ? ItemGroups.WithGroups([own], Project?.Groups)
+			: MovesWhole(thumb.Role) ? MovedWith(thumb.Item) : null;
+		if (moved != null)
 		{
-			List<IMovable> group = [.. set.OfType<IMovable>()];
-			(dx, dy) = Movable.Limit(group, dx, dy, CanvasWidth, CanvasHeight);
-			Movable.MoveAll(group, dx, dy);
+			(dx, dy) = Movable.Limit(moved, dx, dy, CanvasWidth, CanvasHeight);
+			Movable.MoveAll(moved, dx, dy);
 			e.Handled = true;
 			return;
 		}

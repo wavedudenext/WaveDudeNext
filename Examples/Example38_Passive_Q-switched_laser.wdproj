@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1">
+	<Description>A passively Q-switched laser: a pumped laser rod 12 px wide, a waveguide that carries a single mode, between a 100% mirror on the left and a partially reflecting mirror on the right. At the left side the rod is a saturable absorber. The absorber holds the laser back while the slow pump fills the rod's upper level; once the rod's spontaneous emission has grown strong enough to bleach the absorber, the stored energy leaves in one short pulse, the absorber recovers and the cycle starts again.</Description>
+	<Scene Width="444" Height="240" />
+	<Simulation Steps="35000" VisualizeEvery="20" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="4.07" BlackLevel="-0.05" Preview="false" />
+		<Intensity ColorScheme="Default intensity" Brightness="3.46" />
+	</Display>
+	<Rectangle Name="Mirror" X="42" Y="45" Mirror="true" Length="8" Width="52" />
+	<Rectangle Name="Laser rod" X="148" Y="45" ActiveMedium="true" EmissionGain="20" PumpRate="0.0003" Lifetime="20000" Length="120" Width="12" />
+	<Rectangle Name="Saturable absorber" X="68" Y="45" ActiveMedium="true" EmissionGain="1" PumpRate="0" Lifetime="300" SpontaneousEmission="0" AbsorptionCentre="50" AbsorptionDepth="16" AbsorptionSaturation="0.002" QuantumEfficiency="0" Length="38" Width="16" />
+	<Rectangle Name="Partially reflective mirror" X="211" Y="45" RefractiveIndex="1.71" Length="2" Width="54" />
+	<Probe Name="Output" Layer="Intensity" Measurement="Value" AX="313" AY="47" BoxSize="Custom" BoxX="243" BoxY="90" BoxWidth="186" BoxHeight="125" ScaleMode="Full" Decades="8" />
+	<Probe Name="Standing wave in rod" Layer="Intensity" Measurement="Value" Kind="Line" AX="49" AY="45" BX="208" BY="44" BoxSize="Custom" BoxX="27" BoxY="90" BoxWidth="194" BoxHeight="127" AutoScaleY="false" YMin="0" YMax="0.3" />
+</Project>

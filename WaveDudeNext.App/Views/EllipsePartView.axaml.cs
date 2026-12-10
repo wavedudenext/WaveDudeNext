@@ -31,7 +31,8 @@ public partial class EllipsePartView : UserControl
 		InitializeComponent();
 		// the two sizes with the chain beside them are one hand-made row of the form, laid out to the panel's LabelWidth
 		// (the property, 110, not the measured label column); a grid column cannot bind to an ancestor, so it is set here
-		AttachedToVisualTree += (_, _) =>
+		// the grid is the Size and position section's content, so it joins the tree after the view: heard on the grid itself
+		sizeGrid.AttachedToVisualTree += (_, _) =>
 		{
 			if (sizeGrid.FindAncestorOfType<FormPanel>() is { } panel)
 			{

@@ -565,7 +565,9 @@ public partial class PreviewPane : UserControl
 		MenuItem field = MenuEntry("MenuFileExportField", "ContextExportField", commands => commands.ExportField, null, "Ctrl+Shift+E", "Export");
 		MenuItem intensity = MenuEntry("MenuFileExportIntensity", "ContextExportIntensity", commands => commands.ExportIntensity, null, "Ctrl+Shift+I", "Export");
 		MenuItem both = MenuEntry("MenuFileExportBoth", "ContextExportBoth", commands => commands.ExportBoth, null, "Ctrl+Shift+B", "Export");
-		return new ContextMenu { Items = { brightness, auto, new Separator(), frame, new Separator(), field, intensity, both } };
+		// the selection's group first (2026-12-08): a marquee, then a right click
+		MenuItem group = GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands);
+		return new ContextMenu { Items = { group, new Separator(), brightness, auto, new Separator(), frame, new Separator(), field, intensity, both } };
 	}
 
 	/// <summary>An entry of the picture's menu: the text by key, the command picked from the window's when they arrive, the icon one of the shared drawings as in the WPF head's menu.</summary>
@@ -1180,11 +1182,11 @@ public partial class PreviewPane : UserControl
 		UpdateSource();
 	}
 
-	/// <summary>The 1 px line around a picture, in the colour of what a wave meets at the canvas edge: blue for a damping rim outside the canvas (it wins, the wave meets it first), red for a reflective wall, nothing for open edges.</summary>
+	/// <summary>The 1 px line around a picture, in the colour of what a wave meets at the canvas edge: blue for a damping rim or a perfectly matched layer outside the canvas (it wins, the wave meets it first), red for a reflective wall (a perfectly matched layer of no thickness is one), nothing for open edges.</summary>
 	private void UpdateEdgeLine()
 	{
 		Scene? scene = Project?.Scene;
-		IBrush brush = scene is { HasRim: true } ? Brushes.Blue : scene is { Edges: Model.EdgeMode.Reflective } ? Brushes.Red : Brushes.Transparent;
+		IBrush brush = scene is { HasRim: true } ? Brushes.Blue : scene is { Edges: Model.EdgeMode.Reflective or Model.EdgeMode.PerfectlyMatched } ? Brushes.Red : Brushes.Transparent;
 		_fieldCell.Edge.BorderBrush = brush;
 		_intensityCell.Edge.BorderBrush = brush;
 	}

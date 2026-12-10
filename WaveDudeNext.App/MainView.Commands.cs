@@ -59,8 +59,22 @@ public partial class MainView
 			{
 				_items.AddPart(kind, CanvasCentre.X, CanvasCentre.Y);
 			}
+			else if (parameter is PartPreset preset)
+			{
+				_items.AddPart(preset, CanvasCentre.X, CanvasCentre.Y);
+			}
 		});
-		c.AddProbe = Command(parameter => _items.AddProbe(CanvasCentre.X, CanvasCentre.Y, parameter is ProbeDetector detector ? detector : ProbeDetector.Standard));
+		c.AddProbe = Command(parameter =>
+		{
+			if (parameter is ProbePreset preset)
+			{
+				_items.AddProbe(CanvasCentre.X, CanvasCentre.Y, preset);
+			}
+			else
+			{
+				_items.AddProbe(CanvasCentre.X, CanvasCentre.Y, parameter is ProbeDetector detector ? detector : ProbeDetector.Standard);
+			}
+		});
 		c.Add = Command(parameter =>
 		{
 			if (Selection.Target(parameter) is NamedCollection folder && !_items.HasKinds(folder.Items))
@@ -73,6 +87,11 @@ public partial class MainView
 		c.MoveUp = Command(parameter => _items.Move(parameter, -1), parameter => _items.CanMove(parameter, -1));
 		c.MoveDown = Command(parameter => _items.Move(parameter, +1), parameter => _items.CanMove(parameter, +1));
 		c.ToggleEnabled = Command(_items.ToggleEnabled, _items.CanToggleEnabled);
+		// groups (2026-12-08): the Group submenus act on the row or the selection; a group entry's parameter is the group
+		c.NewGroup = Command(parameter => _items.NewGroup(parameter), _items.CanGroup);
+		c.JoinGroup = Command(parameter => _items.SetGroup(null, parameter as ItemGroup), parameter => parameter is ItemGroup && _items.CanGroup(null));
+		c.LeaveGroup = Command(parameter => _items.SetGroup(parameter, null), _items.CanGroup);
+		c.RecentreGroup = Command(parameter => _items.Recentre(parameter), parameter => _items.GroupFor(parameter) != null);
 		c.ToggleSelected = Command(parameter =>
 		{
 			if (Selection.Target(parameter) is { } item && Selection.IsGroupable(item))
@@ -314,18 +333,44 @@ public partial class MainView
 		Settings.Default.TrySave();
 	}
 
+	/// <summary>Sets an examples' submenu's text from its subject's name in the language shown, at once and at every switch.</summary>
+	private sealed class HeaderObserver(MenuItem item, ExampleGroup group) : IObserver<object?>
+	{
+		/// <inheritdoc/>
+		public void OnNext(object? value) => item.Header = group.HeaderOf(value as string ?? group.Category.ToString());
+
+		/// <inheritdoc/>
+		public void OnCompleted()
+		{
+		}
+
+		/// <inheritdoc/>
+		public void OnError(Exception error)
+		{
+		}
+	}
+
 	/// <summary>Fills the two menus whose entries are files: the recent files and the examples. The others bind their entries in the markup.</summary>
 	private void BuildMenus()
 	{
 		mnuRecent.SubmenuOpened += (_, _) => FillRecentMenu();
 		FillRecentMenu();
-		foreach (ExampleEntry example in Examples.All)
+		// a submenu per subject (2026-12-03, Jeroen's request), its name the string table's, following the language
+		foreach (ExampleGroup group in Examples.Groups)
 		{
-			var item = new MenuItem { Header = example.Header, Command = Command(_ => Fire(OpenExampleAsync(example))) };
-			// the project's description, as the WPF entries show it (2026-11-10, the user's request; the port had shown the file name)
-			ToolTip.SetTip(item, example.Description);
-			Avalonia.Automation.AutomationProperties.SetAutomationId(item, example.AutomationId);
-			mnuExamples.Items.Add(item);
+			var groupItem = new MenuItem();
+			// its number before the name, the digit the access key (2026-12-06, Jeroen's request: "2. Lenses and imaging")
+			groupItem.GetResourceObservable($"Enum.{nameof(ExampleCategory)}.{group.Category}").Subscribe(new HeaderObserver(groupItem, group));
+			Avalonia.Automation.AutomationProperties.SetAutomationId(groupItem, group.AutomationId);
+			foreach (ExampleEntry example in group.Examples)
+			{
+				var item = new MenuItem { Header = example.Header, Command = Command(_ => Fire(OpenExampleAsync(example))) };
+				// the project's description, as the WPF entries show it (2026-11-10, the user's request; the port had shown the file name)
+				ToolTip.SetTip(item, example.Description);
+				Avalonia.Automation.AutomationProperties.SetAutomationId(item, example.AutomationId);
+				groupItem.Items.Add(item);
+			}
+			mnuExamples.Items.Add(groupItem);
 		}
 		ApplyLanguageTexts();
 	}

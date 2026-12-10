@@ -42,6 +42,9 @@ public sealed class PolygonPart : ShapePart
 	/// <inheritdoc/>
 	public override string NameStem => "Polygon";
 
+	/// <summary>A geometric shape can be an active medium (2026-12-02, Jeroen's choice).</summary>
+	public override bool CanBeActiveMedium => true;
+
 	/// <summary>Number of sides, 3 to 64.</summary>
 	[XmlAttribute]
 	[DefaultValue(DefaultSides)]

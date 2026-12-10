@@ -96,7 +96,15 @@ public sealed class EditBehavior
 		switch (e.Key)
 		{
 			case Key.Enter:
-				binding.UpdateSource();
+				// a number box hands over only text its property takes (2026-12-01)
+				if (box is NumberBox number)
+				{
+					number.Commit();
+				}
+				else
+				{
+					binding.UpdateSource();
+				}
 				box.SelectAll();
 				e.Handled = true;
 				break;

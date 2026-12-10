@@ -130,6 +130,19 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		</Setter>
 	</ControlTheme>
 
+	<!-- a group's centre (2026-12-08): a cross in four corner brackets, 21 px; drags the group -->
+	<ControlTheme x:Key="GroupMarker" TargetType="controls:MarkerThumb" BasedOn="{StaticResource MarkerBase}">
+		<Setter Property="Cursor" Value="SizeAll" />
+		<Setter Property="Template">
+			<ControlTemplate TargetType="controls:MarkerThumb">
+				<Panel Background="Transparent">
+					<Path Data="{StaticResource GroupGlyph}" Stroke="Black" StrokeThickness="{TemplateBinding HaloThickness}" StrokeLineCap="Round" StrokeJoin="Round" Opacity="0.75" />
+					<Path Data="{StaticResource GroupGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeLineCap="Round" StrokeJoin="Round" />
+				</Panel>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
 	<!-- the rotation lever of a composite source or a part: a 15 px disc with an arc-arrow glyph -->
 	<ControlTheme x:Key="AngleMarker" TargetType="controls:MarkerThumb" BasedOn="{StaticResource MarkerBase}">
 		<Setter Property="Cursor" Value="Hand" />
@@ -154,6 +167,24 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 					<Path Data="{StaticResource ProbeGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeJoin="Round" StrokeLineCap="Round" />
 					<Rectangle Width="5" Height="5" Fill="Black" Opacity="0.75" />
 					<Rectangle Width="3" Height="3" Fill="{TemplateBinding Foreground}" />
+				</Panel>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
+	<!-- a correlation detector's two points (2026-12-07, Jeroen's request): the probe's marker larger, 27 px, a 15 px square and
+	     a 5 px dot, so each reads as a detector of its own -->
+	<ControlTheme x:Key="CorrelationProbeMarker" TargetType="controls:MarkerThumb" BasedOn="{StaticResource MarkerBase}">
+		<Setter Property="Width" Value="27" />
+		<Setter Property="Height" Value="27" />
+		<Setter Property="Template">
+			<ControlTemplate TargetType="controls:MarkerThumb">
+				<Panel Background="Transparent">
+					<Rectangle Width="15" Height="15" Fill="{TemplateBinding Background}" />
+					<Path Data="{StaticResource CorrelationProbeGlyph}" Stroke="Black" StrokeThickness="{TemplateBinding HaloThickness}" StrokeJoin="Round" StrokeLineCap="Round" Opacity="0.75" />
+					<Path Data="{StaticResource CorrelationProbeGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeJoin="Round" StrokeLineCap="Round" />
+					<Rectangle Width="7" Height="7" Fill="Black" Opacity="0.75" />
+					<Rectangle Width="5" Height="5" Fill="{TemplateBinding Foreground}" />
 				</Panel>
 			</ControlTemplate>
 		</Setter>

@@ -27,31 +27,34 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Width}" />
+						<controls:NumberBox Text="{Binding Width}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:BraggReflectorPart.Width}" AutomationProperties.AutomationId="PartWidth" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionLayers}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Pairs}" />
-				<controls:NumberBox Text="{Binding Pairs}" Minimum="1" Maximum="200" ToolTip="{meta:Hint model:BraggReflectorPart.Pairs}" AutomationProperties.AutomationId="PartPairs" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionLayers}" controls:FormSection.Key="SectionLayers" AutomationProperties.AutomationId="Section:SectionLayers" />
+			<StackPanel controls:FormSection.Key="SectionLayers">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Pairs}" />
+					<controls:NumberBox Text="{Binding Pairs}" Minimum="1" Maximum="200" ToolTip="{meta:Hint model:BraggReflectorPart.Pairs}" AutomationProperties.AutomationId="PartPairs" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Thickness1}" />
-				<controls:NumberBox Text="{Binding Thickness1}" Minimum="1" ToolTip="{meta:Hint model:BraggReflectorPart.Thickness1}" AutomationProperties.AutomationId="PartThickness1" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Thickness1}" />
+					<controls:NumberBox Text="{Binding Thickness1}" Minimum="1" ToolTip="{meta:Hint model:BraggReflectorPart.Thickness1}" AutomationProperties.AutomationId="PartThickness1" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Index1}" />
-				<controls:NumberBox Text="{Binding Index1}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip="{meta:Hint model:BraggReflectorPart.Index1}" AutomationProperties.AutomationId="PartIndex1" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Index1}" />
+					<controls:NumberBox Text="{Binding Index1}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip="{meta:Hint model:BraggReflectorPart.Index1}" AutomationProperties.AutomationId="PartIndex1" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Thickness2}" />
-				<controls:NumberBox Text="{Binding Thickness2}" Minimum="1" ToolTip="{meta:Hint model:BraggReflectorPart.Thickness2}" AutomationProperties.AutomationId="PartThickness2" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Thickness2}" />
+					<controls:NumberBox Text="{Binding Thickness2}" Minimum="1" ToolTip="{meta:Hint model:BraggReflectorPart.Thickness2}" AutomationProperties.AutomationId="PartThickness2" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Index2}" />
-				<controls:NumberBox Text="{Binding Index2}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip="{meta:Hint model:BraggReflectorPart.Index2}" AutomationProperties.AutomationId="PartIndex2" />
-			</controls:FormPanel>
-
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Width}" />
-				<controls:NumberBox Text="{Binding Width}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:BraggReflectorPart.Width}" AutomationProperties.AutomationId="PartWidth" />
-			</controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:BraggReflectorPart.Index2}" />
+					<controls:NumberBox Text="{Binding Index2}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip="{meta:Hint model:BraggReflectorPart.Index2}" AutomationProperties.AutomationId="PartIndex2" />
+				</controls:FormPanel>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

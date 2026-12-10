@@ -53,6 +53,10 @@ public enum MarkerRole
 	ProbeBox,
 	/// <summary>The bottom-right corner of a probe's graph box (resizes it).</summary>
 	ProbeBoxCorner,
+	/// <summary>The centre of a group (2026-12-08): moves the group, its members with it.</summary>
+	GroupCentre,
+	/// <summary>The rotation handle of a group: turns its members about the centre.</summary>
+	GroupAngle,
 }
 
 /// <summary>

@@ -62,6 +62,8 @@ public static class EditBehavior
 		switch (e.Key)
 		{
 			case Key.Enter:
+				// a number box first makes its text one the property takes (no text the binding cannot convert, 2026-12-01)
+				(box as NumberBox)?.NormalizeText();
 				binding.UpdateSource();
 				box.SelectAll();
 				e.Handled = true;

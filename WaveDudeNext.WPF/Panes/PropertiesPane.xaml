@@ -65,6 +65,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:SimpleGratingPart}">
 			<views:SimpleGratingPartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:MultiSlitPart}">
+			<views:MultiSlitPartView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:FacettedGratingPart}">
 			<views:FacettedGratingPartView />
 		</DataTemplate>
@@ -104,6 +107,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:Probe}">
 			<views:ProbeView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:ItemGroup}">
+			<views:GroupView />
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type rendering:ColorScheme}">
 			<views:ColorSchemeView />

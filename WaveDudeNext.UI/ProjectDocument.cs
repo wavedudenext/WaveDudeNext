@@ -456,6 +456,8 @@ public sealed class ProjectDocument : ObservableObject
 		_watcher = Watch(project);
 		_follower = new GatePortFollower(project);
 		IsDirty = false;
+		// a project opened or made starts with every folding section of its forms open (2026-12-01, Jeroen's request)
+		SectionStates.Reset();
 		ProjectReplaced?.Invoke(this, EventArgs.Empty);
 		OnPropertyChanged(nameof(Project));
 		Filename = filename;

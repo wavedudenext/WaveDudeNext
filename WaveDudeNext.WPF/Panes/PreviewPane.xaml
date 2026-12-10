@@ -249,6 +249,20 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				</Setter.Value>
 			</Setter>
 		</Style>
+		<!-- a group's centre (2026-12-08): drags the group -->
+		<Style x:Key="GroupMarker" TargetType="{x:Type controls:MarkerThumb}" BasedOn="{StaticResource MarkerBase}">
+			<Setter Property="Cursor" Value="SizeAll" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="{x:Type controls:MarkerThumb}">
+						<Grid Background="Transparent">
+							<Path Data="{StaticResource GroupGlyph}" Stroke="Black" StrokeThickness="{TemplateBinding HaloThickness}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0.75" />
+							<Path Data="{StaticResource GroupGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+						</Grid>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
 		<Style x:Key="AngleMarker" TargetType="{x:Type controls:MarkerThumb}" BasedOn="{StaticResource MarkerBase}">
 			<Setter Property="Cursor" Value="Hand" />
 			<Setter Property="Template">
@@ -273,6 +287,25 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 							<Path Data="{StaticResource ProbeGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
 							<Rectangle Width="5" Height="5" Fill="Black" Opacity="0.75" />
 							<Rectangle Width="3" Height="3" Fill="{TemplateBinding Foreground}" />
+						</Grid>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+		<!-- a correlation detector's two points (2026-12-07, Jeroen's request): the probe's marker larger, 27 px, a 15 px square and
+		     a 5 px dot, so each reads as a detector of its own -->
+		<Style x:Key="CorrelationProbeMarker" TargetType="{x:Type controls:MarkerThumb}" BasedOn="{StaticResource MarkerBase}">
+			<Setter Property="Width" Value="27" />
+			<Setter Property="Height" Value="27" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="{x:Type controls:MarkerThumb}">
+						<Grid Background="Transparent">
+							<Rectangle Width="15" Height="15" Fill="{TemplateBinding Background}" />
+							<Path Data="{StaticResource CorrelationProbeGlyph}" Stroke="Black" StrokeThickness="{TemplateBinding HaloThickness}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.75" />
+							<Path Data="{StaticResource CorrelationProbeGlyph}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding StrokeThickness}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+							<Rectangle Width="7" Height="7" Fill="Black" Opacity="0.75" />
+							<Rectangle Width="5" Height="5" Fill="{TemplateBinding Foreground}" />
 						</Grid>
 					</ControlTemplate>
 				</Setter.Value>
@@ -581,6 +614,10 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 													<DataTrigger Binding="{Binding Project.Scene.Edges, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}" Value="Reflective">
 														<Setter Property="BorderBrush" Value="#FFFF0000" />
 													</DataTrigger>
+													<!-- a perfectly matched layer of no thickness is the wall; one with a thickness is the rim below, which wins -->
+													<DataTrigger Binding="{Binding Project.Scene.Edges, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}" Value="PerfectlyMatched">
+														<Setter Property="BorderBrush" Value="#FFFF0000" />
+													</DataTrigger>
 													<DataTrigger Binding="{Binding Project.Scene.HasRim, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}" Value="True">
 														<Setter Property="BorderBrush" Value="#FF0000FF" />
 													</DataTrigger>
@@ -599,7 +636,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 											<!-- the handles: sources, emitter dots, probe points and lines. Styled here, not implicitly: WPF applies
 											     implicit styles inside a template only to Controls, and the overlay is a Panel. Its drawing is three child
 											     layers, the sources' one a bitmap cache (SceneOverlay.DrawingLayer, 2026-11-04) -->
-											<controls:SceneOverlay SourceStyle="{StaticResource SourceMarker}" PartStyle="{StaticResource PartMarker}" GripStyle="{StaticResource PartGripMarker}" PointStyle="{StaticResource PartPointMarker}" HandleStyle="{StaticResource FiberHandleMarker}" ProbeStyle="{StaticResource ProbeMarker}" AngleStyle="{StaticResource AngleMarker}"
+											<controls:SceneOverlay SourceStyle="{StaticResource SourceMarker}" PartStyle="{StaticResource PartMarker}" GripStyle="{StaticResource PartGripMarker}" PointStyle="{StaticResource PartPointMarker}" HandleStyle="{StaticResource FiberHandleMarker}" ProbeStyle="{StaticResource ProbeMarker}" CorrelationProbeStyle="{StaticResource CorrelationProbeMarker}" AngleStyle="{StaticResource AngleMarker}" GroupStyle="{StaticResource GroupMarker}"
 											                       LineBrush="{DynamicResource PictureHandle}" LabelBrush="{DynamicResource PictureHandle}" AccentBrush="{DynamicResource PictureSelection}"
 											                       Project="{Binding Project, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}"
 											                       CanvasWidth="{Binding CanvasWidth, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}"
@@ -708,6 +745,13 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 								<Setter Property="CommandTarget" Value="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}" />
 							</Style>
 						</ContextMenu.Resources>
+						<!-- the selection's group (2026-12-08): a marquee, then a right click -->
+						<MenuItem Header="{DynamicResource MenuGroup}" controls:MenuIcon.Drawing="Group" controls:GroupMenu.Fill="True" AutomationProperties.AutomationId="ContextGroup">
+							<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
+							<Separator />
+							<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+						</MenuItem>
+						<Separator />
 						<MenuItem Header="{DynamicResource MenuBrightness}" Command="{x:Static commands:DisplayCommands.EditBrightness}" CommandParameter="{x:Static model:ProbeLayer.Field}" AutomationProperties.AutomationId="ContextBrightness" controls:MenuIcon.Drawing="Brightness" />
 						<MenuItem Header="{DynamicResource MenuAutoBrightness}" controls:MenuIcon.Drawing="AutoBrightness" Command="{x:Static commands:DisplayCommands.AutoBrightness}" CommandParameter="{x:Static model:ProbeLayer.Field}" AutomationProperties.AutomationId="ContextAutoBrightness" />
 						<Separator />
@@ -734,6 +778,13 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 								<Setter Property="CommandTarget" Value="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}" />
 							</Style>
 						</ContextMenu.Resources>
+						<!-- the selection's group (2026-12-08): a marquee, then a right click -->
+						<MenuItem Header="{DynamicResource MenuGroup}" controls:MenuIcon.Drawing="Group" controls:GroupMenu.Fill="True" AutomationProperties.AutomationId="ContextGroup">
+							<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
+							<Separator />
+							<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+						</MenuItem>
+						<Separator />
 						<MenuItem Header="{DynamicResource MenuBrightness}" Command="{x:Static commands:DisplayCommands.EditBrightness}" CommandParameter="{x:Static model:ProbeLayer.Intensity}" AutomationProperties.AutomationId="ContextBrightness" controls:MenuIcon.Drawing="Brightness" />
 						<MenuItem Header="{DynamicResource MenuAutoBrightness}" controls:MenuIcon.Drawing="AutoBrightness" Command="{x:Static commands:DisplayCommands.AutoBrightness}" CommandParameter="{x:Static model:ProbeLayer.Intensity}" AutomationProperties.AutomationId="ContextAutoBrightness" />
 						<Separator />
