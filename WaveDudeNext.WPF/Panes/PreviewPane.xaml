@@ -166,6 +166,11 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 					<Setter Property="BorderBrush" Value="{DynamicResource PictureSelection}" />
 					<Setter Property="Foreground" Value="{DynamicResource PictureSelection}" />
 				</Trigger>
+				<!-- a group member being edited on its own (2026-12-10), after the selection, which it is as well -->
+				<Trigger Property="IsEditingMarker" Value="True">
+					<Setter Property="BorderBrush" Value="{DynamicResource PictureEditing}" />
+					<Setter Property="Foreground" Value="{DynamicResource PictureEditing}" />
+				</Trigger>
 				<Trigger Property="IsKeyboardFocused" Value="True">
 					<Setter Property="Background" Value="{DynamicResource DropPreviewFill}" />
 					<Setter Property="StrokeThickness" Value="2.5" />
@@ -644,6 +649,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 											                       Layer="{Binding Path=(local:PreviewPane.Layer), RelativeSource={RelativeSource TemplatedParent}}"
 											                       SelectedItem="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}, Mode=TwoWay}"
 											                       SelectedItems="{Binding SelectedItems, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}"
+											                       EditingMember="{Binding EditingMember, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}"
 											                       HandlesInPreview="{Binding Project.Display.HandlesInPreview, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}"
 											                       LabelsInPreview="{Binding Project.Display.LabelsInPreview, RelativeSource={RelativeSource AncestorType={x:Type local:PreviewPane}}}" />
 											<!-- the probes' graph boxes, over the handles: no handle or emitter dot is ever drawn on a graph (the user's
@@ -750,6 +756,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 							<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
 							<Separator />
 							<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+							<Separator />
+							<MenuItem Header="{DynamicResource MenuEditInGroup}" Command="{x:Static commands:ProjectCommands.EditInGroup}" InputGestureText="Enter" AutomationProperties.AutomationId="ContextEditInGroup" />
 						</MenuItem>
 						<Separator />
 						<MenuItem Header="{DynamicResource MenuBrightness}" Command="{x:Static commands:DisplayCommands.EditBrightness}" CommandParameter="{x:Static model:ProbeLayer.Field}" AutomationProperties.AutomationId="ContextBrightness" controls:MenuIcon.Drawing="Brightness" />
@@ -783,6 +791,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 							<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
 							<Separator />
 							<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+							<Separator />
+							<MenuItem Header="{DynamicResource MenuEditInGroup}" Command="{x:Static commands:ProjectCommands.EditInGroup}" InputGestureText="Enter" AutomationProperties.AutomationId="ContextEditInGroup" />
 						</MenuItem>
 						<Separator />
 						<MenuItem Header="{DynamicResource MenuBrightness}" Command="{x:Static commands:DisplayCommands.EditBrightness}" CommandParameter="{x:Static model:ProbeLayer.Intensity}" AutomationProperties.AutomationId="ContextBrightness" controls:MenuIcon.Drawing="Brightness" />

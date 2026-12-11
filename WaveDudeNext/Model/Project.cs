@@ -207,6 +207,7 @@ public sealed partial class Project : ObservableObject
 	[XmlElement("MetaPrism", typeof(MetaPrismPart))]
 	[XmlElement("MetaAxicon", typeof(MetaAxiconPart))]
 	[XmlElement("FresnelLens", typeof(FresnelLensPart))]
+	[XmlElement("TextLabel", typeof(TextLabelPart))]
 	[Browsable(false)]
 	public ObservableCollection<OpticalPart> Parts
 	{

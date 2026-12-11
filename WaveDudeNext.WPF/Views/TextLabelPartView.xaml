@@ -1,0 +1,138 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Alexander Graef <alex@graef.cc>
+
+This file is part of WaveDude Next, a 2D wave simulator.
+
+Based on the work of
+  Jeroen Vleggaar (Huygens Optics), author of Wave Dude 2D, Copyright (C) 2026
+    <https://www.youtube.com/@HuygensOptics>, <https://www.huygensoptics.com>
+  0x23 (Diffraction Limited), author of WaveSimulator2D
+    <https://www.youtube.com/@DiffractionLimited>, <https://github.com/0x23/WaveSimulator2D>
+
+WaveDude Next is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
+<https://www.gnu.org/licenses/>.
+-->
+
+<UserControl x:Class="WaveDudeNext.WPF.Views.TextLabelPartView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WaveDudeNext.WPF.Controls"
+             xmlns:meta="clr-namespace:WaveDudeNext.WPF.Markup"
+             xmlns:panes="clr-namespace:WaveDudeNext.WPF.Panes"
+             xmlns:model="clr-namespace:WaveDudeNext.Model;assembly=WaveDudeNext"
+             xmlns:converters="clr-namespace:WaveDudeNext.WPF.Converters"
+             xmlns:localization="clr-namespace:WaveDudeNext.WPF.Localization"
+             xmlns:rendering="clr-namespace:WaveDudeNext.WPF.Rendering"
+             xmlns:ui="clr-namespace:WaveDudeNext.UI;assembly=WaveDudeNext.UI">
+
+	<UserControl.Resources>
+		<converters:KindDescriptionConverter x:Key="KindDescription" />
+		<BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+	</UserControl.Resources>
+
+	<!-- a text label (2026-12-11, Jeroen's design): the rows every part form has, with the text in the name's place (the label's
+	     name is a hidden one), then the font; its centre and angle as a part's, its size the font's -->
+	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+		<StackPanel Margin="8">
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionDescription}" ToolTip="{DynamicResource TipPartDescription}"
+			              IsChecked="{Binding Source={x:Static ui:Settings.Default}, Path=PartDescriptionExpanded, Mode=TwoWay}"
+			              AutomationProperties.Name="{DynamicResource TipPartDescription}" AutomationProperties.AutomationId="PartDescriptionToggle" />
+			<TextBlock Style="{StaticResource FormDescription}" AutomationProperties.AutomationId="PartDescription"
+			           Visibility="{Binding Source={x:Static ui:Settings.Default}, Path=PartDescriptionExpanded, Converter={StaticResource BoolToVisibility}}">
+				<TextBlock.Text>
+					<MultiBinding Converter="{StaticResource KindDescription}">
+						<Binding />
+						<Binding Path="Current" Source="{x:Static localization:LanguageController.Instance}" />
+					</MultiBinding>
+				</TextBlock.Text>
+			</TextBlock>
+
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+			<StackPanel controls:FormSection.Key="SectionGeneral">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.Text}" VerticalAlignment="Top" Margin="0,4,0,0" />
+					<TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" ToolTip="{meta:Hint model:TextLabelPart.Text}"
+					         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+					         AutomationProperties.AutomationId="LabelText" />
+
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:OpticalPart.Enabled}"
+					          IsChecked="{Binding Enabled}" ToolTip="{meta:Hint model:OpticalPart.Enabled}" AutomationProperties.AutomationId="PartEnabled" />
+
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:TextLabelPart.InExport}"
+					          IsChecked="{Binding InExport}" ToolTip="{meta:Hint model:TextLabelPart.InExport}" AutomationProperties.AutomationId="LabelInExport" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Group}" />
+					<ComboBox ItemsSource="{Binding Project.Groups, RelativeSource={RelativeSource AncestorType={x:Type panes:PropertiesPane}}, Converter={StaticResource GroupChoices}}"
+					          SelectedValuePath="Name" SelectedValue="{Binding Group}" ItemTemplate="{StaticResource GroupChoiceTemplate}"
+					          ToolTip="{meta:Hint model:OpticalPart.Group}" AutomationProperties.AutomationId="PartGroup" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionSizeAndPosition}" ToolTip="{DynamicResource TipPartPlacement}"
+			              IsChecked="{Binding Source={x:Static ui:Settings.Default}, Path=PartPlacementExpanded, Mode=TwoWay}"
+			              AutomationProperties.Name="{DynamicResource TipPartPlacement}" AutomationProperties.AutomationId="PartPlacementToggle" />
+			<StackPanel Visibility="{Binding Source={x:Static ui:Settings.Default}, Path=PartPlacementExpanded, Converter={StaticResource BoolToVisibility}}">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.X}" />
+					<controls:NumberBox Text="{Binding X}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.X}" AutomationProperties.AutomationId="PartX" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Y}" />
+					<controls:NumberBox Text="{Binding Y}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.Y}" AutomationProperties.AutomationId="PartY" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Angle}" />
+					<controls:NumberBox Text="{Binding Angle}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:OpticalPart.Angle}" AutomationProperties.AutomationId="PartAngleBox" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionFont}" controls:FormSection.Key="SectionFont" AutomationProperties.AutomationId="Section:SectionFont" />
+			<StackPanel controls:FormSection.Key="SectionFont">
+				<controls:FormPanel>
+					<!-- the installed families; a name typed in is kept, the program's font standing in where it is missing -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.FontFamily}" />
+					<ComboBox IsEditable="True" ItemsSource="{x:Static rendering:TextLabelText.InstalledFamilies}" Text="{Binding FontFamily}"
+					          ToolTip="{meta:Hint model:TextLabelPart.FontFamily}" AutomationProperties.AutomationId="LabelFontFamily" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.CharacterSize}" />
+					<controls:NumberBox Text="{Binding CharacterSize}" Minimum="2" Maximum="2000" Increment="1" DragStep="0.5" Decimals="1"
+					                    ToolTip="{meta:Hint model:TextLabelPart.CharacterSize}" AutomationProperties.AutomationId="LabelCharacterSize" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.FontStyle}" />
+					<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TextLabelStyle}" SelectedItem="{Binding FontStyle}"
+					          ToolTip="{meta:Hint model:TextLabelPart.FontStyle}" AutomationProperties.AutomationId="LabelFontStyle" />
+
+					<!-- the swatch is 18 px: a row as tall as a drop-down keeps the lines' spacing -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.Color}" />
+					<Grid Height="22">
+						<controls:ColorPickerButton HorizontalAlignment="Left" VerticalAlignment="Center" Color="{Binding Color}" ToolTip="{meta:Hint model:TextLabelPart.Color}"
+						                            AutomationProperties.Name="{meta:Label model:TextLabelPart.Color}" AutomationProperties.AutomationId="LabelColor" />
+					</Grid>
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.Effect}" />
+					<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TextLabelEffect}" SelectedItem="{Binding Effect}"
+					          ToolTip="{meta:Hint model:TextLabelPart.Effect}" AutomationProperties.AutomationId="LabelEffect" />
+
+					<!-- the effect's colour, greyed while there is no effect -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TextLabelPart.EffectColor}" />
+					<Grid Height="22">
+						<controls:ColorPickerButton HorizontalAlignment="Left" VerticalAlignment="Center" Color="{Binding EffectColor}" ToolTip="{meta:Hint model:TextLabelPart.EffectColor}"
+						                            AutomationProperties.Name="{meta:Label model:TextLabelPart.EffectColor}" AutomationProperties.AutomationId="LabelEffectColor">
+							<controls:ColorPickerButton.Style>
+								<Style TargetType="{x:Type controls:ColorPickerButton}" BasedOn="{StaticResource {x:Type controls:ColorPickerButton}}">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Effect}" Value="{x:Static model:TextLabelEffect.None}">
+											<Setter Property="IsEnabled" Value="False" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</controls:ColorPickerButton.Style>
+						</controls:ColorPickerButton>
+					</Grid>
+				</controls:FormPanel>
+			</StackPanel>
+		</StackPanel>
+	</ScrollViewer>
+</UserControl>

@@ -139,6 +139,93 @@ public sealed partial class Project
 		return copy;
 	}
 
+	/// <summary>The room left between a group and its copy by <see cref="DuplicateWithMembers"/>, in canvas pixels.</summary>
+	public const int GroupCopyGap = 32;
+
+	/// <summary>
+	/// Duplicates <paramref name="group"/> with its members (2026-12-10, Jeroen's request): an empty copy as
+	/// <see cref="Duplicate(ItemGroup)"/> makes, a copy of every member right after its original put into it, and the copy
+	/// moved beside the original within a canvas of <paramref name="width"/> × <paramref name="height"/> pixels
+	/// (<see cref="CopyOffset"/>). Returns the group's copy and each member with its copy, in tree order.
+	/// </summary>
+	public (ItemGroup Copy, IReadOnlyList<(IGroupMember Original, IGroupMember Copy)> Members) DuplicateWithMembers(ItemGroup group, int width, int height)
+	{
+		List<IGroupMember> members = [.. MembersOf(group)];
+		ItemGroup copy = Duplicate(group);
+		var pairs = new List<(IGroupMember Original, IGroupMember Copy)>();
+		_regrouping++;
+		try
+		{
+			foreach (IGroupMember member in members)
+			{
+				IGroupMember? duplicate = member switch
+				{
+					Source source => Duplicate(source),
+					OpticalPart part => Duplicate(part),
+					Probe probe => Duplicate(probe),
+					_ => null,
+				};
+				if (duplicate != null)
+				{
+					duplicate.Group = copy.Name;
+					pairs.Add((member, duplicate));
+				}
+			}
+		}
+		finally
+		{
+			_regrouping--;
+		}
+		(int dx, int dy) = CopyOffset(members, width, height);
+		Movable.MoveAll([copy, .. pairs.Select(pair => pair.Copy)], dx, dy);
+		copy.RaiseEnabledChanged();
+		return (copy, pairs);
+	}
+
+	/// <summary>
+	/// Where a copy of <paramref name="members"/> goes, as a move from the originals: beside them by their extent
+	/// (<see cref="ItemGroups.ExtentOf"/>) and <see cref="GroupCopyGap"/>, to the right, else to the left, below or above,
+	/// the first that keeps the whole extent inside a canvas of <paramref name="width"/> × <paramref name="height"/> pixels;
+	/// when none does, the one of the four that the canvas lets go farthest with every member's position kept inside
+	/// (<see cref="Movable.Limit"/>), so the copy does not lie right on the original wherever there is room to move.
+	/// </summary>
+	public static (int Dx, int Dy) CopyOffset(IReadOnlyCollection<IGroupMember> members, int width, int height)
+	{
+		if (members.Count == 0 || width <= 0 || height <= 0)
+		{
+			return (0, 0);
+		}
+		double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+		foreach (IGroupMember member in members)
+		{
+			(double x0, double y0, double x1, double y1) = ItemGroups.ExtentOf(member);
+			minX = Math.Min(minX, x0);
+			minY = Math.Min(minY, y0);
+			maxX = Math.Max(maxX, x1);
+			maxY = Math.Max(maxY, y1);
+		}
+		int across = (int)Math.Ceiling(maxX - minX) + GroupCopyGap;
+		int down = (int)Math.Ceiling(maxY - minY) + GroupCopyGap;
+		(int Dx, int Dy)[] candidates = [(across, 0), (-across, 0), (0, down), (0, -down)];
+		foreach ((int dx, int dy) in candidates)
+		{
+			if (minX + dx >= 0 && maxX + dx <= width - 1 && minY + dy >= 0 && maxY + dy <= height - 1)
+			{
+				return (dx, dy);
+			}
+		}
+		(int Dx, int Dy) best = (0, 0);
+		foreach ((int dx, int dy) in candidates)
+		{
+			(int lx, int ly) = Movable.Limit(members, dx, dy, width, height);
+			if (Math.Abs(lx) + Math.Abs(ly) > Math.Abs(best.Dx) + Math.Abs(best.Dy))
+			{
+				best = (lx, ly);
+			}
+		}
+		return best;
+	}
+
 	/// <summary>Moves the group so that it ends up at <paramref name="index"/>; false when nothing changed.</summary>
 	public bool Move(ItemGroup group, int index) => Move(Groups, group, index);
 

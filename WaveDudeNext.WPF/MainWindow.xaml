@@ -248,6 +248,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<CommandBinding Command="{x:Static commands:ProjectCommands.JoinGroup}" CanExecute="CanJoinGroup" Executed="OnJoinGroup" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.LeaveGroup}" CanExecute="CanGroup" Executed="OnLeaveGroup" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.RecentreGroup}" CanExecute="CanRecentreGroup" Executed="OnRecentreGroup" />
+		<CommandBinding Command="{x:Static commands:ProjectCommands.EditInGroup}" CanExecute="CanEditInGroup" Executed="OnEditInGroup" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.SelectAll}" CanExecute="CanSelectAll" Executed="OnSelectAll" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.ToggleSelected}" CanExecute="CanToggleSelected" Executed="OnToggleSelected" />
 		<CommandBinding Command="{x:Static commands:ProjectCommands.BrowseSceneImage}" Executed="OnBrowseSceneImage" />
@@ -547,7 +548,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			</docking:DockHost.Items>
 			<docking:DockHost.DocumentContent>
 				<Border BorderThickness="1" BorderBrush="{DynamicResource ToolWindowBorder}">
-					<panes:PreviewPane x:Name="previewPane" Project="{Binding Document.Project}" Run="{Binding RunHost.Run}" SelectedItem="{Binding Selection.Current, Mode=TwoWay}" SelectedItems="{Binding Selection.Items}"
+					<panes:PreviewPane x:Name="previewPane" Project="{Binding Document.Project}" Run="{Binding RunHost.Run}" SelectedItem="{Binding Selection.Current, Mode=TwoWay}" SelectedItems="{Binding Selection.Items}" EditingMember="{Binding Selection.Editing}"
 					                   IsStale="{Binding RunHost.IsRunStale}" IsProbesStale="{Binding RunHost.IsProbesStale}" ScratchFrame="{Binding Live.ScratchFrame}" ScenePixels="{Binding SceneComposer.Pixels}"
 					                   IsComputing="{Binding Busy.IsComputingFrame}"
 					                   Position="{Binding Preview.Position, Mode=TwoWay}" IsPlaying="{Binding Preview.IsPlaying, Mode=TwoWay}" IsPlaybackHeld="{Binding Preview.IsPlaybackHeld}"

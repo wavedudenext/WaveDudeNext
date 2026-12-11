@@ -158,6 +158,15 @@ public sealed class AppCommands : INotifyPropertyChanged
 
 	private ICommand _recentreGroup = RelayCommand.Disabled;
 
+	/// <summary>Edits the group member that is the parameter, or the current item, on its own, or ends that (2026-12-10).</summary>
+	public ICommand EditInGroup
+	{
+		get => _editInGroup;
+		set => Set(ref _editInGroup, value);
+	}
+
+	private ICommand _editInGroup = RelayCommand.Disabled;
+
 	/// <summary>Adds the parameter to the multi-selection or takes it out.</summary>
 	public ICommand ToggleSelected
 	{
@@ -578,6 +587,7 @@ public sealed class AppCommands : INotifyPropertyChanged
 			yield return JoinGroup;
 			yield return LeaveGroup;
 			yield return RecentreGroup;
+			yield return EditInGroup;
 			yield return ToggleSelected;
 			yield return SelectAll;
 			yield return Cut;

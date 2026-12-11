@@ -61,8 +61,27 @@ public abstract class OpticalPart : ObservableObject, IGroupMember
 	public string Name
 	{
 		get => _name;
-		set => SetProperty(ref _name, value);
+		set
+		{
+			if (SetProperty(ref _name, value))
+			{
+				OnPropertyChanged(nameof(Caption));
+			}
+		}
 	}
+
+	/// <summary>What the tree and the handles' tips show for the part: its name, a text label's text (2026-12-11).</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public virtual string Caption => Name;
+
+	/// <summary>
+	/// Whether the part is painted into the scene pixels: true for every optical part, false for a
+	/// <see cref="TextLabelPart"/>, which is drawn over the pictures alone and changes nothing a run computes.
+	/// </summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public virtual bool IsPainted => true;
 
 	/// <summary>Whether the part is painted into the scene; a disabled part has no effect on a run.</summary>
 	[XmlAttribute]

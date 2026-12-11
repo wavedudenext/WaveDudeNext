@@ -88,6 +88,8 @@ public static class PartPainter
 	/// <param name="parts">The project's parts; disabled ones are skipped.</param>
 	public static ScenePixels? Paint(ScenePixels? image, int width, int height, double backgroundIndex, IReadOnlyList<OpticalPart> parts)
 	{
+		// a text label paints nothing (2026-12-11): it is drawn over the pictures, never into the scene
+		parts = [.. parts.Where(part => part.IsPainted)];
 		if (!parts.Any(part => part.Enabled))
 		{
 			return image;

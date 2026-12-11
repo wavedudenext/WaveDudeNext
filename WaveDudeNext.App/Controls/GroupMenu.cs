@@ -41,7 +41,12 @@ public static class GroupMenu
 	/// Makes the submenu. <paramref name="project"/>, <paramref name="selection"/> and <paramref name="commands"/> are asked
 	/// at each opening: the project shown, the selected items and the window's commands.
 	/// </summary>
-	public static MenuItem Create(Func<Project?> project, Func<IEnumerable<object>> selection, Func<AppCommands> commands)
+	/// <param name="project">The project shown.</param>
+	/// <param name="selection">The selected items.</param>
+	/// <param name="commands">The window's commands.</param>
+	/// <param name="current">The current item, the target of "Edit within group" where the menu hands its entries no row.</param>
+	/// <param name="editing">The member being edited within its group, which ticks "Edit within group" when it is the target.</param>
+	public static MenuItem Create(Func<Project?> project, Func<IEnumerable<object>> selection, Func<AppCommands> commands, Func<object?> current, Func<IGroupMember?> editing)
 	{
 		var menu = new MenuItem();
 		menu[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuGroup");
@@ -53,9 +58,15 @@ public static class GroupMenu
 		var none = new MenuItem();
 		none[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuNoGroup");
 		AutomationProperties.SetAutomationId(none, "ContextNoGroup");
+		// a member edited on its own within its group (2026-12-10), ticked while it is
+		var edit = new MenuItem { ToggleType = MenuItemToggleType.CheckBox };
+		edit[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuEditInGroup");
+		AutomationProperties.SetAutomationId(edit, "ContextEditInGroup");
 		menu.Items.Add(add);
 		menu.Items.Add(new Separator());
 		menu.Items.Add(none);
+		menu.Items.Add(new Separator());
+		menu.Items.Add(edit);
 		// the commands now, so the fixed entries are enabled as they should be before the submenu opens
 		menu.AttachedToVisualTree += (_, _) => SetCommands();
 		menu.SubmenuOpened += (_, e) =>
@@ -66,6 +77,8 @@ public static class GroupMenu
 			}
 			SetCommands();
 			Fill(menu, project(), selection(), commands());
+			IGroupMember? member = editing();
+			edit.IsChecked = member != null && ReferenceEquals(member, edit.CommandParameter ?? current());
 		};
 		return menu;
 
@@ -74,6 +87,7 @@ public static class GroupMenu
 			AppCommands c = commands();
 			add.Command = c.NewGroup;
 			none.Command = c.LeaveGroup;
+			edit.Command = c.EditInGroup;
 		}
 	}
 

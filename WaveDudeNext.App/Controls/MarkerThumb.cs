@@ -77,12 +77,23 @@ public enum MarkerRole
 /// left button drags; another button is left unhandled, so a right click reaches the pane's context menu. UI thread.
 /// </para>
 /// </summary>
-[PseudoClasses(":selected", ":pressed")]
+[PseudoClasses(":selected", ":editing", ":pressed")]
 public sealed class MarkerThumb : Thumb
 {
 	/// <summary>Identifies the <see cref="IsSelectedMarker"/> property.</summary>
 	public static readonly StyledProperty<bool> IsSelectedMarkerProperty =
 		AvaloniaProperty.Register<MarkerThumb, bool>(nameof(IsSelectedMarker));
+
+	/// <summary>Identifies the <see cref="IsEditingMarker"/> property.</summary>
+	public static readonly StyledProperty<bool> IsEditingMarkerProperty =
+		AvaloniaProperty.Register<MarkerThumb, bool>(nameof(IsEditingMarker));
+
+	/// <summary>Whether the item is a group member being edited on its own (2026-12-10); the theme shows it through the <c>:editing</c> pseudo-class.</summary>
+	public bool IsEditingMarker
+	{
+		get => GetValue(IsEditingMarkerProperty);
+		set => SetValue(IsEditingMarkerProperty, value);
+	}
 
 	/// <summary>Identifies the <see cref="StrokeThickness"/> property.</summary>
 	public static readonly StyledProperty<double> StrokeThicknessProperty =
@@ -272,6 +283,10 @@ public sealed class MarkerThumb : Thumb
 		if (change.Property == IsSelectedMarkerProperty)
 		{
 			PseudoClasses.Set(":selected", change.GetNewValue<bool>());
+		}
+		else if (change.Property == IsEditingMarkerProperty)
+		{
+			PseudoClasses.Set(":editing", change.GetNewValue<bool>());
 		}
 		else if (change.Property == StrokeThicknessProperty)
 		{

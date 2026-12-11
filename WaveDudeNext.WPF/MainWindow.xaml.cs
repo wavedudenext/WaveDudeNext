@@ -62,6 +62,8 @@ public partial class MainWindow : Window
 		Activated += (_, _) => SceneImage.CheckFile();
 		_exportPaths = new ExportPaths(Document);
 		_items = new ProjectItems(Document, Selection);
+		// a member released from editing within its group is fixed to the group again (2026-12-10)
+		Selection.Released += (_, member) => _items.FixToGroup(member);
 		_clipboard = new ObjectClipboard(Document, Selection, _items, new WpfClipboard());
 		_history = new UndoHistory(Document, Selection);
 		_history.PropertyChanged += (_, _) => CommandManager.InvalidateRequerySuggested();

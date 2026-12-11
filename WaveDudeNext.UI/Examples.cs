@@ -43,6 +43,13 @@ public sealed record ExampleEntry(string Resource, string FileName, int Number, 
 	/// <summary>The menu entry's text: the subject's number and the example's within it, then the title, "2.1 Beam expansion" (2026-12-06, Jeroen's request).</summary>
 	public string Header => $"{GroupNumber}.{Index} {Title}";
 
+	/// <summary>
+	/// The file name an opened example suggests, in the title, Save As and the names of exports: "Example", the menu's number
+	/// and the title, "Example 5.3 Wave in 2 boxes.wdproj" (2026-12-11, Jeroen's report: the title had kept the file's own
+	/// number, which the menu's numbering by subject replaced).
+	/// </summary>
+	public string SuggestedFileName => $"Example {GroupNumber}.{Index} {Title}{Path.GetExtension(FileName)}";
+
 	/// <summary>The menu entry's automation id, "MenuExample" and the two-digit number.</summary>
 	public string AutomationId => $"MenuExample{Number:00}";
 }

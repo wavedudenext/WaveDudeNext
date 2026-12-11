@@ -121,20 +121,38 @@ public sealed class ProjectItems(ProjectDocument document, Selection selection)
 		}
 	}
 
-	/// <summary>A copy after each original; the copies become the selection, the last one the current item with the caret in its name.</summary>
-	public void Duplicate(object? parameter)
+	/// <summary>A copy after each original, as <see cref="Duplicate(object?, int, int)"/> makes on the scene's own canvas.</summary>
+	public void Duplicate(object? parameter) => Duplicate(parameter, Project.Scene.Width, Project.Scene.Height);
+
+	/// <summary>
+	/// A copy after each original; the copies become the selection, the last one the current item with the caret in its
+	/// name. A group is copied with its members, the copy placed beside the original on the shown canvas of
+	/// <paramref name="canvasWidth"/> × <paramref name="canvasHeight"/> pixels (2026-12-10, Jeroen's request,
+	/// <see cref="Project.DuplicateWithMembers"/>); a selected member of a selected group is copied with its group alone.
+	/// </summary>
+	public void Duplicate(object? parameter, int canvasWidth, int canvasHeight)
 	{
 		var copies = new List<object>();
 		var pairs = new List<(IGroupMember Original, IGroupMember Copy)>();
-		foreach (object item in selection.Group(parameter))
+		object[] items = selection.Group(parameter);
+		ItemGroup[] groups = [.. items.OfType<ItemGroup>()];
+		foreach (object item in items)
 		{
+			if (item is IGroupMember { Group.Length: > 0 } inGroup && groups.Any(group => ItemGroups.Matches(group, inGroup.Group)))
+			{
+				continue;
+			}
+			if (item is ItemGroup whole)
+			{
+				copies.Add(Project.DuplicateWithMembers(whole, canvasWidth, canvasHeight).Copy);
+				continue;
+			}
 			object? copy = item switch
 			{
 				Source source => Project.Duplicate(source),
 				OpticalPart part => Project.Duplicate(part),
 				Probe probe => Project.Duplicate(probe),
 				ColorScheme scheme => Project.Duplicate(scheme),
-				ItemGroup group => Project.Duplicate(group),
 				_ => null,
 			};
 			if (copy != null)
@@ -277,6 +295,39 @@ public sealed class ProjectItems(ProjectDocument document, Selection selection)
 		}
 		Project.Recentre(group);
 		return true;
+	}
+
+	/// <summary>The group member "Edit within group" is about: the command's target when it is a member of a group, else null.</summary>
+	public IGroupMember? EditInGroupTarget(object? parameter) =>
+		selection.Target(parameter) is IGroupMember member && Project.GroupOf(member) != null ? member : null;
+
+	/// <summary>Whether "Edit within group" has a member of a group to act on.</summary>
+	public bool CanEditInGroup(object? parameter) => EditInGroupTarget(parameter) != null;
+
+	/// <summary>
+	/// "Edit within group" (2026-12-10, Jeroen's design: a double click on a member's handle or its row, Enter on its handle,
+	/// or the Group submenu's entry): the member becomes the selection and is edited on its own, its moves leaving the
+	/// rest of its group where it is (<see cref="Selection.Editing"/>); the same again on it ends that.
+	/// </summary>
+	public void ToggleEditInGroup(object? parameter)
+	{
+		if (EditInGroupTarget(parameter) is { } member)
+		{
+			selection.ToggleEditing(member);
+		}
+	}
+
+	/// <summary>
+	/// A member released from editing within its group (<see cref="Selection.Released"/>) is fixed to the group again: the
+	/// group's centre goes on its members' positions (Jeroen's choice), so it turns about its middle again.
+	/// </summary>
+	public void FixToGroup(IGroupMember member)
+	{
+		// a member no longer in the project (removed, or replaced by an undo's restored copy) changes nothing
+		if (ListOf(Project, member)?.Contains(member) == true && Project.GroupOf(member) is { } group)
+		{
+			Project.Recentre(group);
+		}
 	}
 
 	/// <summary>The group a command is about: the target itself when it is a group, else the target's group; null otherwise.</summary>

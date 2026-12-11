@@ -101,6 +101,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:ZonePlatePart}">
 			<views:ZonePlatePartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:TextLabelPart}">
+			<views:TextLabelPartView />
+		</DataTemplate>
 		<!-- an implicit template is found along the base classes, so the three gate kinds share one -->
 		<DataTemplate DataType="{x:Type model:LogicGatePart}">
 			<views:LogicGatePartView />

@@ -56,6 +56,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	     pictures being data, not chrome. The keyboard focus keeps the accent, as everywhere -->
 	<SolidColorBrush x:Key="PictureHandle" Color="#FFC8C8C8" />
 	<SolidColorBrush x:Key="PictureSelection" Color="#FFFFE000" />
+	<!-- a group member being edited on its own, its group left where it is (2026-12-10, Jeroen's choice of cyan) -->
+	<SolidColorBrush x:Key="PictureEditing" Color="#FF00E5FF" />
 
 	<DrawingBrush x:Key="DockGripInactiveBrush" TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute" Viewbox="0,0,4,4" ViewboxUnits="Absolute">
 		<DrawingBrush.Drawing>

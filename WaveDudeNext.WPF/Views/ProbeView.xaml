@@ -154,7 +154,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			              AutomationProperties.Name="{DynamicResource TipProbePosition}" AutomationProperties.AutomationId="ProbePositionToggle" />
 			<controls:FormPanel Visibility="{Binding Source={x:Static ui:Settings.Default}, Path=ProbePositionExpanded, Converter={StaticResource BoolToVisibility}}">
 				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.AX}" />
-				<controls:NumberBox Text="{Binding AX}" Minimum="0" ToolTip="{meta:Hint model:Probe.AX}" />
+				<controls:NumberBox Text="{Binding AX}" Minimum="0" ToolTip="{meta:Hint model:Probe.AX}" AutomationProperties.AutomationId="ProbeAX" />
 
 				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:Probe.AY}" />
 				<controls:NumberBox Text="{Binding AY}" Minimum="0" ToolTip="{meta:Hint model:Probe.AY}" />

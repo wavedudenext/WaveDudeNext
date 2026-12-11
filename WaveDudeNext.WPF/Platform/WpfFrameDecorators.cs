@@ -25,10 +25,11 @@ using WaveDudeNext.WPF.Rendering;
 namespace WaveDudeNext.WPF.Platform;
 
 /// <summary>
-/// What WPF draws over an export's frames (<see cref="IFrameDecorators"/>): the probe graph boxes and markers
-/// (<see cref="ProbeGraphPainter"/>) and the source markers (<see cref="SourceMarkerPainter"/>), each when the project's
-/// display settings ask for it; the sources under the probes' markers and boxes, as in the preview, where the boxes lie
-/// over every handle. Both painters rasterise with WPF on the export's own thread, a single-threaded apartment.
+/// What WPF draws over an export's frames (<see cref="IFrameDecorators"/>): the text labels marked for the export
+/// (<see cref="TextLabelPainter"/>, 2026-12-11), the probe graph boxes and markers (<see cref="ProbeGraphPainter"/>) and the
+/// source markers (<see cref="SourceMarkerPainter"/>), the last two when the project's display settings ask for them; the
+/// labels lowest, then the sources, under the probes' markers and boxes, as in the preview, where the boxes lie over every
+/// handle. The painters rasterise with WPF on the export's own thread, a single-threaded apartment.
 /// </summary>
 public sealed class WpfFrameDecorators : IFrameDecorators
 {
@@ -41,10 +42,13 @@ public sealed class WpfFrameDecorators : IFrameDecorators
 	{
 		private readonly ProbeGraphPainter? _probes;
 		private readonly SourceMarkerPainter? _sources;
+		private readonly TextLabelPainter? _labels;
 
 		public Decorator(Project project, RunSpec spec, IReadOnlyList<ProbeTrace> traces)
 		{
 			Display display = project.Display;
+			// the text labels marked for the export (2026-12-11), under the markers and graph boxes, as the preview draws them
+			_labels = new TextLabelPainter(project, spec.Width, spec.Height) is { IsEmpty: false } labels ? labels : null;
 			_probes = display.ProbeGraphsInExport || display.ProbeMarkersInExport ? new ProbeGraphPainter(project, spec, traces, display.ProbeGraphsInExport, display.ProbeMarkersInExport) : null;
 			_sources = display.SourceMarkersInExport ? new SourceMarkerPainter(project, spec.Width, spec.Height) : null;
 			if (_sources is { IsEmpty: true })
@@ -58,9 +62,11 @@ public sealed class WpfFrameDecorators : IFrameDecorators
 		{
 			Action<int, Memory<int>>? probes = _probes?.For(layer == FrameLayer.Field ? ProbeLayer.Field : ProbeLayer.Intensity);
 			SourceMarkerPainter? sources = _sources;
-			return sources == null ? probes : (frame, pixels) =>
+			TextLabelPainter? labels = _labels;
+			return sources == null && labels == null ? probes : (frame, pixels) =>
 			{
-				sources.Paint(pixels);
+				labels?.Paint(pixels);
+				sources?.Paint(pixels);
 				probes?.Invoke(frame, pixels);
 			};
 		}

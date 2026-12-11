@@ -412,6 +412,46 @@ public static class ItemGroups
 		_ => (0.0, 0.0),
 	};
 
+	/// <summary>
+	/// The canvas rectangle a member covers, in canvas pixels, a bound and not necessarily tight: a part's outline as drawn,
+	/// a composite source's grid (half its diagonal about the centre, whatever its turn), a line probe's two ends, else the
+	/// member's point.
+	/// </summary>
+	public static (double MinX, double MinY, double MaxX, double MaxY) ExtentOf(IGroupMember member)
+	{
+		switch (member)
+		{
+			case OpticalPart part:
+			{
+				double minX = part.X, minY = part.Y, maxX = part.X, maxY = part.Y;
+				foreach ((double X, double Y)[] figure in part.OutlineFigures())
+				{
+					foreach ((double x, double y) in figure)
+					{
+						(double cx, double cy) = part.ToCanvas(x, y);
+						minX = Math.Min(minX, cx);
+						minY = Math.Min(minY, cy);
+						maxX = Math.Max(maxX, cx);
+						maxY = Math.Max(maxY, cy);
+					}
+				}
+				return (minX, minY, maxX, maxY);
+			}
+			case Source { Array: { } array } source:
+			{
+				double reach = Math.Sqrt(Math.Pow((array.SizeX - 1) / 2.0 * array.SpacingX, 2) + Math.Pow((array.SizeY - 1) / 2.0 * array.SpacingY, 2));
+				return (source.X - reach, source.Y - reach, source.X + reach, source.Y + reach);
+			}
+			case Probe { Kind: ProbeKind.Line } probe:
+				return (Math.Min(probe.AX, probe.BX), Math.Min(probe.AY, probe.BY), Math.Max(probe.AX, probe.BX), Math.Max(probe.AY, probe.BY));
+			default:
+			{
+				(double x, double y) = CentreOf(member);
+				return (x, y, x, y);
+			}
+		}
+	}
+
 	/// <summary>The centroid of <paramref name="members"/> rounded to whole pixels; null for none.</summary>
 	public static (int X, int Y)? Centroid(IEnumerable<IGroupMember> members)
 	{

@@ -269,7 +269,7 @@ public sealed class ProjectDocument : ObservableObject
 			{
 				loaded = Project.Load(stream);
 			}
-			Replace(loaded, null, example.FileName);
+			Replace(loaded, null, example.SuggestedFileName);
 			Logger.Info("Opened the example '{Title}' ({Resource})", example.Title, example.Resource);
 			Opened?.Invoke(this, new OpenedEventArgs(OpenedKind.Example, loaded));
 			error = null;

@@ -82,7 +82,7 @@ public partial class MainView
 				_items.AddTo(folder.Items, CanvasCentre.X, CanvasCentre.Y);
 			}
 		}, parameter => Selection.Target(parameter) is NamedCollection folder && _items.IsList(folder.Items));
-		c.Duplicate = Command(_items.Duplicate, _items.CanEdit);
+		c.Duplicate = Command(parameter => _items.Duplicate(parameter, Preview.CanvasWidth, Preview.CanvasHeight), _items.CanEdit);
 		c.Remove = Command(_items.Remove, _items.CanEdit);
 		c.MoveUp = Command(parameter => _items.Move(parameter, -1), parameter => _items.CanMove(parameter, -1));
 		c.MoveDown = Command(parameter => _items.Move(parameter, +1), parameter => _items.CanMove(parameter, +1));
@@ -92,6 +92,7 @@ public partial class MainView
 		c.JoinGroup = Command(parameter => _items.SetGroup(null, parameter as ItemGroup), parameter => parameter is ItemGroup && _items.CanGroup(null));
 		c.LeaveGroup = Command(parameter => _items.SetGroup(parameter, null), _items.CanGroup);
 		c.RecentreGroup = Command(parameter => _items.Recentre(parameter), parameter => _items.GroupFor(parameter) != null);
+		c.EditInGroup = Command(_items.ToggleEditInGroup, _items.CanEditInGroup);
 		c.ToggleSelected = Command(parameter =>
 		{
 			if (Selection.Target(parameter) is { } item && Selection.IsGroupable(item))

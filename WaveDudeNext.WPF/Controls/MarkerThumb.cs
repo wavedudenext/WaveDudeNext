@@ -67,6 +67,10 @@ public sealed class MarkerThumb : Thumb
 	public static readonly DependencyProperty IsSelectedMarkerProperty = DependencyProperty.Register(
 		nameof(IsSelectedMarker), typeof(bool), typeof(MarkerThumb), new PropertyMetadata(false));
 
+	/// <summary>Identifies the <see cref="IsEditingMarker"/> property.</summary>
+	public static readonly DependencyProperty IsEditingMarkerProperty = DependencyProperty.Register(
+		nameof(IsEditingMarker), typeof(bool), typeof(MarkerThumb), new PropertyMetadata(false));
+
 	/// <summary>Identifies the <see cref="StrokeThickness"/> property.</summary>
 	public static readonly DependencyProperty StrokeThicknessProperty = DependencyProperty.Register(
 		nameof(StrokeThickness), typeof(double), typeof(MarkerThumb),
@@ -106,6 +110,13 @@ public sealed class MarkerThumb : Thumb
 	{
 		get => (bool)GetValue(IsSelectedMarkerProperty);
 		set => SetValue(IsSelectedMarkerProperty, value);
+	}
+
+	/// <summary>Whether the item is a group member being edited on its own (2026-12-10); the style shows it in its own colour.</summary>
+	public bool IsEditingMarker
+	{
+		get => (bool)GetValue(IsEditingMarkerProperty);
+		set => SetValue(IsEditingMarkerProperty, value);
 	}
 
 	/// <summary>Outline width of the glyph in pixels; the style thickens it on hover and focus.</summary>

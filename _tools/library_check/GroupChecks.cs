@@ -173,6 +173,41 @@ internal static partial class Program
 		made = dup.RegroupCopies([]);
 		Check(made.Count == 0 && c2.Group == "Group 2", "a copy of a member alone stays in the original group");
 
+		// duplicate a group with its members (2026-12-10): beside the original, inside the canvas
+		var whole2 = new Project();
+		Source w1 = whole2.AddSource(100, 100);
+		Probe w2 = whole2.AddProbe(150, 140);
+		w2.Kind = ProbeKind.Line;
+		w2.BX = 180;
+		w2.BY = 140;
+		OpticalPart free = whole2.AddPart(typeof(LensPart), 400, 400);
+		ItemGroup wg = whole2.AddGroup([w1, w2]);
+		(int gx, int gy) = (wg.X, wg.Y);
+		(ItemGroup wc, IReadOnlyList<(IGroupMember Original, IGroupMember Copy)> wm) = whole2.DuplicateWithMembers(wg, 640, 480);
+		// extent 100..180 across: 80 and the gap to the right
+		int shift = 80 + Project.GroupCopyGap;
+		Check(wc.Name == "Group 1 copy" && wm.Count == 2 && wc.Members.Count() == 2 && wg.Members.Count() == 2 && whole2.Sources.Count == 2 && whole2.Probes.Count == 2 && whole2.Parts.Count == 1,
+			"a group duplicated with its members: a copy of each member in the copy, the original's members and the other items unchanged");
+		Check(wc.X == gx + shift && wc.Y == gy && wm[0].Copy is Source { X: var sx, Y: 100 } && sx == 100 + shift && wm[1].Copy is Probe { AX: var ax, BX: var bx } && ax == 150 + shift && bx == 180 + shift
+			&& w1.X == 100 && w2.AX == 150 && wg.X == gx && free.X == 400,
+			$"the copy lies to the right of the original by its width and the gap ({wc.X - gx}, {wc.Y - gy})");
+		Check(whole2.Sources[1] == wm[0].Copy && whole2.Probes[1] == wm[1].Copy && whole2.Groups[1] == wc, "each copy right after its original, the group's after its group");
+		Check(Project.CopyOffset([w1, w2], 250, 480) == (0, 40 + Project.GroupCopyGap), $"no room on the right nor the left: below ({Project.CopyOffset([w1, w2], 250, 480)})");
+		w1.X = 200;
+		w2.AX = 250;
+		w2.BX = 280;
+		Check(Project.CopyOffset([w1, w2], 300, 480) == (-shift, 0), $"no room on the right: to the left ({Project.CopyOffset([w1, w2], 300, 480)})");
+		var corner = new Project();
+		Source k1 = corner.AddSource(20, 20);
+		Probe k2 = corner.AddProbe(20, 60);
+		k2.Kind = ProbeKind.Line;
+		k2.BX = 120;
+		k2.BY = 60;
+		// extent 20..120 by 20..60: on 200 × 100 nothing fits whole: the farthest the positions can go, 79 to the right
+		Check(Project.CopyOffset([k1, k2], 200, 100) == (79, 0), $"no room anywhere: as far as the canvas lets every position go ({Project.CopyOffset([k1, k2], 200, 100)})");
+		(double e0, double e1, double e2, double e3) = ItemGroups.ExtentOf(free);
+		Check(e0 < 400 && e2 > 400 && e1 < 400 && e3 > 400, $"a part's extent is its outline ({e0:F0}, {e1:F0}) to ({e2:F0}, {e3:F0})");
+
 		// removing
 		Check(dup.Remove(ab) && a.Group == "" && b.Group == "" && dup.Groups.Count == 2, "removing a group leaves its members in none");
 

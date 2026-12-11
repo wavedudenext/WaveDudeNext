@@ -49,6 +49,11 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<Setter Property="BorderBrush" Value="{DynamicResource PictureSelection}" />
 			<Setter Property="Foreground" Value="{DynamicResource PictureSelection}" />
 		</Style>
+		<!-- a group member being edited on its own (2026-12-10), after the selection, which it is as well -->
+		<Style Selector="^:editing">
+			<Setter Property="BorderBrush" Value="{DynamicResource PictureEditing}" />
+			<Setter Property="Foreground" Value="{DynamicResource PictureEditing}" />
+		</Style>
 		<Style Selector="^:focus">
 			<Setter Property="Background" Value="{DynamicResource DropPreviewFill}" />
 			<Setter Property="StrokeThickness" Value="2.5" />

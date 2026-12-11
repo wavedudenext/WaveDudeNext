@@ -74,6 +74,9 @@ public static class ProjectCommands
 	/// <summary>Puts a group's centre back on its members' centroid; the parameter is the group or a member, or null for the current item.</summary>
 	public static readonly RoutedUICommand RecentreGroup = new("Re-centre group", nameof(RecentreGroup), typeof(ProjectCommands));
 
+	/// <summary>Edits a group member on its own, or ends that (2026-12-10); the parameter is the member, or null for the current item.</summary>
+	public static readonly RoutedUICommand EditInGroup = new("Edit within group", nameof(EditInGroup), typeof(ProjectCommands));
+
 	/// <summary>Picks an image file and embeds it as the scene image.</summary>
 	public static readonly RoutedUICommand BrowseSceneImage = new("Browse for a scene image", nameof(BrowseSceneImage), typeof(ProjectCommands));
 

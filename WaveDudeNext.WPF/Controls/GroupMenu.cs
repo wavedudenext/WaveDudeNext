@@ -27,7 +27,8 @@ namespace WaveDudeNext.WPF.Controls;
 /// The Group submenu of the pictures' and the tree's context menus (2026-12-08, Jeroen's design): "+ New group", then the
 /// project's groups, then "No group", acting on the selection. The two fixed entries and the separator between them are the
 /// markup's; with <c>GroupMenu.Fill="True"</c> on the submenu the project's groups are put between them each time it opens,
-/// the group the selection is in checked. A group's name is shown as it is: an underscore in it is no access key. UI thread.
+/// the group the selection is in checked, and "Edit within group" behind them checked while its member is being edited on its
+/// own (2026-12-10). A group's name is shown as it is: an underscore in it is no access key. UI thread.
 /// </summary>
 public static class GroupMenu
 {
@@ -75,6 +76,11 @@ public static class GroupMenu
 			return;
 		}
 		Project project = window.Document.Project;
+		// "Edit within group" ticked while its member, the row's or the current item, is being edited on its own (2026-12-10)
+		foreach (MenuItem edit in menu.Items.OfType<MenuItem>().Where(item => ReferenceEquals(item.Command, ProjectCommands.EditInGroup)))
+		{
+			edit.IsChecked = window.Selection.Editing != null && ReferenceEquals(window.Selection.Editing, edit.CommandParameter ?? window.Selection.Current);
+		}
 		// the group the selection is in, when it is all in one
 		string[] names = [.. window.Selection.Group(null).OfType<IGroupMember>().Select(member => member.Group).Distinct(StringComparer.OrdinalIgnoreCase)];
 		int at = menu.Items.IndexOf(menu.Items.OfType<Separator>().FirstOrDefault()) + 1;

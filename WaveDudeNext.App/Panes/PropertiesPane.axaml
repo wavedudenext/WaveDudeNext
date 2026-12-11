@@ -83,6 +83,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:ZonePlatePart}">
 			<views:ZonePlatePartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:TextLabelPart}">
+			<views:TextLabelPartView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:LogicGatePart}">
 			<views:LogicGatePartView />
 		</DataTemplate>

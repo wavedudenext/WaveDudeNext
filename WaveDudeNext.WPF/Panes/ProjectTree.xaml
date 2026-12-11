@@ -119,6 +119,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<MenuItem Header="{DynamicResource MenuAddZonePlate}" ToolTip="{DynamicResource Kind.ZonePlatePart}" controls:MenuIcon.Drawing="ZonePlate" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:ZonePlatePart}" AutomationProperties.AutomationId="AddPart:ZonePlate" />
 			<MenuItem Header="{DynamicResource MenuAddDiffuser}" ToolTip="{DynamicResource Kind.DiffuserPart}" controls:MenuIcon.Drawing="Diffuser" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:DiffuserPart}" AutomationProperties.AutomationId="AddPart:Diffuser" />
 			<MenuItem Header="{DynamicResource MenuAddInterferenceFilter}" ToolTip="{DynamicResource Kind.InterferenceFilterPart}" controls:MenuIcon.Drawing="InterferenceFilter" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:InterferenceFilterPart}" AutomationProperties.AutomationId="AddPart:InterferenceFilter" />
+			<!-- a line of text over the pictures and in the export (2026-12-11, Jeroen's design), no optical element -->
+			<MenuItem Header="{DynamicResource MenuAddTextLabel}" ToolTip="{DynamicResource Kind.TextLabelPart}" controls:MenuIcon.Drawing="TextLabel" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:TextLabelPart}" AutomationProperties.AutomationId="AddPart:TextLabel" />
 			<!-- a rectangle with a material set (2026-12-03, Jeroen's request): the entry's PartPreset is the parameter, a rectangle's description its tooltip -->
 			<MenuItem Header="{DynamicResource MenuAddGainMedium}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="GainMedium" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.GainMedium}" AutomationProperties.AutomationId="AddPart:GainMedium" />
 			<MenuItem Header="{DynamicResource MenuAddNonlinearMaterial}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="NonlinearMaterial" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.NonlinearMaterial}" AutomationProperties.AutomationId="AddPart:NonlinearMaterial" />
@@ -282,6 +284,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 									<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
 									<Separator />
 									<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+									<Separator />
+									<MenuItem Header="{DynamicResource MenuEditInGroup}" Command="{x:Static commands:ProjectCommands.EditInGroup}" AutomationProperties.AutomationId="ContextEditInGroup" />
 								</MenuItem>
 								<Separator />
 								<MenuItem Header="{DynamicResource MenuProjectToggleEnabled}" Command="{x:Static commands:ProjectCommands.ToggleEnabled}" InputGestureText="Space" controls:MenuIcon.Drawing="ToggleEnabled" />
@@ -452,7 +456,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 								</DataTemplate>
 							</ContentControl.Resources>
 						</ContentControl>
-						<TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+						<!-- the name, a text label's text (2026-12-11) -->
+						<TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
 					</DockPanel>
 				</DataTemplate>
 				<!-- a group (2026-12-08): its members' on/off (a dash when they differ), the name, move and remove -->

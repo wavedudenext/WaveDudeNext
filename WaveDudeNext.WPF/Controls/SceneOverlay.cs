@@ -27,6 +27,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using NLog;
 using WaveDudeNext.Model;
+using WaveDudeNext.UI.Rendering;
 
 namespace WaveDudeNext.WPF.Controls;
 
@@ -68,6 +69,10 @@ public sealed class SceneOverlay : Panel
 	public static readonly DependencyProperty SelectedItemProperty = DependencyProperty.Register(
 		nameof(SelectedItem), typeof(object), typeof(SceneOverlay),
 		new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((SceneOverlay)d).UpdateSelection()));
+
+	/// <summary>Identifies the <see cref="EditingMember"/> property.</summary>
+	public static readonly DependencyProperty EditingMemberProperty = DependencyProperty.Register(
+		nameof(EditingMember), typeof(IGroupMember), typeof(SceneOverlay), new PropertyMetadata(null, (d, _) => ((SceneOverlay)d).UpdateSelection()));
 
 	/// <summary>Identifies the <see cref="SelectedItems"/> property.</summary>
 	public static readonly DependencyProperty SelectedItemsProperty = DependencyProperty.Register(
@@ -148,6 +153,9 @@ public sealed class SceneOverlay : Panel
 
 	/// <summary>Distance of a group's rotation handle from its centre, in pixels.</summary>
 	private const double GroupHandleReach = 44.0;
+
+	/// <summary>The size every other handle is reckoned at when a group's handle is placed, shown or not: the largest handle glyph's, in pixels.</summary>
+	private const double HiddenHandleSize = 21.0;
 	private const double ElementDotRadius = 2.5;
 	private static readonly Brush HaloBrush = Freeze(new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)));
 	private static readonly Typeface LabelTypeface = new("Segoe UI");
@@ -186,6 +194,13 @@ public sealed class SceneOverlay : Panel
 	private double _dragStartAngle;
 	/// <summary>A group's members as its lever's drag found them, turned from there and put back on Escape; null for any other drag.</summary>
 	private GroupTurn? _groupTurn;
+	/// <summary>
+	/// Where each shown group's centre handle is drawn, in this element's coordinates at the last arrange's size: clear of the
+	/// other handles and the names (<see cref="PlaceGroupHandles"/>); a group missing here is drawn on its turning point.
+	/// </summary>
+	private Dictionary<ItemGroup, Point> _groupSpots = new(ReferenceEqualityComparer.Instance);
+	/// <summary>Where each shown group's rotation handle is drawn, the same way (<see cref="PlaceGroupHandles"/>); a group missing here has its lever at the least reach.</summary>
+	private Dictionary<ItemGroup, Point> _groupLevers = new(ReferenceEqualityComparer.Instance);
 
 	public SceneOverlay()
 	{
@@ -289,6 +304,17 @@ public sealed class SceneOverlay : Panel
 	{
 		get => GetValue(SelectedItemProperty);
 		set => SetValue(SelectedItemProperty, value);
+	}
+
+	/// <summary>
+	/// The group member being edited on its own (the main window's <c>Selection.Editing</c>, 2026-12-10): its handles show in
+	/// the <c>PictureEditing</c> colour, and a drag or a nudge of its handle moves it alone, not its group. A double click or
+	/// Enter on a member's handle asks for it through <see cref="Commands.ProjectCommands.EditInGroup"/>.
+	/// </summary>
+	public IGroupMember? EditingMember
+	{
+		get => (IGroupMember?)GetValue(EditingMemberProperty);
+		set => SetValue(EditingMemberProperty, value);
 	}
 
 	/// <summary>The shared selection (the main window's): every item in it is highlighted and moves with a group drag; the overlay adds and removes items by marquee, Ctrl and Shift.</summary>
@@ -497,11 +523,11 @@ public sealed class SceneOverlay : Panel
 		foreach (OpticalPart part in project.Parts)
 		{
 			Subscribe(part);
-			AddThumb(part, MarkerRole.Part, PartStyle, part.Name, "Part:" + part.Name);
-			AddThumb(part, MarkerRole.PartAngle, AngleStyle, part.Name, "PartAngle:" + part.Name, "TipAngleMarkerFormat");
+			AddThumb(part, MarkerRole.Part, PartStyle, part.Caption, "Part:" + part.Name);
+			AddThumb(part, MarkerRole.PartAngle, AngleStyle, part.Caption, "PartAngle:" + part.Name, "TipAngleMarkerFormat");
 			if (GripOf(part) != null)
 			{
-				AddThumb(part, MarkerRole.PartGrip, GripStyle, part.Name, "PartGrip:" + part.Name, "TipGripFormat");
+				AddThumb(part, MarkerRole.PartGrip, GripStyle, part.Caption, "PartGrip:" + part.Name, "TipGripFormat");
 			}
 			if (part is LensPart)
 			{
@@ -587,6 +613,14 @@ public sealed class SceneOverlay : Panel
 		thumb.DragStarted += OnDragStarted;
 		thumb.DragDelta += OnDragDelta;
 		thumb.DragCompleted += OnDragCompleted;
+		// a double click on a group member's handle edits it within its group, or ends that (2026-12-10, Jeroen's design)
+		thumb.MouseDoubleClick += (_, e) =>
+		{
+			if (e.ChangedButton == MouseButton.Left && ToggleEditInGroup(thumb))
+			{
+				e.Handled = true;
+			}
+		};
 		// Tab to a handle selects its item; a press is left to the drag start, which reads Ctrl and Shift first (the
 		// thumb focuses itself before it raises the drag start)
 		thumb.GotKeyboardFocus += (_, _) =>
@@ -608,6 +642,8 @@ public sealed class SceneOverlay : Panel
 			case Source when e.PropertyName is nameof(Source.Array) or nameof(Source.Kind):
 			case OutlinePart when e.PropertyName == nameof(OutlinePart.Points):
 			case FiberPart when e.PropertyName == nameof(FiberPart.Nodes):
+			// a label's handles are named by its text (their tips)
+			case TextLabelPart when e.PropertyName == nameof(TextLabelPart.Text):
 				Rebuild();
 				return;
 			case Source source:
@@ -680,6 +716,7 @@ public sealed class SceneOverlay : Panel
 		foreach (MarkerThumb thumb in Children.OfType<MarkerThumb>())
 		{
 			thumb.IsSelectedMarker = IsSelected(thumb.Item);
+			thumb.IsEditingMarker = EditingMember != null && ReferenceEquals(thumb.Item, EditingMember);
 			// handles hidden by Display (2026-10-29, the user's design) except a selected item's, which shows them either way; the
 			// rotation handle, grip, point, node and Bézier handles only while their source or part is the current item (the
 			// user's rule, 2026-10-14); collapsed, they are out of the Tab cycle too
@@ -687,6 +724,8 @@ public sealed class SceneOverlay : Panel
 				: (HandlesInPreview || thumb.IsSelectedMarker) && (!IsDetail(thumb.Role) || ReferenceEquals(thumb.Item, selected));
 			thumb.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
 		}
+		// which handles and names show decides where a group's handle is drawn
+		InvalidateArrange();
 		InvalidateDrawing();
 	}
 
@@ -699,6 +738,11 @@ public sealed class SceneOverlay : Panel
 	/// <summary>What a drag or a nudge of <paramref name="item"/>'s handle moves: with the other selected items when it is one of several, and every member of a group any of them is in, with the group's centre (2026-12-08); null when that is the item alone.</summary>
 	private List<IMovable>? MovedWith(object item)
 	{
+		if (EditingMember != null && ReferenceEquals(item, EditingMember))
+		{
+			// a member being edited within its group moves alone (2026-12-10)
+			return null;
+		}
 		IEnumerable<object> items = SelectedItems is { Count: > 1 } set && set.Contains(item) ? set : [item];
 		List<IMovable> moved = ItemGroups.WithGroups(items, Project?.Groups);
 		return moved.Count > 1 ? moved : null;
@@ -813,6 +857,8 @@ public sealed class SceneOverlay : Panel
 		InterferenceFilterPart filter => (filter.Length / 2.0, filter.Width / 2.0),
 		FacettedGratingPart facetted => (facetted.Length / 2.0, facetted.Width / 2.0),
 		MetaSurfacePart meta => (meta.Length / 2.0, meta.Width / 2.0),
+		// the corner of the box around a label's text, which scales its characters (2026-12-11)
+		TextLabelPart label => (label.Size.Width / 2.0, label.Size.Height / 2.0),
 		_ => null,
 	};
 
@@ -824,6 +870,11 @@ public sealed class SceneOverlay : Panel
 		int along = (int)Math.Round(2.0 * Math.Abs(x));
 		switch (part)
 		{
+			case TextLabelPart label:
+				// the box's corner follows the pointer's distance from the centre: the characters scale by its ratio to the corner's (2026-12-11)
+				(double width, double height) = label.Size;
+				label.ScaleSize(Math.Sqrt(x * x + y * y) / Math.Max(1.0, Math.Sqrt(width * width + height * height) / 2.0));
+				break;
 			case RectanglePart rectangle:
 				// linked (a square): the farther of the two coordinates sets both
 				rectangle.Length = Math.Max(1, rectangle.Linked ? Math.Max(along, across) : along);
@@ -911,7 +962,12 @@ public sealed class SceneOverlay : Panel
 	{
 		if (item is ItemGroup group)
 		{
-			// a group's lever at a fixed reach, longer than a part's least one so the two read apart where they meet
+			// a group's lever at least a fixed reach, longer than a part's least one so the two read apart where they meet, and
+			// longer where its end would lie on another handle or a name (PlaceGroupHandles)
+			if (_groupLevers.TryGetValue(group, out Point placed))
+			{
+				return placed;
+			}
 			Point pivot = ToView(group.X, group.Y, size);
 			double turned = group.Angle * Math.PI / 180.0;
 			return new Point(pivot.X + GroupHandleReach * Math.Cos(turned), pivot.Y - GroupHandleReach * Math.Sin(turned));
@@ -1077,19 +1133,15 @@ public sealed class SceneOverlay : Panel
 	protected override Size ArrangeOverride(Size finalSize)
 	{
 		Rect picture = PictureRect(finalSize);
+		// before the layers, which draw at the end of their own arrange: the group lines and names go by the spots
+		PlaceGroupHandles(finalSize);
 		foreach (DrawingLayer layer in _layers)
 		{
 			layer.Arrange(new Rect(finalSize));
 		}
 		foreach (MarkerThumb thumb in Children.OfType<MarkerThumb>())
 		{
-			(int x, int y) = PointOf(thumb);
-			Point centre = thumb.Role switch
-			{
-				MarkerRole.SourceAngle or MarkerRole.PartAngle or MarkerRole.GroupAngle => AnglePoint(thumb.Item, finalSize),
-				_ when HasCanvasPosition(thumb.Role) && CanvasOf(thumb) is { } canvas => ToViewExact(canvas.X, canvas.Y, finalSize),
-				_ => ToView(x, y, finalSize),
-			};
+			Point centre = ThumbCentre(thumb, finalSize);
 			Size size = thumb.DesiredSize;
 			var rect = new Rect(centre.X - size.Width / 2, centre.Y - size.Height / 2, size.Width, size.Height);
 			thumb.Arrange(rect);
@@ -1103,6 +1155,138 @@ public sealed class SceneOverlay : Panel
 			}
 		}
 		return finalSize;
+	}
+
+	/// <summary>Where <paramref name="thumb"/>'s centre lies for an element of <paramref name="size"/>: a lever's end, a grip's or point's place, a group's drawn spot, else its item's position.</summary>
+	private Point ThumbCentre(MarkerThumb thumb, Size size)
+	{
+		if (thumb.Role is MarkerRole.SourceAngle or MarkerRole.PartAngle or MarkerRole.GroupAngle)
+		{
+			return AnglePoint(thumb.Item, size);
+		}
+		if (HasCanvasPosition(thumb.Role) && CanvasOf(thumb) is { } canvas)
+		{
+			return ToViewExact(canvas.X, canvas.Y, size);
+		}
+		if (thumb.Item is ItemGroup group)
+		{
+			return GroupSpot(group, size);
+		}
+		(int x, int y) = PointOf(thumb);
+		return ToView(x, y, size);
+	}
+
+	/// <summary>Where <paramref name="group"/>'s centre handle is drawn: its spot from the last arrange, else its turning point.</summary>
+	private Point GroupSpot(ItemGroup group, Size size) => _groupSpots.TryGetValue(group, out Point spot) ? spot : ToView(group.X, group.Y, size);
+
+	/// <summary>Whether <paramref name="thumb"/>'s name is drawn beside it (<see cref="RenderLabels"/>).</summary>
+	private bool HasLabel(MarkerThumb thumb) =>
+		// a text label is its own label (2026-12-11): no name beside its handle
+		thumb.Item is not TextLabelPart
+		&& thumb.Role is not MarkerRole.ProbeB && !IsDetail(thumb.Role) && (LabelsInPreview || thumb.IsSelectedMarker)
+		&& (thumb.Item is not ItemGroup || thumb.Visibility == Visibility.Visible);
+
+	/// <summary>The text of <paramref name="thumb"/>'s name as <see cref="RenderLabels"/> draws it.</summary>
+	private FormattedText LabelText(MarkerThumb thumb, double pixelsPerDip) =>
+		new(((INamed)thumb.Item).Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelTypeface, 11, thumb.IsSelectedMarker ? SelectionBrushOf(thumb.Item) : LabelBrush, pixelsPerDip);
+
+	/// <summary>
+	/// The colour of a selected item's lines and name: the <c>PictureEditing</c> cyan for the member being edited within its
+	/// group (2026-12-10, Jeroen's request: the whole item reads as being edited), else <see cref="AccentBrush"/>.
+	/// </summary>
+	private Brush SelectionBrushOf(object item) =>
+		EditingMember != null && ReferenceEquals(item, EditingMember) && TryFindResource("PictureEditing") is Brush editing ? editing : AccentBrush;
+
+	/// <summary>
+	/// The top left corner of a name of <paramref name="width"/> × <paramref name="height"/> beside a handle at
+	/// <paramref name="centre"/>: below it for a composite source, a part or a group, whose rotation handle sits beside it at
+	/// 0 degrees, else to its right; kept inside an element of <paramref name="size"/>.
+	/// </summary>
+	private static Point LabelOrigin(MarkerThumb thumb, Point centre, double width, double height, Size size)
+	{
+		bool below = thumb.Item is Source { HasLever: true } or OpticalPart or ItemGroup;
+		double lx = below ? Math.Clamp(centre.X - width / 2, 0, Math.Max(0, size.Width - width)) : Math.Min(centre.X + LabelOffset, Math.Max(0, size.Width - width));
+		double ly = below ? Math.Min(centre.Y + LabelOffset, Math.Max(0, size.Height - height)) : Math.Clamp(centre.Y - height / 2, 0, Math.Max(0, size.Height - height));
+		return new Point(lx, ly);
+	}
+
+	/// <summary>
+	/// Finds where each shown group's centre handle and name are drawn (2026-12-10, Jeroen's request and choice): the nearest
+	/// spot to the turning point whose handle and name are clear of every other handle and name, shown or not, and of the groups
+	/// placed before it (<see cref="GroupHandlePlacement"/>); the turning point stays where it is, a dotted line joining the
+	/// two. Redraws the lines and names when a spot moved. Nothing to do while no group's handle shows.
+	/// </summary>
+	private void PlaceGroupHandles(Size size)
+	{
+		var spots = new Dictionary<ItemGroup, Point>(ReferenceEqualityComparer.Instance);
+		var levers = new Dictionary<ItemGroup, Point>(ReferenceEqualityComparer.Instance);
+		MarkerThumb[] thumbs = [.. Children.OfType<MarkerThumb>()];
+		if (Project != null && size.Width > 0 && size.Height > 0 && thumbs.Any(thumb => thumb.Role == MarkerRole.GroupCentre && thumb.Visibility == Visibility.Visible))
+		{
+			double pixelsPerDip = DevicePixels.PerDip(this);
+			var obstacles = new List<GroupHandlePlacement.Box>();
+			var centres = new List<MarkerThumb>();
+			var ends = new List<MarkerThumb>();
+			foreach (MarkerThumb thumb in thumbs)
+			{
+				if (thumb.Item is ItemGroup)
+				{
+					if (thumb.Visibility == Visibility.Visible)
+					{
+						(thumb.Role == MarkerRole.GroupCentre ? centres : ends).Add(thumb);
+					}
+					continue;
+				}
+				// every handle and name counts, shown or not: what shows changes with the selection (a part's lever, grip and
+				// points while it is the current item, a name hidden by Display while its item is selected), and the spot
+				// must not move when another member is clicked (2026-12-10, Jeroen's report); every handle at the largest
+				// glyph's size, since a collapsed one measures nothing and a shown one less
+				Point centre = ThumbCentre(thumb, size);
+				obstacles.Add(GroupHandlePlacement.Box.Around(centre.X, centre.Y, HiddenHandleSize, HiddenHandleSize));
+				if (thumb.Role is not MarkerRole.ProbeB && !IsDetail(thumb.Role))
+				{
+					FormattedText text = LabelText(thumb, pixelsPerDip);
+					Point origin = LabelOrigin(thumb, centre, text.Width, text.Height, size);
+					obstacles.Add(new GroupHandlePlacement.Box(origin.X, origin.Y, origin.X + text.Width, origin.Y + text.Height));
+				}
+			}
+			Rect picture = PictureRect(size);
+			var bounds = new GroupHandlePlacement.Box(picture.Left, picture.Top, picture.Right, picture.Bottom);
+			// the rotation handles first, which keep their direction; then the centre handles, which may go anywhere near
+			foreach (MarkerThumb thumb in ends)
+			{
+				var group = (ItemGroup)thumb.Item;
+				Point pivot = ToView(group.X, group.Y, size);
+				(double x, double y) = GroupHandlePlacement.FindLeverEnd(pivot.X, pivot.Y, group.Angle, thumb.DesiredSize.Width, thumb.DesiredSize.Height, GroupHandleReach, obstacles, bounds);
+				levers[group] = new Point(x, y);
+				obstacles.Add(GroupHandlePlacement.Box.Around(x, y, thumb.DesiredSize.Width, thumb.DesiredSize.Height));
+			}
+			foreach (MarkerThumb thumb in centres)
+			{
+				var group = (ItemGroup)thumb.Item;
+				Point pivot = ToView(group.X, group.Y, size);
+				// the group's own name counts whether it shows or not, for the same reason
+				FormattedText groupText = LabelText(thumb, pixelsPerDip);
+				(double labelWidth, double labelHeight) = (groupText.Width, groupText.Height);
+				(double x, double y) = GroupHandlePlacement.Find(pivot.X, pivot.Y, thumb.DesiredSize.Width, thumb.DesiredSize.Height, labelWidth, labelHeight, LabelOffset, obstacles, bounds);
+				spots[group] = new Point(x, y);
+				(GroupHandlePlacement.Box handle, GroupHandlePlacement.Box label) = GroupHandlePlacement.Footprint(x, y, thumb.DesiredSize.Width, thumb.DesiredSize.Height, labelWidth, labelHeight, LabelOffset);
+				obstacles.Add(handle);
+				if (labelWidth > 0)
+				{
+					obstacles.Add(label);
+				}
+			}
+		}
+		static bool Differ(Dictionary<ItemGroup, Point> now, Dictionary<ItemGroup, Point> before) =>
+			now.Count != before.Count || now.Any(entry => !before.TryGetValue(entry.Key, out Point old) || old != entry.Value);
+		bool moved = Differ(spots, _groupSpots) || Differ(levers, _groupLevers);
+		_groupSpots = spots;
+		_groupLevers = levers;
+		if (moved)
+		{
+			InvalidateDrawing(Band.PartsAndLabels);
+		}
 	}
 
 	/// <inheritdoc/>
@@ -1158,12 +1342,12 @@ public sealed class SceneOverlay : Panel
 			Point b = ToView(probe.BX, probe.BY, size);
 			if (probe.IsCorrelation)
 			{
-				RenderCorrelationArrow(dc, a, b, isSelected);
+				RenderCorrelationArrow(dc, a, b, isSelected ? SelectionBrushOf(probe) : LineBrush, isSelected);
 				continue;
 			}
 			// a dark line under the dashed light one, so the line reads on any picture
 			dc.DrawLine(new Pen(HaloBrush, isSelected ? 3.5 : 3.0), a, b);
-			dc.DrawLine(new Pen(isSelected ? AccentBrush : LineBrush, isSelected ? 1.5 : 1.0) { DashStyle = DashStyles.Dash }, a, b);
+			dc.DrawLine(new Pen(isSelected ? SelectionBrushOf(probe) : LineBrush, isSelected ? 1.5 : 1.0) { DashStyle = DashStyles.Dash }, a, b);
 		}
 	}
 
@@ -1172,7 +1356,7 @@ public sealed class SceneOverlay : Panel
 	/// line, so they read as two detectors that belong together rather than as the ends of one line. It stops short of the
 	/// markers by <see cref="CorrelationArrowGap"/> view pixels and is left out where they nearly touch.
 	/// </summary>
-	private void RenderCorrelationArrow(DrawingContext dc, Point a, Point b, bool isSelected)
+	private void RenderCorrelationArrow(DrawingContext dc, Point a, Point b, Brush brush, bool isSelected)
 	{
 		Vector along = b - a;
 		double length = along.Length;
@@ -1199,7 +1383,7 @@ public sealed class SceneOverlay : Panel
 		geometry.Freeze();
 		dc.PushOpacity(isSelected ? 0.55 : 0.35);
 		dc.DrawGeometry(null, new Pen(HaloBrush, 2.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, geometry);
-		dc.DrawGeometry(null, new Pen(isSelected ? AccentBrush : LineBrush, 1.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, geometry);
+		dc.DrawGeometry(null, new Pen(brush, 1.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, geometry);
 		dc.Pop();
 	}
 
@@ -1219,7 +1403,7 @@ public sealed class SceneOverlay : Panel
 			{
 				continue;
 			}
-			Brush dots = isSelected ? AccentBrush : LineBrush;
+			Brush dots = isSelected ? SelectionBrushOf(source) : LineBrush;
 			// frozen: a lattice has thousands of dots, and an unfrozen pen is cloned by every draw call that takes it
 			var halo = new Pen(HaloBrush, 1.5);
 			halo.Freeze();
@@ -1252,6 +1436,12 @@ public sealed class SceneOverlay : Panel
 	/// <summary>The selected parts' outlines, the current one's axis and a fibre's Bézier handle lines, and the marquee.</summary>
 	private void RenderParts(DrawingContext dc, Project project, object? selected, Size size)
 	{
+		// the text labels themselves (2026-12-11): every enabled one, in its own colour, under the outlines and handles
+		double scale = ScaleFor(size);
+		foreach (TextLabelPart label in project.Parts.OfType<TextLabelPart>().Where(label => label.Enabled && label.Text.Length > 0))
+		{
+			Rendering.TextLabelText.Draw(dc, label, ToViewExact(label.X, label.Y, size), scale);
+		}
 		foreach (OpticalPart part in SelectedLast(project.Parts, selected))
 		{
 			if (!IsSelected(part))
@@ -1277,20 +1467,22 @@ public sealed class SceneOverlay : Panel
 					}
 				}
 				geometry.Freeze();
+				// a part being edited within its group in the handles' cyan (2026-12-10, Jeroen's request)
+				Brush outlineBrush = SelectionBrushOf(part);
 				dc.DrawGeometry(null, new Pen(HaloBrush, 3.0) { LineJoin = PenLineJoin.Round }, geometry);
-				dc.DrawGeometry(null, new Pen(AccentBrush, 1.0) { LineJoin = PenLineJoin.Round }, geometry);
+				dc.DrawGeometry(null, new Pen(outlineBrush, 1.0) { LineJoin = PenLineJoin.Round }, geometry);
 			}
 			if (ReferenceEquals(part, selected))
 			{
 				// the part's axis from the centre to its rotation handle, the lever, while it is the current item
 				Point axisEnd = AnglePoint(part, size);
 				dc.DrawLine(new Pen(HaloBrush, 3.0), ToView(part.X, part.Y, size), axisEnd);
-				dc.DrawLine(new Pen(AccentBrush, 1.0) { DashStyle = DashStyles.Dot }, ToView(part.X, part.Y, size), axisEnd);
+				dc.DrawLine(new Pen(SelectionBrushOf(part), 1.0) { DashStyle = DashStyles.Dot }, ToView(part.X, part.Y, size), axisEnd);
 				if (part is FiberPart fiber)
 				{
 					// each node's Bézier handles on dotted lines from the node (the handle thumbs sit at their ends)
 					var handleHalo = new Pen(HaloBrush, 3.0);
-					var handleLine = new Pen(AccentBrush, 1.0) { DashStyle = DashStyles.Dot };
+					var handleLine = new Pen(SelectionBrushOf(part), 1.0) { DashStyle = DashStyles.Dot };
 					for (int i = 0; i < fiber.Nodes.Count; i++)
 					{
 						FiberNode node = fiber.Nodes[i];
@@ -1326,6 +1518,15 @@ public sealed class SceneOverlay : Panel
 			Point end = AnglePoint(group, size);
 			dc.DrawLine(new Pen(HaloBrush, 3.0), pivot, end);
 			dc.DrawLine(new Pen(lever, 1.0) { DashStyle = DashStyles.Dash }, pivot, end);
+			Point spot = GroupSpot(group, size);
+			if (spot != pivot)
+			{
+				// the handle drawn off the turning point to stay clear of the members (2026-12-10): a dotted line back to it,
+				// and a dot on the turning point
+				dc.DrawLine(new Pen(HaloBrush, 3.0), spot, pivot);
+				dc.DrawLine(new Pen(lever, 1.0) { DashStyle = DashStyles.Dot }, spot, pivot);
+				dc.DrawEllipse(lever, new Pen(HaloBrush, 1.0), pivot, ElementDotRadius, ElementDotRadius);
+			}
 		}
 		if (_marquee is { } marquee)
 		{
@@ -1344,22 +1545,27 @@ public sealed class SceneOverlay : Panel
 		foreach (MarkerThumb thumb in Children.OfType<MarkerThumb>().OrderBy(thumb => thumb.IsSelectedMarker))
 		{
 			// the name beside the main handle; hidden by Display except a selected item's (2026-10-29, the user's design)
-			if (thumb.Role is MarkerRole.ProbeB || IsDetail(thumb.Role) || (!LabelsInPreview && !thumb.IsSelectedMarker)
-				|| (thumb.Item is ItemGroup && thumb.Visibility != Visibility.Visible))
+			if (!HasLabel(thumb))
 			{
 				continue;
 			}
-			(int x, int y) = PointOf(thumb);
-			Point centre = ToView(x, y, size);
+			// a group's name goes with its drawn handle, which may lie off its turning point
+			Point centre;
+			if (thumb.Item is ItemGroup group)
+			{
+				centre = GroupSpot(group, size);
+			}
+			else
+			{
+				(int x, int y) = PointOf(thumb);
+				centre = ToView(x, y, size);
+			}
 			string name = ((INamed)thumb.Item).Name;
-			var label = new FormattedText(name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelTypeface, 11, thumb.IsSelectedMarker ? AccentBrush : LabelBrush, pixelsPerDip);
+			FormattedText label = LabelText(thumb, pixelsPerDip);
 			// beside the point; below it for a composite source or a part, whose rotation handle sits beside it at 0 degrees
-			bool below = thumb.Item is Source { HasLever: true } or OpticalPart or ItemGroup;
-			double lx = below ? Math.Clamp(centre.X - label.Width / 2, 0, Math.Max(0, size.Width - label.Width)) : Math.Min(centre.X + LabelOffset, Math.Max(0, size.Width - label.Width));
-			double ly = below ? Math.Min(centre.Y + LabelOffset, Math.Max(0, size.Height - label.Height)) : Math.Clamp(centre.Y - label.Height / 2, 0, Math.Max(0, size.Height - label.Height));
-			var origin = new Point(lx, ly);
+			Point origin = LabelOrigin(thumb, centre, label.Width, label.Height, size);
 			// the text's outline in dark first (a halo), then the text; the outline is the name's kept one, moved to its place
-			dc.PushTransform(new TranslateTransform(lx, ly));
+			dc.PushTransform(new TranslateTransform(origin.X, origin.Y));
 			dc.DrawGeometry(null, LabelHaloPen, LabelHalo(label, name, pixelsPerDip));
 			dc.Pop();
 			dc.DrawText(label, origin);
@@ -1725,6 +1931,17 @@ public sealed class SceneOverlay : Panel
 		SetPoint(thumb, thumb.DragStartX + movedX, thumb.DragStartY + movedY);
 	}
 
+	/// <summary>Asks for "Edit within group" on the item of <paramref name="thumb"/>, a main handle of a group member; false when it is none or the command refuses.</summary>
+	private static bool ToggleEditInGroup(MarkerThumb thumb)
+	{
+		if (thumb.Item is not IGroupMember || !MovesWhole(thumb.Role) || !Commands.ProjectCommands.EditInGroup.CanExecute(thumb.Item, thumb))
+		{
+			return false;
+		}
+		Commands.ProjectCommands.EditInGroup.Execute(thumb.Item, thumb);
+		return true;
+	}
+
 	private static Brush Freeze(Brush brush)
 	{
 		brush.Freeze();
@@ -1750,6 +1967,12 @@ public sealed class SceneOverlay : Panel
 			// Del on a handle removes its item, or the selection it belongs to, as Del on a tree row does (2026-10-26, the user's request)
 			Commands.ProjectCommands.Remove.Execute(thumb.Item, thumb);
 			e.Handled = true;
+			return;
+		}
+		if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+		{
+			// Enter on a group member's handle is its double click (2026-12-10)
+			e.Handled = ToggleEditInGroup(thumb);
 			return;
 		}
 		int step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? KeyStepFast : KeyStep;

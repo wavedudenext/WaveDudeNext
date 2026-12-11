@@ -113,6 +113,10 @@ public partial class PreviewPane : UserControl
 	public static readonly StyledProperty<ObservableCollection<object>?> SelectedItemsProperty =
 		AvaloniaProperty.Register<PreviewPane, ObservableCollection<object>?>(nameof(SelectedItems));
 
+	/// <summary>Identifies the <see cref="EditingMember"/> property.</summary>
+	public static readonly StyledProperty<IGroupMember?> EditingMemberProperty =
+		AvaloniaProperty.Register<PreviewPane, IGroupMember?>(nameof(EditingMember));
+
 	/// <summary>Identifies the <see cref="IsStale"/> property.</summary>
 	public static readonly StyledProperty<bool> IsStaleProperty =
 		AvaloniaProperty.Register<PreviewPane, bool>(nameof(IsStale));
@@ -401,6 +405,7 @@ public partial class PreviewPane : UserControl
 			overlay.Bind(SceneOverlay.CanvasHeightProperty, OwnBinding(nameof(CanvasHeight)));
 			overlay.Bind(SceneOverlay.SelectedItemProperty, OwnBinding(nameof(SelectedItem), BindingMode.TwoWay));
 			overlay.Bind(SceneOverlay.SelectedItemsProperty, OwnBinding(nameof(SelectedItems)));
+			overlay.Bind(SceneOverlay.EditingMemberProperty, OwnBinding(nameof(EditingMember)));
 			overlay.Bind(SceneOverlay.HandlesInPreviewProperty, OwnBinding("Project.Display.HandlesInPreview"));
 			overlay.Bind(SceneOverlay.LabelsInPreviewProperty, OwnBinding("Project.Display.LabelsInPreview"));
 			overlay[!SceneOverlay.LineBrushProperty] = new DynamicResourceExtension("PictureHandle");
@@ -566,7 +571,7 @@ public partial class PreviewPane : UserControl
 		MenuItem intensity = MenuEntry("MenuFileExportIntensity", "ContextExportIntensity", commands => commands.ExportIntensity, null, "Ctrl+Shift+I", "Export");
 		MenuItem both = MenuEntry("MenuFileExportBoth", "ContextExportBoth", commands => commands.ExportBoth, null, "Ctrl+Shift+B", "Export");
 		// the selection's group first (2026-12-08): a marquee, then a right click
-		MenuItem group = GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands);
+		MenuItem group = GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands, () => SelectedItem, () => EditingMember);
 		return new ContextMenu { Items = { group, new Separator(), brightness, auto, new Separator(), frame, new Separator(), field, intensity, both } };
 	}
 
@@ -636,6 +641,13 @@ public partial class PreviewPane : UserControl
 	{
 		get => GetValue(SelectedItemsProperty);
 		set => SetValue(SelectedItemsProperty, value);
+	}
+
+	/// <summary>The group member being edited on its own (the main view's <c>Selection.Editing</c>), handed to the overlays and the Group submenu.</summary>
+	public IGroupMember? EditingMember
+	{
+		get => GetValue(EditingMemberProperty);
+		set => SetValue(EditingMemberProperty, value);
 	}
 
 	/// <summary>Whether the project was edited since the run started, so the stored frames no longer show it; the timeline shades the available frames grey.</summary>

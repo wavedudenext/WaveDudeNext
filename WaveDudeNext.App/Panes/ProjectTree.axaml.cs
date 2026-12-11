@@ -75,6 +75,10 @@ public partial class ProjectTree : UserControl
 	public static readonly StyledProperty<ObservableCollection<object>?> SelectedItemsProperty =
 		AvaloniaProperty.Register<ProjectTree, ObservableCollection<object>?>(nameof(SelectedItems));
 
+	/// <summary>Identifies the <see cref="EditingMember"/> property.</summary>
+	public static readonly StyledProperty<IGroupMember?> EditingMemberProperty =
+		AvaloniaProperty.Register<ProjectTree, IGroupMember?>(nameof(EditingMember));
+
 	/// <summary>Identifies the <see cref="RevealRequest"/> property.</summary>
 	public static readonly StyledProperty<RevealRequest?> RevealRequestProperty =
 		AvaloniaProperty.Register<ProjectTree, RevealRequest?>(nameof(RevealRequest));
@@ -114,6 +118,8 @@ public partial class ProjectTree : UserControl
 		(typeof(ZonePlatePart), "MenuAddZonePlate", "ZonePlate"),
 		(typeof(DiffuserPart), "MenuAddDiffuser", "Diffuser"),
 		(typeof(InterferenceFilterPart), "MenuAddInterferenceFilter", "InterferenceFilter"),
+		// a line of text over the pictures and in the export (2026-12-11, Jeroen's design), as in the WPF head
+		(typeof(TextLabelPart), "MenuAddTextLabel", "TextLabel"),
 	];
 
 	private static readonly (Type Type, string Header, string Drawing)[] GratingKinds =
@@ -257,6 +263,13 @@ public partial class ProjectTree : UserControl
 	{
 		get => GetValue(SelectedItemsProperty);
 		set => SetValue(SelectedItemsProperty, value);
+	}
+
+	/// <summary>The group member being edited on its own (the main view's <c>Selection.Editing</c>), which ticks the Group submenu's entry.</summary>
+	public IGroupMember? EditingMember
+	{
+		get => GetValue(EditingMemberProperty);
+		set => SetValue(EditingMemberProperty, value);
 	}
 
 	/// <summary>The commands the rows, the toolbar, the keys and the context menu run: the window's, once it hands them over.</summary>
@@ -722,7 +735,7 @@ public partial class ProjectTree : UserControl
 		menu.Items.Add(Entry("MenuProjectToggleSelected", nameof(AppCommands.ToggleSelected), "Insert", "ContextToggleSelected", "ToggleSelected"));
 		menu.Items.Add(Entry("MenuProjectSelectAll", nameof(AppCommands.SelectAll), "Ctrl+A", "ContextSelectAll"));
 		// the selection's group (2026-12-08): a new one, one of the project's (put in as the submenu opens), or none
-		menu.Items.Add(GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands));
+		menu.Items.Add(GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands, () => SelectedItem, () => EditingMember));
 		menu.Items.Add(new Separator());
 		menu.Items.Add(Entry("MenuProjectToggleEnabled", nameof(AppCommands.ToggleEnabled), "Space", drawing: "ToggleEnabled"));
 		menu.Items.Add(Entry("MenuProjectDuplicate", nameof(AppCommands.Duplicate), "Ctrl+D", drawing: "Duplicate"));
@@ -1026,6 +1039,13 @@ public partial class ProjectTree : UserControl
 		if (DraggableAt(origin) is not { } node || Project is not { } project)
 		{
 			return; // row buttons, check boxes and the expander are clicks, not drags
+		}
+		if (e.ClickCount == 2 && node is IGroupMember member && e.KeyModifiers == KeyModifiers.None && Commands.EditInGroup.CanExecute(member))
+		{
+			// a double click on a group member's row edits it within its group, or ends that (2026-12-10, Jeroen's design)
+			Commands.EditInGroup.Execute(member);
+			e.Handled = true;
+			return;
 		}
 		if (node is INamed && TryModifiedClick(node, e.KeyModifiers))
 		{

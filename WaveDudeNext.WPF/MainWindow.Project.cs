@@ -148,7 +148,8 @@ public partial class MainWindow
 	/// <summary>The tree's check boxes by keyboard: Space on a selected source, part or probe flips it (the author's point 11, 2026-10-13); each of a selected group flips on its own.</summary>
 	private void OnToggleEnabled(object sender, ExecutedRoutedEventArgs e) => _items.ToggleEnabled(e.Parameter);
 
-	private void OnDuplicate(object sender, ExecutedRoutedEventArgs e) => _items.Duplicate(e.Parameter);
+	/// <summary>Duplicate: a group's copy is placed beside it on the canvas the preview shows.</summary>
+	private void OnDuplicate(object sender, ExecutedRoutedEventArgs e) => _items.Duplicate(e.Parameter, Preview.CanvasWidth, Preview.CanvasHeight);
 
 	/// <summary>The Group submenus' "+ New group" and "No group": the selected sources, parts and probes (the parameter is a row, or null for the selection).</summary>
 	private void CanGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = _items.CanGroup(e.Parameter);
@@ -166,6 +167,11 @@ public partial class MainWindow
 	private void CanRecentreGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = _items.GroupFor(e.Parameter) != null;
 
 	private void OnRecentreGroup(object sender, ExecutedRoutedEventArgs e) => _items.Recentre(e.Parameter);
+
+	/// <summary>"Edit within group": a member of a group, the parameter or the current item.</summary>
+	private void CanEditInGroup(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = _items.CanEditInGroup(e.Parameter);
+
+	private void OnEditInGroup(object sender, ExecutedRoutedEventArgs e) => _items.ToggleEditInGroup(e.Parameter);
 
 	/// <summary>Edit > Delete: in a text box (the menu's command starts from the element that had the focus) its selected text; else what Remove takes.</summary>
 	private void CanDelete(object sender, CanExecuteRoutedEventArgs e) =>
