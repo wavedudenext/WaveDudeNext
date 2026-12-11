@@ -37,6 +37,12 @@ public enum EdgeMode
 	Open,
 	/// <summary>A hard wall: the wave comes back in full, as in Wave Dude 2D; a damping edge in front of it softens that.</summary>
 	Reflective,
+	/// <summary>
+	/// A perfectly matched layer (2026-12-06, Jeroen's request): the damping edge's thickness outside the canvas, whatever its
+	/// sign, takes the wave in as stretched space (<see cref="Engine.PerfectlyMatchedLayer"/>) and returns 10 to 200 times less
+	/// than the damping rim with open edges; a damping edge of 0 leaves a hard wall.
+	/// </summary>
+	PerfectlyMatched,
 }
 
 /// <summary>
@@ -241,10 +247,13 @@ public sealed class Scene : ObservableObject
 		}
 	}
 
-	/// <summary>Whether a damping rim lies outside the canvas (a negative <see cref="DampingEdge"/>, <see cref="Runs.RunSpec.Rim"/> cells), which the preview frames in blue (2026-10-25).</summary>
+	/// <summary>
+	/// Whether a damping rim lies outside the canvas (a negative <see cref="DampingEdge"/>, or any for a perfectly matched layer;
+	/// <see cref="Runs.RunSpec.Rim"/> cells), which the preview frames in blue (2026-10-25).
+	/// </summary>
 	[XmlIgnore]
 	[Browsable(false)]
-	public bool HasRim => _dampingEdge < 0;
+	public bool HasRim => Engine.PerfectlyMatchedLayer.RimOf(_dampingEdge, _edges == EdgeMode.PerfectlyMatched) > 0;
 
 	/// <summary>
 	/// Whether <see cref="DampingEdge"/> has been set since construction: right after a file is read, whether the file
@@ -255,16 +264,22 @@ public sealed class Scene : ObservableObject
 	[Browsable(false)]
 	internal bool DampingEdgeRead => _dampingEdgeRead;
 
-	/// <summary>What the edge of the grid does with a wave: lets it leave, or reflects it.</summary>
+	/// <summary>What the edge of the grid does with a wave: lets it leave, reflects it, or takes it into a perfectly matched layer.</summary>
 	[XmlAttribute]
 	[DefaultValue(EdgeMode.Open)]
 	[Category("Canvas")]
 	[DisplayName("Edges")]
-	[Description("Open lets a wave leave the grid; Reflective is a hard wall, as in Wave Dude 2D.")]
+	[Description("Open lets a wave leave the grid; Reflective is a hard wall, as in Wave Dude 2D; Perfectly matched (PML) takes the wave into a layer of the damping edge's thickness outside the canvas, which reflects far less.")]
 	public EdgeMode Edges
 	{
 		get => _edges;
-		set => SetProperty(ref _edges, value);
+		set
+		{
+			if (SetProperty(ref _edges, value))
+			{
+				OnPropertyChanged(nameof(HasRim));
+			}
+		}
 	}
 
 	/// <summary>Refractive index of a blank canvas, 1.0 to 2.55; the wave speed is 1/n cells per step.</summary>

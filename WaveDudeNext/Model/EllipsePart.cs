@@ -44,6 +44,9 @@ public sealed class EllipsePart : ShapePart
 	/// <inheritdoc/>
 	public override string NameStem => "Ellipse";
 
+	/// <summary>A geometric shape can be an active medium (2026-12-02, Jeroen's choice).</summary>
+	public override bool CanBeActiveMedium => true;
+
 	/// <summary>Diameter along the axis in pixels.</summary>
 	[XmlAttribute]
 	[DefaultValue(DefaultSize)]

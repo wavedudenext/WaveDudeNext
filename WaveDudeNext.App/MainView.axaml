@@ -417,7 +417,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<docking:DockHost.Items>
 				<docking:DockItem Id="project" Title="{StaticResource PaneProject}" DefaultSide="Left">
 					<panes:ProjectTree x:Name="projectTree" Project="{Binding Document.Project}" SelectedItem="{Binding Selection.Current, Mode=TwoWay}"
-					                   SelectedItems="{Binding Selection.Items}" Commands="{Binding Commands}"
+					                   SelectedItems="{Binding Selection.Items}" Commands="{Binding Commands}" EditingMember="{Binding Selection.Editing}"
 					                   RevealRequest="{Binding Selection.RevealRequest}" />
 				</docking:DockItem>
 				<docking:DockItem Id="properties" Title="{StaticResource PaneProperties}" DefaultSide="Right">
@@ -432,7 +432,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<docking:DockHost.DocumentContent>
 				<Border BorderThickness="1" BorderBrush="{DynamicResource ToolWindowBorder}">
 					<panes:PreviewPane x:Name="previewPane" Project="{Binding Document.Project}" Run="{Binding RunHost.Run}" Commands="{Binding Commands}"
-					                   SelectedItem="{Binding Selection.Current, Mode=TwoWay}" SelectedItems="{Binding Selection.Items}"
+					                   SelectedItem="{Binding Selection.Current, Mode=TwoWay}" SelectedItems="{Binding Selection.Items}" EditingMember="{Binding Selection.Editing}"
 					                   IsStale="{Binding RunHost.IsRunStale}" IsProbesStale="{Binding RunHost.IsProbesStale}" ScratchFrame="{Binding Live.ScratchFrame}"
 					                   ScenePixels="{Binding SceneComposer.Pixels}" IsComputing="{Binding Busy.IsComputingFrame}"
 					                   Position="{Binding Preview.Position, Mode=TwoWay}" IsPlaying="{Binding Preview.IsPlaying, Mode=TwoWay}" IsPlaybackHeld="{Binding Preview.IsPlaybackHeld}"

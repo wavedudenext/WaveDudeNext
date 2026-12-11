@@ -57,6 +57,54 @@ public sealed class Selection : ObservableObject
 {
 	private object? _current;
 	private RevealRequest? _revealRequest;
+	private IGroupMember? _editing;
+
+	/// <summary>Makes the selection watch its list, so a member being edited within its group is released when another item joins the selection.</summary>
+	public Selection() => Items.CollectionChanged += (_, _) =>
+	{
+		if (_editing != null && Items.Any(item => !ReferenceEquals(item, _editing)))
+		{
+			Editing = null;
+		}
+	};
+
+	/// <summary>
+	/// The group member being edited on its own (2026-12-10, Jeroen's design): while it is set, a drag or a nudge of the
+	/// member's handle moves the member alone instead of its whole group, and its handles show in their own colour. Only
+	/// the current item can be it: any change of the selection releases it (Jeroen's choice), and so does setting null.
+	/// Released (<see cref="Released"/>), the member is fixed to its group again, which the application re-centres
+	/// (<see cref="ProjectItems.FixToGroup"/>). Null when nothing is being edited so. UI state, never saved.
+	/// </summary>
+	public IGroupMember? Editing
+	{
+		get => _editing;
+		set
+		{
+			IGroupMember? released = _editing;
+			if (SetProperty(ref _editing, value) && released != null)
+			{
+				Released?.Invoke(this, released);
+			}
+		}
+	}
+
+	/// <summary>Raised when a member stops being edited within its group (<see cref="Editing"/>), with that member.</summary>
+	public event EventHandler<IGroupMember>? Released;
+
+	/// <summary>
+	/// Puts <paramref name="member"/> into editing within its group, as the only and current item of the selection, or out
+	/// of it when it is being edited already.
+	/// </summary>
+	public void ToggleEditing(IGroupMember member)
+	{
+		if (ReferenceEquals(_editing, member))
+		{
+			Editing = null;
+			return;
+		}
+		Set([member], member);
+		Editing = member;
+	}
 
 	/// <summary>
 	/// The current item, or null: any node of the tree (the project, a settings object, a folder, a source, part, probe
@@ -82,6 +130,11 @@ public sealed class Selection : ObservableObject
 			{
 				Items.Clear();
 				Items.Add(value);
+			}
+			if (_editing != null && !ReferenceEquals(value, _editing))
+			{
+				// another item, or none: the member is fixed to its group again
+				Editing = null;
 			}
 			OnPropertyChanged();
 		}

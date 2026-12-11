@@ -104,6 +104,8 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 						<Binding />
 						<Binding Path="Name" />
 						<Binding Path="Current" Source="{x:Static localization:LanguageController.Instance}" />
+						<!-- a text label's row is named by its text (2026-12-11); other items have no caption -->
+						<Binding Path="Caption" FallbackValue="{x:Null}" />
 					</MultiBinding>
 				</Setter.Value>
 			</Setter>

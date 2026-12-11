@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1">
+	<Description>Fluorescence and reversible bleaching: a plane wave sends a short pulse at level 70 into two dyes about every 4800 steps. The dyes are dissolved in a liquid of the surroundings' index, so their light is not trapped. Both absorb at 70 and glow at their emission line, 50, after each pulse; the probes in them show on a logarithmic axis how the glow fades with the dye's lifetime of 150 steps. The lower dye also bleaches: half of its excited emitters go dark for 5000 steps, so from the second pulse on it absorbs less and lets more of each pulse through, while the upper dye passes the same every time.</Description>
+	<Scene Width="700" Height="360" />
+	<Simulation Steps="30000" VisualizeEvery="10" />
+	<Display>
+		<Field ColorScheme="Default field" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" />
+	</Display>
+	<Source Name="Source 1" X="120" Y="180" Frequency="70" Mode="Pulsed" OffWidth="200" Kind="PlaneWave" BeamWidth="300" />
+	<Rectangle Name="Fluorescent dye" X="400" Y="100" RefractiveIndex="1" ActiveMedium="true" EmissionGain="1.2" PumpRate="0" Lifetime="150" SpontaneousEmission="1000" AbsorptionDepth="4" Length="160" Width="100" />
+	<Rectangle Name="Bleaching dye" X="400" Y="260" RefractiveIndex="1" ActiveMedium="true" EmissionGain="1.2" PumpRate="0" Lifetime="150" SpontaneousEmission="1000" AbsorptionDepth="4" BleachYield="0.5" DarkLifetime="5000" Length="160" Width="100" />
+	<Probe Name="In the fluorescent dye" Layer="Intensity" Measurement="Value" AX="460" AY="100" BoxX="460" BoxY="100" ScaleMode="Full" YScale="Logarithmic" Decades="8" />
+	<Probe Name="In the bleaching dye" Layer="Intensity" Measurement="Value" AX="460" AY="260" BoxX="460" BoxY="260" ScaleMode="Full" YScale="Logarithmic" Decades="8" />
+</Project>

@@ -24,7 +24,9 @@ namespace WaveDudeNext.App.Converters;
 
 /// <summary>
 /// The edge thickness of a lens part as text ("5.6 px"), computed on a throw-away part so the model's own rule
-/// (<see cref="LensPart.FitRadii"/>) decides. Inputs: the diameter, the centre thickness, R1, R2; re-evaluated on each edit.
+/// (<see cref="LensPart.FitRadii"/>) decides. Inputs: the diameter, the centre thickness, R1, R2, the zone count and the zones'
+/// division (a Fresnel lens's; 1 and equal width for a lens) and the two surfaces' conic constants, as the WPF head's (2026-12-02: the zones had
+/// been left out here, so a Fresnel lens's readout was a whole lens's); re-evaluated on each edit.
 /// </summary>
 public sealed class LensEdgeConverter : IMultiValueConverter
 {
@@ -35,7 +37,13 @@ public sealed class LensEdgeConverter : IMultiValueConverter
 		{
 			return null;
 		}
-		var probe = new LensPart { Diameter = diameter, Thickness = thickness, R1 = r1, R2 = r2 };
+		int zones = values.Count > 4 && values[4] is int count ? count : 1;
+		ZoneDivision division = values.Count > 5 && values[5] is ZoneDivision how ? how : ZoneDivision.EqualWidth;
+		double conic1 = values.Count > 6 && values[6] is double k1 ? k1 : 0.0;
+		double conic2 = values.Count > 7 && values[7] is double k2 ? k2 : 0.0;
+		LensPart probe = zones > 1
+			? new FresnelLensPart { Diameter = diameter, Thickness = thickness, R1 = r1, R2 = r2, Zones = zones, Division = division, Conic1 = conic1, Conic2 = conic2 }
+			: new LensPart { Diameter = diameter, Thickness = thickness, R1 = r1, R2 = r2, Conic1 = conic1, Conic2 = conic2 };
 		return string.Format(culture, "{0:0.#} px", probe.EdgeThickness);
 	}
 }

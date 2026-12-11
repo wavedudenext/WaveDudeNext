@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1116737620">
+	<Description>Higher harmonics generated in a second-order (chi 2) non-linear crystal, measured with the spectrum probes. Excitation with f=50, emission lines at f=100, 150, 200 and 250.</Description>
+	<Scene Width="1000" Height="600" />
+	<Simulation Steps="4800" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="2.87" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="5.09" Preview="false" />
+	</Display>
+	<Source Name="Source 1" X="87" Y="176" Frequency="50" Kind="GaussianBeam" />
+	<Rectangle Name="Non-linear crystal 2nd order" X="424" Y="174" Coating="8" Nonlinearity="SecondOrder" NonlinearCoefficient="1" Dispersive="true" ReferenceLevel="150" DispersionCoefficient="0.04" Length="314" Width="332" />
+	<Probe Name="Source frequency spectrum" Graph="Spectrum" TimeConstant="300" AverageSpectrum="true" AX="135" AY="181" BoxX="12" BoxY="359" />
+	<Probe Name="Spectrum after harmonic generation" Graph="Spectrum" TimeConstant="300" AverageSpectrum="true" AX="772" AY="173" BoxX="586" BoxY="357" />
+</Project>

@@ -33,30 +33,36 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	</UserControl.Resources>
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
-			<views:ShapeMaterialView />
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Length}" />
-				<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:DiffuserPart.Length}" AutomationProperties.AutomationId="PartLength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Width}" />
-				<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:DiffuserPart.Width}" AutomationProperties.AutomationId="PartWidth" />
-			</controls:FormPanel>
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Length}" />
+						<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:DiffuserPart.Length}" AutomationProperties.AutomationId="PartLength" />
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Width}" />
+						<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:DiffuserPart.Width}" AutomationProperties.AutomationId="PartWidth" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
 			<!-- the roughness of the front face: a spectrum of ripples about a centre wavelength, their sum the face -->
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionRoughness}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.CenterWavelength}" />
-				<controls:NumberBox Text="{Binding CenterWavelength, UpdateSourceTrigger=LostFocus}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.CenterWavelength}" AutomationProperties.AutomationId="PartCenterWavelength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Amplitude}" />
-				<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Sigma}" />
-				<controls:NumberBox Text="{Binding Sigma, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.Sigma}" AutomationProperties.AutomationId="PartSigma" />
-				<!-- read-only: what the ripples add up to, and how many there are -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelProfileHeight}" />
-				<TextBlock Classes="FormReadout" Text="{Binding ProfileHeight, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipProfileHeight}" AutomationProperties.AutomationId="PartProfileHeight" />
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelComponentCount}" />
-				<TextBlock Classes="FormReadout" Text="{Binding ComponentCount}" ToolTip.Tip="{DynamicResource TipComponentCount}" AutomationProperties.AutomationId="PartComponentCount" />
-			</controls:FormPanel>
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionRoughness}" controls:FormSection.Key="SectionRoughness" AutomationProperties.AutomationId="Section:SectionRoughness" />
+			<StackPanel controls:FormSection.Key="SectionRoughness">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.CenterWavelength}" />
+					<controls:NumberBox Text="{Binding CenterWavelength, UpdateSourceTrigger=LostFocus}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.CenterWavelength}" AutomationProperties.AutomationId="PartCenterWavelength" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Amplitude}" />
+					<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:DiffuserPart.Sigma}" />
+					<controls:NumberBox Text="{Binding Sigma, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:DiffuserPart.Sigma}" AutomationProperties.AutomationId="PartSigma" />
+					<!-- read-only: what the ripples add up to, and how many there are -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelProfileHeight}" />
+					<TextBlock Classes="FormReadout" Text="{Binding ProfileHeight, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipProfileHeight}" AutomationProperties.AutomationId="PartProfileHeight" />
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelComponentCount}" />
+					<TextBlock Classes="FormReadout" Text="{Binding ComponentCount}" ToolTip.Tip="{DynamicResource TipComponentCount}" AutomationProperties.AutomationId="PartComponentCount" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<views:ShapeMaterialView />
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

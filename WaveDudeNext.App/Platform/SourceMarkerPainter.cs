@@ -47,7 +47,7 @@ public sealed class SourceMarkerPainter
 	private static readonly SKColor Halo = new(0, 0, 0, 191);
 	private static readonly SKColor Disc = new(0, 0, 0, 0x60);
 
-	private readonly (int X, int Y, string Name, (int X, int Y)[]? Elements)[] _sources;
+	private readonly (int X, int Y, string Name, (int X, int Y)[]? Elements, (int AX, int AY, int BX, int BY)? Beam)[] _sources;
 	private readonly int _width;
 	private readonly int _height;
 	private readonly Lazy<(int Index, int Bgra)[]> _covered;
@@ -58,11 +58,15 @@ public sealed class SourceMarkerPainter
 	public SourceMarkerPainter(Project project, int width, int height)
 	{
 		_sources = [.. project.Sources.Where(source => source.Enabled)
-			.Select(source => (source.X, source.Y, source.Name, source.Array != null ? source.Elements.Select(e => (e.X, e.Y)).ToArray() : null))];
+			.Select(source => (source.X, source.Y, source.Name, source.Array != null ? source.Elements.Select(e => (e.X, e.Y)).ToArray() : null, BeamLine(source)))];
 		_width = width;
 		_height = height;
 		_covered = new Lazy<(int Index, int Bgra)[]>(Render, LazyThreadSafetyMode.ExecutionAndPublication);
 	}
+
+	/// <summary>A beam's line of emitters from its first to its last (2026-12-01, as the preview draws it); null for a point or composite source.</summary>
+	private static (int AX, int AY, int BX, int BY)? BeamLine(Source source) =>
+		source.IsBeam && source.Elements.Count > 0 ? (source.Elements[0].X, source.Elements[0].Y, source.Elements[^1].X, source.Elements[^1].Y) : null;
 
 	/// <summary>Whether there is anything to draw.</summary>
 	public bool IsEmpty => _sources.Length == 0;
@@ -98,7 +102,7 @@ public sealed class SourceMarkerPainter
 		{
 			canvas.Clear(SKColors.Transparent);
 			// the emitters of composite sources first, under their source's marker: white dots with a dark rim
-			foreach ((_, _, _, (int X, int Y)[]? elements) in _sources)
+			foreach ((_, _, _, (int X, int Y)[]? elements, (int AX, int AY, int BX, int BY)? beam) in _sources)
 			{
 				foreach ((int ex, int ey) in elements ?? [])
 				{
@@ -108,10 +112,20 @@ public sealed class SourceMarkerPainter
 					stroke.StrokeWidth = 1.5f * scale;
 					canvas.DrawCircle(ex + 0.5f, ey + 0.5f, 2.5f * scale, stroke);
 				}
+				// a beam's line of emitters, as the preview draws it (2026-12-01): white over a dark halo
+				if (beam is { } line)
+				{
+					stroke.Color = Halo;
+					stroke.StrokeWidth = 3.5f * scale;
+					canvas.DrawLine(line.AX + 0.5f, line.AY + 0.5f, line.BX + 0.5f, line.BY + 0.5f, stroke);
+					stroke.Color = SKColors.White;
+					stroke.StrokeWidth = 1.5f * scale;
+					canvas.DrawLine(line.AX + 0.5f, line.AY + 0.5f, line.BX + 0.5f, line.BY + 0.5f, stroke);
+				}
 			}
 			float labelHeight = labelFont.Spacing;
 			float labelAscent = labelFont.Metrics.Ascent;
-			foreach ((int x, int y, string name, (int X, int Y)[]? elements) in _sources)
+			foreach ((int x, int y, string name, (int X, int Y)[]? elements, (int AX, int AY, int BX, int BY)? beam) in _sources)
 			{
 				// the centre of canvas pixel (x, y), where the preview puts a handle
 				float cx = x + 0.5f;
@@ -138,7 +152,8 @@ public sealed class SourceMarkerPainter
 				// the name 13 px (scaled) right of a point source, centred below a composite one, kept inside the frame
 				float labelWidth = labelFont.MeasureText(name);
 				float offset = 13f * scale;
-				bool below = elements != null;
+				// below a composite source or a beam, whose rotation handle sits beside it in the preview
+				bool below = elements != null || beam != null;
 				float lx = below ? Math.Clamp(cx - labelWidth / 2, 0f, MathF.Max(0f, _width - labelWidth)) : MathF.Min(cx + offset, MathF.Max(0f, _width - labelWidth));
 				float ly = below ? MathF.Min(cy + offset, MathF.Max(0f, _height - labelHeight)) : Math.Clamp(cy - labelHeight / 2, 0f, MathF.Max(0f, _height - labelHeight));
 				// the dark outline is the text's own outlines stroked (WPF stroked the text geometry), then the white text over it

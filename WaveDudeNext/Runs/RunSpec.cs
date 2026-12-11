@@ -144,7 +144,7 @@ public sealed class RunSpec
 	public EdgeMode Edges { get; }
 
 	/// <summary>Cells the engine simulates beyond each side of the canvas: a damping edge outside the canvas (a negative <see cref="DampingEdge"/>), else 0.</summary>
-	public int Rim => Math.Max(0, -DampingEdge);
+	public int Rim => PerfectlyMatchedLayer.RimOf(DampingEdge, Edges == EdgeMode.PerfectlyMatched);
 
 	/// <summary>Background refractive index of a blank canvas.</summary>
 	public double RefractiveIndex { get; }
@@ -200,7 +200,8 @@ public sealed class RunSpec
 			}
 		}
 		trackIntensity |= project.Display.Intensity.Preview
-			|| project.Probes.Any(probe => probe.Active && probe.Measurement != ProbeMeasurement.Amplitude);
+			// a correlation detector is shown on the intensity picture but makes its intensities from the field itself
+			|| project.Probes.Any(probe => probe.Active && probe.Measurement != ProbeMeasurement.Amplitude && !probe.IsCorrelation);
 		return new RunSpec(project, image, width, height, trackIntensity, preferGpu, quality ?? PreviewQuality.Full);
 	}
 
@@ -210,7 +211,9 @@ public sealed class RunSpec
 	/// </summary>
 	public bool SameSceneAs(RunSpec other) =>
 		Width == other.Width && Height == other.Height && ReferenceEquals(Image, other.Image) && DampingEdge == other.DampingEdge && Edges == other.Edges
-		&& RefractiveIndex == other.RefractiveIndex && ImageSources == other.ImageSources && Engine == other.Engine && PreferGpu == other.PreferGpu;
+		&& RefractiveIndex == other.RefractiveIndex && ImageSources == other.ImageSources && Engine == other.Engine && PreferGpu == other.PreferGpu
+		// a gain medium's noise follows the project's seed (2026-11-30)
+		&& (Image?.Gain == null || Seed == other.Seed);
 
 	/// <summary>Whether the object sources are the same emitters, value for value.</summary>
 	public bool SameEmittersAs(RunSpec other) => Emitters.AsSpan().SequenceEqual(other.Emitters.AsSpan());
@@ -221,6 +224,14 @@ public sealed class RunSpec
 
 	/// <summary>Builds the engine's scene input from the snapshot. Worker; allocates the per-pixel maps.</summary>
 	internal SceneData BuildScene() => Image is { } image
-		? SceneData.FromBgra(image.Bgra, image.Width, image.Height, image.StrideBytes, ImageSources, DampingEdge, Edges == EdgeMode.Open)
-		: SceneData.Empty(Width, Height, DampingEdge, RefractiveIndex, Edges == EdgeMode.Open);
+		? SceneData.FromBgra(image.Bgra, image.Width, image.Height, image.StrideBytes, ImageSources, DampingEdge, Edges == EdgeMode.Open, image.Chi2, image.Chi3,
+			image.Dispersion, image.DispersiveMaterials, Engine.SourceFrequencyScale, image.Gain, image.GainMedia, GainSeed(Seed), Edges == EdgeMode.PerfectlyMatched)
+		: SceneData.Empty(Width, Height, DampingEdge, RefractiveIndex, Edges == EdgeMode.Open, Edges == EdgeMode.PerfectlyMatched);
+
+	/// <summary>The stream of <see cref="Pcg32"/> the gain media's spontaneous emission draws its seed from (2026-11-30), apart from the emitters' and the diffusers'.</summary>
+	private const ulong GainStream = 0x6761696E6E6F6973UL;
+
+	/// <summary>The seed of the gain media's noise for a project <paramref name="seed"/> (<see cref="SceneData.GainSeed"/>): the first number of its own <see cref="Pcg32"/> stream, so the noise follows the project's seed as every random thing of a project does.</summary>
+	/// <param name="seed">The project's seed.</param>
+	public static uint GainSeed(int seed) => new Pcg32((ulong)(uint)seed, GainStream).NextUInt32();
 }

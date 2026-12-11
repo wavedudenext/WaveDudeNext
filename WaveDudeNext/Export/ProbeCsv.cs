@@ -96,13 +96,19 @@ public static class ProbeCsv
 		}
 		IReadOnlyList<float[]> profiles = trace.Profiles;
 		int samples = profiles.Count == 0 ? 0 : profiles[0].Length;
-		writer.Write("frame");
+		// a line's rows hold its values along the line; a correlation detector's hold g(2) at each delay, the head says which
+		writer.Write(probe.IsCorrelation ? "frame (g2 by delay tau in steps)" : "frame");
 		writer.Write(Separator);
 		writer.Write("step");
 		for (int k = 0; k < samples; k++)
 		{
 			writer.Write(Separator);
+			// along the line from A; a correlation detector's columns are its delays τ, centred on 0
 			double distance = samples > 1 ? k * trace.ProfileLength / (samples - 1) : 0;
+			if (probe.IsCorrelation)
+			{
+				distance -= trace.ProfileLength / 2.0;
+			}
 			writer.Write(distance.ToString("0.###", culture));
 		}
 		writer.WriteLine();

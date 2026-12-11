@@ -29,6 +29,12 @@ namespace WaveDudeNext.Model;
 /// <param name="Values">The value before and after when the edit went through <see cref="ObservableObject.SetProperty{T}"/>; null for a derived property or a list.</param>
 public sealed record ProjectChange(object Item, string? Property, PropertyValueChangedEventArgs? Values = null)
 {
+	/// <summary>
+	/// For a change of a list: whether every item it added, removed or moved is a <see cref="TextLabelPart"/>, which the
+	/// scene does not contain (2026-12-11); false for any other change.
+	/// </summary>
+	public bool LabelsOnly { get; init; }
+
 	/// <summary>The value before the edit as the log shows it (<see cref="Format"/>); "" without <see cref="Values"/>.</summary>
 	public string OldValueText => Values == null ? "" : Format(Values.OldValue);
 
@@ -52,7 +58,15 @@ public sealed record ProjectChange(object Item, string? Property, PropertyValueC
 	/// </summary>
 	public bool AffectsSimulation => Item switch
 	{
+		// a text label is drawn over the pictures, never into the scene: nothing of it, its place in the list included, changes a run (2026-12-11)
+		_ when LabelsOnly => false,
+		TextLabelPart => false,
+		// what the tree shows for a part follows its name; the name's own change says what it does
+		OpticalPart when Property == nameof(OpticalPart.Caption) => false,
 		Scene when Property == nameof(Scene.ImagePath) => false,
+		// a group's name in a member changes nothing a run computes (2026-12-08); the group itself moves its members, whose own changes say so
+		IGroupMember when Property == nameof(IGroupMember.Group) => false,
+		ItemGroup or ObservableCollection<ItemGroup> => false,
 		Scene or Simulation or Source or SourceArray or OpticalPart or PartPoint or FiberNode or FilterLayer => true,
 		Project => Property is nameof(Project.Seed) or nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Sources) or nameof(Project.Parts),
 		ObservableCollection<ColorScheme> or ObservableCollection<Probe> => false,
@@ -107,7 +121,7 @@ public sealed class ProjectWatcher : IDisposable
 
 	private void OnProjectPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Display) or nameof(Project.Sources) or nameof(Project.Parts) or nameof(Project.Probes) or nameof(Project.ColorSchemes))
+		if (e.PropertyName is nameof(Project.Scene) or nameof(Project.Simulation) or nameof(Project.Display) or nameof(Project.Sources) or nameof(Project.Parts) or nameof(Project.Probes) or nameof(Project.ColorSchemes) or nameof(Project.Groups))
 		{
 			Resubscribe();
 		}
@@ -131,8 +145,12 @@ public sealed class ProjectWatcher : IDisposable
 	private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
 	{
 		Resubscribe();
-		// the item is the collection itself, so a handler can tell which list changed
-		Changed?.Invoke(this, new ProjectChange(sender ?? e, null));
+		// the item is the collection itself, so a handler can tell which list changed; one that only took in, let go or
+		// moved text labels says so, the scene being the same
+		bool labelsOnly = e.Action != NotifyCollectionChangedAction.Reset
+			&& (e.NewItems?.Count ?? 0) + (e.OldItems?.Count ?? 0) > 0
+			&& (e.NewItems?.Cast<object>() ?? []).Concat(e.OldItems?.Cast<object>() ?? []).All(item => item is TextLabelPart);
+		Changed?.Invoke(this, new ProjectChange(sender ?? e, null) { LabelsOnly = labelsOnly });
 	}
 
 	private void Resubscribe()
@@ -191,6 +209,11 @@ public sealed class ProjectWatcher : IDisposable
 		foreach (ColorScheme scheme in _project.ColorSchemes)
 		{
 			Subscribe(scheme);
+		}
+		SubscribeCollection(_project.Groups);
+		foreach (ItemGroup group in _project.Groups)
+		{
+			Subscribe(group);
 		}
 	}
 

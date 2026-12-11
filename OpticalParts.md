@@ -295,6 +295,26 @@ distance (`DepthIsDistance`), so the runs settle and only the pixels at a dot's 
 around the lattice plus the radius, for the overlay's outline and the rotation handle's reach; no size grip (the extents
 are counts and spacings).
 
+**Multi-slit** (`MultiSlitPart`, `<MultiSlit>`, 2026-11-30, Jeroen's request, the third entry of the "Diffraction
+gratings" submenu): a plate of `Length` 40 along the axis by `Width` 300 across, cut through by `Slits` 2 slits of
+`SlitWidth` 10 px whose centres are `SlitSpacing` 50 px apart, centred on the position (an odd count keeps the middle slit
+there, an even one straddles it; at most 1000 slits). The slit width is at most the spacing less a pixel, a bound that
+depends on the spacing (`MaxSlitWidth`, in `dependentBounds`). A slit reaching past the plate's end cuts it off there;
+`Bars()` lists what is left, and a slit wider than the plate leaves nothing to paint. The bars are of a `ShapePart`'s
+material without the coating; a new multi-slit is an absorbing plate of index 1, `Absorption` 128 rising over an
+`AbsorptionRamp` of 8 px (Jeroen's thickness and ramp; `PrepareNew`). Its shape (`MultiSlitShape`) is the union of the
+bars' rectangles, whose signed distance is the largest of the bars' (they do not touch), found among the bar a point is
+level with and its two neighbours: a distance, so the runs settle. `Vertices()` is the whole plate, for the rotation
+handle's reach and the size grip on its corner, which sets the thickness and the width as a rectangle's does and leaves
+the slits as they are; the overlay draws each bar's outline (`OpticalPart.OutlineFigures`, several figures where
+`Outline` is one). Measured in `library_check` on the 4th-order stencil: a plane pulse between reflective walls on the new
+plate goes through at 0.13 % of its peak at level 60 and 0.03 % at level 160, and sends back 23 % and 2.8 % of what a
+mirror plate sends back (absorption 64: 2.7 and 1.9 % through, 15 and 2.3 % back; 255: none through, 30 and 3.8 % back;
+a ramp of 8 px is steep, so long waves see the face). A continuous plane wave at level 100 (λ 16.0 px) on the new
+double slit puts its first maxima 104 and 105 px off the axis on a screen 300 px behind the plate, against 101.6 from
+d sin θ = λ (the screen lies at about twice d² / λ, so not quite far field), the dark fringes between at 0.4 % of the
+centre.
+
 **Fibre** (`FiberPart`, `<Fiber>`): `CoreIndex` 1.50, `CoreDiameter` 20, `CladdingIndex` 1.45, `CladdingThickness` 10
 (0 for a bare core), the coating of `CoatedPart` (2026-10-29: the start face is the front, the end face the back, the
 tube the sides; a graded band on the back alone is the author's output taper), `Absorption` and `AbsorptionRamp`
@@ -380,7 +400,7 @@ the check's small canvas, +6 % in a wide one).
   the radii (2026-10-26), a handle per outline point (2026-10-19) and per fibre node with its two Bézier handles on
   dotted lines (2026-10-22); otherwise the shape shows through the glowing outline. Arrows nudge, Escape during a drag
   puts things back.
-- **Examples**: `Examples/Example18_XOR_AND_OR_logic.wdproj`, the curated form of Jeroen's `logical_elements_example.wdproj`
+- **Examples**: `Examples/Example28_XOR_AND_OR_logic.wdproj`, the curated form of Jeroen's `logical_elements_example.wdproj`
   (2026-10-22: XOR and AND gates cascaded with pulsed sources and probes; the original is in git history up to 02d0e2d).
 
 ## Open points

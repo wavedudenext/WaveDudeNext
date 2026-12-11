@@ -15,15 +15,32 @@
 // version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 // <https://www.gnu.org/licenses/>.
 
+using System.Windows;
 using System.Windows.Controls;
 
 namespace WaveDudeNext.WPF.Views;
 
-/// <summary>The part of every optical part's editor that is the same for each kind: name, enabled, centre and angle (<see cref="WaveDudeNext.Model.OpticalPart"/>).</summary>
+/// <summary>
+/// The part of every optical part's editor that is the same for each kind: the Size and position section (centre and angle,
+/// then the kind's own size rows, <see cref="SizeContent"/>), the description of the kind, name and enabled
+/// (<see cref="WaveDudeNext.Model.OpticalPart"/>).
+/// </summary>
 public partial class PartCommonView : UserControl
 {
+	/// <summary>Identifies the <see cref="SizeContent"/> property.</summary>
+	public static readonly DependencyProperty SizeContentProperty = DependencyProperty.Register(
+		nameof(SizeContent), typeof(object), typeof(PartCommonView), new PropertyMetadata(null));
+
+	/// <summary>Creates the view.</summary>
 	public PartCommonView()
 	{
 		InitializeComponent();
+	}
+
+	/// <summary>The kind's size rows, shown in the Size and position section under the centre and the angle; null for a kind without any.</summary>
+	public object? SizeContent
+	{
+		get => GetValue(SizeContentProperty);
+		set => SetValue(SizeContentProperty, value);
 	}
 }

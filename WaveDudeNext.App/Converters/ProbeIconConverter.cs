@@ -24,7 +24,7 @@ namespace WaveDudeNext.App.Converters;
 
 /// <summary>
 /// The icon drawing of a probe by what it is (<see cref="ProbeDetector"/>; the WPF head's converter of the same name,
-/// 2026-11-07): "Probe" for a standard probe, "CountingDetector" or "ImagingDetector" for a detector, the names of the
+/// 2026-11-07): "Probe" for a standard probe, "CountingDetector", "ImagingDetector" or "CorrelationDetector" for a detector, the names of the
 /// <c>Icon…</c> geometries in Themes/Icons.axaml.
 /// </summary>
 public sealed class ProbeIconConverter : IValueConverter
@@ -34,6 +34,7 @@ public sealed class ProbeIconConverter : IValueConverter
 	{
 		ProbeDetector.Counting => "CountingDetector",
 		ProbeDetector.Imaging => "ImagingDetector",
+		ProbeDetector.Correlation => "CorrelationDetector",
 		_ => "Probe",
 	};
 

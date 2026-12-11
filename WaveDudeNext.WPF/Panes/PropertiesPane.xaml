@@ -65,6 +65,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:SimpleGratingPart}">
 			<views:SimpleGratingPartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:MultiSlitPart}">
+			<views:MultiSlitPartView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:FacettedGratingPart}">
 			<views:FacettedGratingPartView />
 		</DataTemplate>
@@ -98,12 +101,18 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:ZonePlatePart}">
 			<views:ZonePlatePartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:TextLabelPart}">
+			<views:TextLabelPartView />
+		</DataTemplate>
 		<!-- an implicit template is found along the base classes, so the three gate kinds share one -->
 		<DataTemplate DataType="{x:Type model:LogicGatePart}">
 			<views:LogicGatePartView />
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:Probe}">
 			<views:ProbeView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:ItemGroup}">
+			<views:GroupView />
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type rendering:ColorScheme}">
 			<views:ColorSchemeView />

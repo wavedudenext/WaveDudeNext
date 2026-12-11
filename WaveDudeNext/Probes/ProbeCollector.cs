@@ -42,8 +42,17 @@ public sealed class ProbeCollector
 		_countedExpectation = new double[sampler.Count];
 		_countedSteps = new int[sampler.Count];
 		_imagers = new PoissonProcess[]?[sampler.Count];
+		_correlators = new IntensityCorrelator?[sampler.Count];
 		for (int i = 0; i < sampler.Count; i++)
 		{
+			if (sampler.Partners[i] >= 0)
+			{
+				// photon mode: each site its own process, from the project's seed and the probe's name as a counting detector's
+				_correlators[i] = sampler.Photon[i]
+					? new IntensityCorrelator(sampler.CorrelationRanges[i], sampler.IntensityWindows[i], sampler.Sensitivities[i],
+						new PoissonProcess((ulong)(uint)sampler.Seed, Stream(sampler.Streams[i], 0)), new PoissonProcess((ulong)(uint)sampler.Seed, Stream(sampler.Streams[i], 1)))
+					: new IntensityCorrelator(sampler.CorrelationRanges[i], sampler.IntensityWindows[i]);
+			}
 			Traces[i] = new ProbeTrace();
 			_pending.Add(new List<float>());
 			_pendingProfiles.Add(new List<float[]>());
@@ -87,6 +96,22 @@ public sealed class ProbeCollector
 			{
 				continue;
 			}
+			if (_correlators[i] is { } correlator)
+			{
+				// a correlation detector: its site A here, its site B in the partner's slot, step by step from its start step
+				int partner = _sampler.Partners[i];
+				float[] partnerValues = partner < samples.Length ? samples[partner] : [];
+				int steps = Math.Min(values.Length, partnerValues.Length);
+				for (int j = 0; j < steps; j++)
+				{
+					if (!_sampler.UseStartAfterStep[i] || batchStartStep + j + 1 >= _sampler.StartAfterStep[i])
+					{
+						correlator.Add(values[j], partnerValues[j]);
+					}
+				}
+				Traces[i].StepsSampled = stepsDone;
+				continue;
+			}
 			if (_sampler.Cumulative[i])
 			{
 				bool useStartAfterStep = _sampler.UseStartAfterStep[i];
@@ -125,8 +150,21 @@ public sealed class ProbeCollector
 	/// <param name="stepsDone">Steps completed so far; recorded as <see cref="ProbeTrace.StepsSampled"/>.</param>
 	public void CollectProfiles(IWaveEngine engine, int stepsDone)
 	{
+		// a correlation detector's histogram as it stands, a profile of the frame like a line probe's, over the delays
+		// −K × bin..+K × bin (its length 2 × K × bin, the graph centring it on τ = 0)
+		for (int i = 0; i < _sampler.Count; i++)
+		{
+			if (_correlators[i] is { } correlator)
+			{
+				float[] histogram = correlator.Histogram(_sampler.CorrelationBins[i]);
+				Traces[i].AddProfile(histogram, _sampler.Lengths[i]);
+				Traces[i].StepsSampled = stepsDone;
+				_pendingProfiles[i].Add(histogram);
+			}
+		}
 		if (!_sampler.HasProfiles)
 		{
+			_lastStepsDone = Math.Max(_lastStepsDone, stepsDone);
 			return;
 		}
 		float[]?[] profiles = engine.ReadProbeProfiles();
@@ -275,6 +313,9 @@ public sealed class ProbeCollector
 
 	/// <summary>Per probe: the steps a counting detector's series covers so far.</summary>
 	private readonly int[] _countedSteps;
+
+	/// <summary>Per slot: a correlation detector's correlator of its two sites (2026-12-01); null for the others.</summary>
+	private readonly IntensityCorrelator?[] _correlators;
 
 	/// <summary>Per probe: an imaging detector's Poisson process per pixel of its line, made at its first profile; null for the others.</summary>
 	private readonly PoissonProcess[]?[] _imagers;

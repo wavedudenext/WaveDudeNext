@@ -22,6 +22,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:WaveDudeNext.WPF.Controls"
              xmlns:meta="clr-namespace:WaveDudeNext.WPF.Markup"
+             xmlns:panes="clr-namespace:WaveDudeNext.WPF.Panes"
              xmlns:model="clr-namespace:WaveDudeNext.Model;assembly=WaveDudeNext"
              xmlns:converters="clr-namespace:WaveDudeNext.WPF.Converters"
              xmlns:localization="clr-namespace:WaveDudeNext.WPF.Localization"
@@ -32,7 +33,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 	</UserControl.Resources>
 
-	<!-- the members every part has: name, enabled, centre and angle; placed first in each kind's form -->
+	<!-- the members every part has: the kind's description, centre and angle with the kind's size rows, name, enabled; placed first in each kind's form -->
 	<StackPanel>
 		<!-- what this kind is (2026-10-29, the user's choice, beside the Add part menu's tooltips): the Kind.<Type> string under a
 		     header whose chevron turns while it is open; open or closed is one user setting for every kind -->
@@ -50,25 +51,40 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			</TextBlock.Text>
 		</TextBlock>
 
-		<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionGeneral}" />
-		<controls:FormPanel>
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Name}" />
-			<TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="{meta:Hint model:OpticalPart.Name}" AutomationProperties.AutomationId="PartName" />
+		<!-- the name and Enabled second, under the description (2026-12-07, Jeroen's request: Description, General, then size and position) -->
+		<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+		<StackPanel controls:FormSection.Key="SectionGeneral">
+			<controls:FormPanel>
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Name}" />
+				<TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="{meta:Hint model:OpticalPart.Name}" AutomationProperties.AutomationId="PartName" />
 
-			<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:OpticalPart.Enabled}"
-			          IsChecked="{Binding Enabled}" ToolTip="{meta:Hint model:OpticalPart.Enabled}" AutomationProperties.AutomationId="PartEnabled" />
-		</controls:FormPanel>
+				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:OpticalPart.Enabled}"
+				          IsChecked="{Binding Enabled}" ToolTip="{meta:Hint model:OpticalPart.Enabled}" AutomationProperties.AutomationId="PartEnabled" />
 
-		<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionPosition}" />
-		<controls:FormPanel>
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.X}" />
-			<controls:NumberBox Text="{Binding X}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.X}" AutomationProperties.AutomationId="PartX" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Group}" />
+					<ComboBox ItemsSource="{Binding Project.Groups, RelativeSource={RelativeSource AncestorType={x:Type panes:PropertiesPane}}, Converter={StaticResource GroupChoices}}"
+					          SelectedValuePath="Name" SelectedValue="{Binding Group}" ItemTemplate="{StaticResource GroupChoiceTemplate}"
+					          ToolTip="{meta:Hint model:OpticalPart.Group}" AutomationProperties.AutomationId="PartGroup" />
+			</controls:FormPanel>
+		</StackPanel>
 
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Y}" />
-			<controls:NumberBox Text="{Binding Y}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.Y}" AutomationProperties.AutomationId="PartY" />
+		<!-- size and position third (2026-12-01, Jeroen's request, then under the description): the centre, the angle and the kind's size rows under a header
+		     whose chevron turns while it is open; open or closed is one state for every kind, closed at each start -->
+		<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionSizeAndPosition}" ToolTip="{DynamicResource TipPartPlacement}"
+		              IsChecked="{Binding Source={x:Static ui:Settings.Default}, Path=PartPlacementExpanded, Mode=TwoWay}"
+		              AutomationProperties.Name="{DynamicResource TipPartPlacement}" AutomationProperties.AutomationId="PartPlacementToggle" />
+		<StackPanel Visibility="{Binding Source={x:Static ui:Settings.Default}, Path=PartPlacementExpanded, Converter={StaticResource BoolToVisibility}}">
+			<controls:FormPanel>
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.X}" />
+				<controls:NumberBox Text="{Binding X}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.X}" AutomationProperties.AutomationId="PartX" />
 
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Angle}" />
-			<controls:NumberBox Text="{Binding Angle}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:OpticalPart.Angle}" AutomationProperties.AutomationId="PartAngleBox" />
-		</controls:FormPanel>
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Y}" />
+				<controls:NumberBox Text="{Binding Y}" Minimum="0" ToolTip="{meta:Hint model:OpticalPart.Y}" AutomationProperties.AutomationId="PartY" />
+
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:OpticalPart.Angle}" />
+				<controls:NumberBox Text="{Binding Angle}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:OpticalPart.Angle}" AutomationProperties.AutomationId="PartAngleBox" />
+			</controls:FormPanel>
+			<ContentPresenter Content="{Binding SizeContent, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
+		</StackPanel>
 	</StackPanel>
 </UserControl>

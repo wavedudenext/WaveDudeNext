@@ -56,6 +56,9 @@ public sealed class TrianglePart : ShapePart
 	/// <inheritdoc/>
 	public override string NameStem => "Triangle";
 
+	/// <summary>A geometric shape can be an active medium (2026-12-02, Jeroen's choice).</summary>
+	public override bool CanBeActiveMedium => true;
+
 	/// <summary>Length of the base in pixels.</summary>
 	[XmlAttribute]
 	[DefaultValue(DefaultBase)]

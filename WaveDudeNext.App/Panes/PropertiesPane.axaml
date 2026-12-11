@@ -49,6 +49,10 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:Source}">
 			<views:SourceView />
 		</DataTemplate>
+		<!-- the Fresnel lens before the lens: the first template whose type matches wins, and a Fresnel lens is a lens -->
+		<DataTemplate DataType="{x:Type model:FresnelLensPart}">
+			<views:LensPartView ZonesShown="True" />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:LensPart}">
 			<views:LensPartView />
 		</DataTemplate>
@@ -79,6 +83,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<DataTemplate DataType="{x:Type model:ZonePlatePart}">
 			<views:ZonePlatePartView />
 		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:TextLabelPart}">
+			<views:TextLabelPartView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:LogicGatePart}">
 			<views:LogicGatePartView />
 		</DataTemplate>
@@ -87,6 +94,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:SimpleGratingPart}">
 			<views:SimpleGratingPartView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:MultiSlitPart}">
+			<views:MultiSlitPartView />
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type model:FacettedGratingPart}">
 			<views:FacettedGratingPartView />
@@ -108,6 +118,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type rendering:ColorScheme}">
 			<views:ColorSchemeView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type model:ItemGroup}">
+			<views:GroupView />
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type app:NamedCollection}">
 			<views:CollectionView />

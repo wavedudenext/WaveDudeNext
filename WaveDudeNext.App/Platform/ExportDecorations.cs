@@ -59,13 +59,16 @@ public static class ExportDecorations
 		Action<int, Memory<int>>? probes = painter?.For(layer == FrameLayer.Field ? ProbeLayer.Field : ProbeLayer.Intensity);
 		Logger.Debug("Export decorations for {Layer}: probe boxes {Boxes}, markers {Markers}, sources {Sources}",
 			layer, display.ProbeGraphsInExport && probes != null ? "on" : "off", display.ProbeMarkersInExport && probes != null ? "on" : "off", sources != null ? "on" : "off");
-		if (sources == null)
+		// the text labels marked for the export (2026-12-11), lowest of all, as the preview draws them
+		TextLabelPainter? labels = new TextLabelPainter(project, spec.Width, spec.Height) is { IsEmpty: false } some ? some : null;
+		if (sources == null && labels == null)
 		{
 			return probes;
 		}
 		return (frame, pixels) =>
 		{
-			sources.Paint(pixels);
+			labels?.Paint(pixels);
+			sources?.Paint(pixels);
 			probes?.Invoke(frame, pixels);
 		};
 	}

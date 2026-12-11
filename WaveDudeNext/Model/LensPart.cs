@@ -19,6 +19,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using System.Xml.Serialization;
+using WaveDudeNext.Engine;
 
 namespace WaveDudeNext.Model;
 
@@ -34,6 +35,30 @@ public enum SurfaceShape
 }
 
 /// <summary>
+/// A part the Add part menus make other than by its class alone (2026-12-02, Jeroen's request), the parameter of their entry
+/// where a kind's entry has the class (<see cref="Project.AddPart(PartPreset, int, int)"/>): <see cref="Mirror"/> is a
+/// <see cref="LensPart"/> that starts as a mirror; the other four (2026-12-03, Jeroen's request) are a <see cref="RectanglePart"/>
+/// with a material set, named by what it is.
+/// </summary>
+public enum PartPreset
+{
+	/// <summary>A concave mirror with a flat back (<see cref="LensPart.PrepareMirror"/>).</summary>
+	Mirror,
+
+	/// <summary>A rectangle that is an active medium with the gain medium's settings (<see cref="ActiveMediumPreset.GainMedium"/>).</summary>
+	GainMedium,
+
+	/// <summary>A rectangle of glass with a second-order nonlinearity (<see cref="Nonlinearity.SecondOrder"/>).</summary>
+	NonlinearMaterial,
+
+	/// <summary>A rectangle that is an active medium with the fluorescent dye's settings (<see cref="ActiveMediumPreset.Fluorescent"/>).</summary>
+	Fluorescent,
+
+	/// <summary>A rectangle that is an active medium with the saturable absorber's settings (<see cref="ActiveMediumPreset.SaturableAbsorber"/>).</summary>
+	SaturableAbsorber,
+}
+
+/// <summary>
 /// A lens, or a curved or flat mirror when <see cref="Mirror"/> is set: the strip of <see cref="Diameter"/> across
 /// the axis between two spherical surfaces of radii <see cref="R1"/> (left, facing -x') and <see cref="R2"/>
 /// (right), <see cref="Thickness"/> apart on the axis. A radius is signed: R1 &gt; 0 and R2 &lt; 0 bulge outward
@@ -42,7 +67,7 @@ public enum SurfaceShape
 /// diameter and the edge thickness is never negative (the user's point, 2026-10-18: a diameter of 2000 with the
 /// default radii gave a tiny lens, since the surfaces crossed long before the rim).
 /// </summary>
-public class LensPart : CoatedPart
+public class LensPart : CoatedPart, IDispersive
 {
 	/// <summary>Default <see cref="RefractiveIndex"/>.</summary>
 	public const double DefaultIndex = 1.5;
@@ -64,14 +89,52 @@ public class LensPart : CoatedPart
 	private double _r2 = DefaultR2;
 	private int _thickness = DefaultThickness;
 
+	/// <summary>A new lens's <see cref="Diameter"/> (2026-12-02, Jeroen's choice; <see cref="PrepareNew"/>).</summary>
+	public const int NewDiameter = 300;
+	/// <summary>A new lens's <see cref="Thickness"/>.</summary>
+	public const int NewLensThickness = 60;
+	/// <summary>A new lens's <see cref="R1"/>; its <see cref="R2"/> is the negative, a biconvex lens.</summary>
+	public const double NewLensRadius = 500.0;
+	/// <summary>A new mirror's <see cref="Thickness"/> (<see cref="PrepareMirror"/>).</summary>
+	public const int NewMirrorThickness = 40;
+	/// <summary>A new mirror's <see cref="R1"/>, a concave face; its <see cref="R2"/> is 0, a flat back.</summary>
+	public const double NewMirrorRadius = -500.0;
+
 	/// <inheritdoc/>
 	public override string NameStem => "Lens";
+
+	/// <summary>
+	/// A new lens (2026-12-02, Jeroen's choice): <see cref="NewDiameter"/> across, <see cref="NewLensThickness"/> thick, radii of
+	/// ±<see cref="NewLensRadius"/>. Set on a part the menu makes, not as the file's defaults, which a file left out of it would
+	/// change (see <see cref="Project.CurrentVersion"/>).
+	/// </summary>
+	public override void PrepareNew()
+	{
+		Diameter = NewDiameter;
+		Thickness = NewLensThickness;
+		R1 = NewLensRadius;
+		R2 = -NewLensRadius;
+	}
+
+	/// <summary>
+	/// A new mirror (2026-12-02, Jeroen's choice; the Add part menus' Mirror entry, <see cref="Project.AddMirror"/>): a concave
+	/// face of radius <see cref="NewMirrorRadius"/> with a flat back, <see cref="NewDiameter"/> across, <see cref="NewMirrorThickness"/>
+	/// thick, <see cref="Mirror"/> set.
+	/// </summary>
+	public void PrepareMirror()
+	{
+		Diameter = NewDiameter;
+		Thickness = NewMirrorThickness;
+		R1 = NewMirrorRadius;
+		R2 = 0.0;
+		Mirror = true;
+	}
 
 	/// <summary>
 	/// How many zones of equal width each curved surface is cut into from the axis to the rim, the arc restarted at the
 	/// vertex plane at each zone's inner edge (a <see cref="FresnelLensPart"/>, 2026-11-07): 1 for the plain lens, whose
 	/// surfaces are whole arcs. The sag that counts for the fit, the reach, the edge thickness and the vertex handles is
-	/// the outer zone's (<see cref="ZoneSag(double, double, int, ZoneDivision)"/>), the deepest. Not stored here.
+	/// the outer zone's (<see cref="ZoneSag(double, double, int, ZoneDivision, double)"/>), the deepest. Not stored here.
 	/// </summary>
 	[XmlIgnore]
 	[Browsable(false)]
@@ -90,7 +153,13 @@ public class LensPart : CoatedPart
 	public bool Mirror
 	{
 		get => _mirror;
-		set => SetProperty(ref _mirror, value);
+		set
+		{
+			if (SetProperty(ref _mirror, value))
+			{
+				OnPropertyChanged(nameof(IsDispersive));
+			}
+		}
 	}
 
 	/// <summary>
@@ -115,7 +184,140 @@ public class LensPart : CoatedPart
 	public double RefractiveIndex
 	{
 		get => _refractiveIndex;
-		set => SetProperty(ref _refractiveIndex, value);
+		set
+		{
+			if (SetProperty(ref _refractiveIndex, value))
+			{
+				RaiseDispersionBounds();
+			}
+		}
+	}
+
+	private bool _dispersive;
+	private int _referenceLevel = DispersionSettings.DefaultReferenceLevel;
+	private double _dispersionCoefficient = DispersionSettings.DefaultCoefficient;
+	private double _lineWidth = DispersionSettings.DefaultLineWidth;
+
+	/// <summary>
+	/// Whether the glass is dispersive (2026-11-30): its index changes with the source level, <see cref="RefractiveIndex"/> at
+	/// <see cref="ReferenceLevel"/> and changing by <see cref="DispersionCoefficient"/> over 100 levels there (2026-12-03), as
+	/// <see cref="ShapePart.Dispersive"/>; a lens of it focuses each level at another distance. A mirror ignores it.
+	/// </summary>
+	[XmlAttribute]
+	[DefaultValue(false)]
+	[Category("Material")]
+	[Description("Make the glass dispersive: its refractive index changes with a wave's frequency, as a glass's does with the colour of light, so the lens focuses each frequency at another distance. The refractive index holds at the reference level and changes there by the dispersion coefficient over 100 levels. A mirror ignores it.")]
+	public bool Dispersive
+	{
+		get => _dispersive;
+		set
+		{
+			if (SetProperty(ref _dispersive, value))
+			{
+				OnPropertyChanged(nameof(IsDispersive));
+			}
+		}
+	}
+
+	/// <summary>The source level at which <see cref="RefractiveIndex"/> holds when the glass is <see cref="Dispersive"/>, 1 to 255.</summary>
+	[XmlAttribute]
+	[DefaultValue(DispersionSettings.DefaultReferenceLevel)]
+	[Range(DispersionSettings.MinLevel, DispersionSettings.MaxLevel)]
+	[Category("Material")]
+	[DisplayName("Reference level")]
+	[Description("The source frequency level at which the refractive index above holds, 1 to 255.")]
+	public int ReferenceLevel
+	{
+		get => _referenceLevel;
+		set
+		{
+			if (SetProperty(ref _referenceLevel, value))
+			{
+				RaiseDispersionBounds();
+			}
+		}
+	}
+
+	/// <summary>How the index changes over 100 source levels at <see cref="ReferenceLevel"/>, positive normal, negative anomalous (2026-12-03); see <see cref="ShapePart.DispersionCoefficient"/>.</summary>
+	[XmlAttribute]
+	[DefaultValue(DispersionSettings.DefaultCoefficient)]
+	[Category("Material")]
+	[DisplayName("Dispersion coefficient")]
+	[Description("How much the refractive index changes over 100 source levels at the reference level: positive, it rises with the frequency (normal dispersion); negative, it falls (anomalous dispersion), which only happens inside an absorption line, so the glass then absorbs about the reference level. The box keeps the index between 1.00 and 2.55 at every level.")]
+	public double DispersionCoefficient
+	{
+		get => _dispersionCoefficient;
+		set
+		{
+			if (SetProperty(ref _dispersionCoefficient, value))
+			{
+				RaiseDispersionReadouts();
+			}
+		}
+	}
+
+	/// <summary>The width in source levels of an anomalous dispersion's absorption line; see <see cref="ShapePart.LineWidth"/>.</summary>
+	[XmlAttribute]
+	[DefaultValue(DispersionSettings.DefaultLineWidth)]
+	[Range(DispersionSettings.MinLineWidth, DispersionSettings.MaxLineWidth)]
+	[Category("Material")]
+	[DisplayName("Line width")]
+	[Description("For a negative dispersion coefficient: the width in source levels of the absorption line about the reference level. A narrow line absorbs less but is anomalous over fewer levels.")]
+	public double LineWidth
+	{
+		get => _lineWidth;
+		set
+		{
+			if (SetProperty(ref _lineWidth, value))
+			{
+				RaiseDispersionBounds();
+			}
+		}
+	}
+
+	/// <summary>The most negative <see cref="DispersionCoefficient"/> the other settings allow (<see cref="DispersiveMaterial.CoefficientBounds"/>).</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public double MinDispersionCoefficient => DispersionSettings.NormalizeCoefficient(-1e9, RefractiveIndex, ReferenceLevel, LineWidth);
+
+	/// <summary>The largest <see cref="DispersionCoefficient"/> the other settings allow (<see cref="DispersiveMaterial.CoefficientBounds"/>).</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public double MaxDispersionCoefficient => DispersionSettings.NormalizeCoefficient(1e9, RefractiveIndex, ReferenceLevel, LineWidth);
+
+	/// <summary>Whether the glass is an anomalous dispersion, so the line's width means something to it.</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public bool IsAnomalousDispersion => DispersionCoefficient < 0.0;
+
+	/// <summary>The share of a wave's amplitude an anomalous glass takes per wavelength at its reference level (<see cref="DispersiveMaterial.LossPerWavelength"/>); 0 for a normal one.</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public double DispersionLoss => Dispersion.LossPerWavelength;
+
+	/// <inheritdoc/>
+	[XmlIgnore]
+	[Browsable(false)]
+	public bool IsDispersive => !Mirror && Dispersive;
+
+	/// <inheritdoc/>
+	[XmlIgnore]
+	[Browsable(false)]
+	public DispersiveMaterial Dispersion => new(RefractiveIndex, ReferenceLevel, DispersionCoefficient, LineWidth);
+
+	/// <summary>Tells a form that the coefficient's bounds and the readouts may have moved.</summary>
+	private void RaiseDispersionBounds()
+	{
+		OnPropertyChanged(nameof(MinDispersionCoefficient));
+		OnPropertyChanged(nameof(MaxDispersionCoefficient));
+		RaiseDispersionReadouts();
+	}
+
+	/// <summary>Tells a form that the readouts of the dispersion may have moved.</summary>
+	private void RaiseDispersionReadouts()
+	{
+		OnPropertyChanged(nameof(IsAnomalousDispersion));
+		OnPropertyChanged(nameof(DispersionLoss));
 	}
 
 	/// <summary>
@@ -216,6 +418,46 @@ public class LensPart : CoatedPart
 		}
 	}
 
+	/// <summary>The lowest <see cref="Conic1"/> and <see cref="Conic2"/>.</summary>
+	public const double MinConic = -100.0;
+	/// <summary>The highest <see cref="Conic1"/> and <see cref="Conic2"/>.</summary>
+	public const double MaxConic = 100.0;
+
+	private double _conic1;
+	private double _conic2;
+
+	/// <summary>
+	/// The conic constant K of the first surface, <see cref="R1"/>'s (2026-12-02, Jeroen's request, one for each surface): a
+	/// surface of radius R is the conic section z(y) = c·y² / (1 + √(1 − (1 + K)·c²·y²)), c = 1/R, the radius being its curvature
+	/// at the vertex: 0 a circle, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate one.
+	/// A flat surface stays flat. Above −1 the conic ends at |y| = |R| / √(1 + K), so a radius is raised to at least half the
+	/// diameter times √(1 + K) (<see cref="MinRadius"/>), as a circle's is to half the diameter.
+	/// </summary>
+	[XmlAttribute]
+	[DefaultValue(0.0)]
+	[Range(MinConic, MaxConic)]
+	[Category("Shape")]
+	[DisplayName("Conic R1")]
+	[Description("The conic constant of the first surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R1 is its curvature at the vertex; a flat surface stays flat.")]
+	public double Conic1
+	{
+		get => _conic1;
+		set => SetProperty(ref _conic1, value);
+	}
+
+	/// <summary>The conic constant of the second surface, <see cref="R2"/>'s, as <see cref="Conic1"/> is the first's.</summary>
+	[XmlAttribute]
+	[DefaultValue(0.0)]
+	[Range(MinConic, MaxConic)]
+	[Category("Shape")]
+	[DisplayName("Conic R2")]
+	[Description("The conic constant of the second surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R2 is its curvature at the vertex; a flat surface stays flat.")]
+	public double Conic2
+	{
+		get => _conic2;
+		set => SetProperty(ref _conic2, value);
+	}
+
 	/// <summary>Distance between the two surfaces on the axis in pixels.</summary>
 	[XmlAttribute]
 	[DefaultValue(DefaultThickness)]
@@ -236,9 +478,15 @@ public class LensPart : CoatedPart
 		{
 			(double r1, double r2) = FittedRadii();
 			double half = Math.Max(2, Diameter) / 2.0;
-			return Math.Max(1, Thickness) / 2.0 + Math.Max(ZoneSag(r1, half, ZoneCount, ZoneDivision), ZoneSag(r2, half, ZoneCount, ZoneDivision));
+			return Math.Max(1, Thickness) / 2.0 + Math.Max(ZoneSag(r1, half, ZoneCount, ZoneDivision, ConicOf(1)), ZoneSag(r2, half, ZoneCount, ZoneDivision, ConicOf(2)));
 		}
 	}
+
+	/// <summary>The conic constant of surface <paramref name="surface"/> (1 or 2) as the geometry uses it: <see cref="Conic1"/> or <see cref="Conic2"/> within its range, 0 when not finite.</summary>
+	public double ConicOf(int surface) => GuardConic(surface == 1 ? Conic1 : Conic2);
+
+	/// <summary>A conic constant within <see cref="MinConic"/> and <see cref="MaxConic"/>, 0 when not finite.</summary>
+	public static double GuardConic(double conic) => double.IsFinite(conic) ? Math.Clamp(conic, MinConic, MaxConic) : 0.0;
 
 	/// <summary>Points per surface of the drawn outline.</summary>
 	private const int OutlineSteps = 32;
@@ -253,23 +501,78 @@ public class LensPart : CoatedPart
 		for (int i = 0; i <= OutlineSteps; i++)
 		{
 			// down the first surface, then up the second
-			double y = -half + 2.0 * half * i / OutlineSteps;
-			points[i] = (-vertex + SurfaceSag(r1, y), y);
-			points[2 * OutlineSteps + 1 - i] = (vertex + SurfaceSag(r2, y), y);
+			double y1 = OutlineHeight(i, half, ConicOf(1));
+			double y2 = OutlineHeight(i, half, ConicOf(2));
+			points[i] = (-vertex + SurfaceSag(r1, y1, ConicOf(1)), y1);
+			points[2 * OutlineSteps + 1 - i] = (vertex + SurfaceSag(r2, y2, ConicOf(2)), y2);
 		}
 		return points;
 	}
 
-	/// <summary>Where a surface of signed <paramref name="radius"/> lies along x' at <paramref name="y"/> from the axis, relative to its vertex: 0 for flat, positive toward +x'.</summary>
-	public static double SurfaceSag(double radius, double y)
+	/// <summary>
+	/// The height of outline point <paramref name="i"/> of <see cref="OutlineSteps"/> on a surface of constant
+	/// <paramref name="conic"/>: evenly spaced across the diameter for a circle, as ever; for a conic spaced by the sine,
+	/// −half·cos(π·i/steps), closer together towards the rim (2026-12-02, Jeroen's report: an oblate ellipse whose radius is the
+	/// least that spans the diameter turns along the axis at the rim, and the last even step drew a straight chord across that turn).
+	/// </summary>
+	private static double OutlineHeight(int i, double half, double conic) =>
+		conic == 0.0 ? -half + 2.0 * half * i / OutlineSteps
+		: i == 0 ? -half : i == OutlineSteps ? half : -half * Math.Cos(Math.PI * i / OutlineSteps);
+
+	/// <summary>
+	/// Where a surface of signed <paramref name="radius"/> and conic constant <paramref name="conic"/> lies along x' at
+	/// <paramref name="y"/> from the axis, relative to its vertex: 0 for flat, positive toward +x'. Beyond the end of a conic
+	/// above −1, |R| / √(1 + K), it stays at the end's sag.
+	/// </summary>
+	public static double SurfaceSag(double radius, double y, double conic = 0.0)
 	{
 		if (radius == 0.0)
 		{
 			return 0.0;
 		}
-		double inside = Math.Max(0.0, radius * radius - y * y);
-		return radius - Math.CopySign(Math.Sqrt(inside), radius);
+		if (conic == 0.0)
+		{
+			double inside = Math.Max(0.0, radius * radius - y * y);
+			return radius - Math.CopySign(Math.Sqrt(inside), radius);
+		}
+		return Math.CopySign(ConicSag(Math.Abs(radius), Math.Abs(y), conic), radius);
 	}
+
+	/// <summary>
+	/// The sag of a conic of vertex radius <paramref name="magnitude"/> (positive) and constant <paramref name="conic"/> at
+	/// <paramref name="across"/> (≥ 0) from the axis: y² / (R·(1 + √(1 − (1 + K)·y²/R²))), which holds for every K, a
+	/// parabola's y²/2R included; above −1 the conic ends at R / √(1 + K), and a point beyond it takes the end's sag, R / (1 + K).
+	/// </summary>
+	private static double ConicSag(double magnitude, double across, double conic)
+	{
+		double rise = 1.0 + conic;
+		double h = rise > 0.0 ? Math.Min(across, magnitude / Math.Sqrt(rise)) : across;
+		double ratio = h / magnitude;
+		return h * ratio / (1.0 + Math.Sqrt(Math.Max(0.0, 1.0 - rise * ratio * ratio)));
+	}
+
+	/// <summary>
+	/// The slope dz/dy of a surface of signed <paramref name="radius"/> and constant <paramref name="conic"/> at <paramref name="y"/>:
+	/// c·y / √(1 − (1 + K)·c²·y²), infinite at the end of a conic above −1 and beyond it; 0 for a flat surface. For the painter's
+	/// depth across a conic surface.
+	/// </summary>
+	public static double SurfaceSlope(double radius, double y, double conic)
+	{
+		if (radius == 0.0)
+		{
+			return 0.0;
+		}
+		double c = 1.0 / radius;
+		double inside = 1.0 - (1.0 + conic) * c * c * y * y;
+		return inside > 0.0 ? c * y / Math.Sqrt(inside) : Math.CopySign(double.PositiveInfinity, c * y);
+	}
+
+	/// <summary>
+	/// The smallest vertex radius a surface spanning <paramref name="half"/> from the axis may have with constant
+	/// <paramref name="conic"/>: <paramref name="half"/>·√(1 + K) above −1, where the conic ends at |R| / √(1 + K); none (0) for a
+	/// parabola or a hyperbola, which reach any height. <paramref name="half"/> itself for a circle.
+	/// </summary>
+	public static double MinRadius(double half, double conic) => conic == 0.0 ? half : conic > -1.0 ? half * Math.Sqrt(1.0 + conic) : 0.0;
 
 	/// <summary>Thickness at the rim in pixels: the centre thickness less what the convex surfaces take, plus what the concave ones add; never negative after <see cref="FitRadii(int, int, double, double, int)"/>.</summary>
 	[XmlIgnore]
@@ -280,11 +583,11 @@ public class LensPart : CoatedPart
 		{
 			(double r1, double r2) = FittedRadii();
 			double half = Math.Max(2, Diameter) / 2.0;
-			return Math.Max(1, Thickness) - Math.CopySign(ZoneSag(r1, half, ZoneCount, ZoneDivision), r1) + Math.CopySign(ZoneSag(r2, half, ZoneCount, ZoneDivision), r2);
+			return Math.Max(1, Thickness) - Math.CopySign(ZoneSag(r1, half, ZoneCount, ZoneDivision, ConicOf(1)), r1) + Math.CopySign(ZoneSag(r2, half, ZoneCount, ZoneDivision, ConicOf(2)), r2);
 		}
 	}
 
-	/// <summary><see cref="ZoneSag(double, double, int, ZoneDivision)"/> for zones of equal width.</summary>
+	/// <summary><see cref="ZoneSag(double, double, int, ZoneDivision, double)"/> for zones of equal width.</summary>
 	public static double ZoneSag(double radius, double half, int zones) => ZoneSag(radius, half, zones, ZoneDivision.EqualWidth);
 
 	/// <summary>
@@ -294,18 +597,19 @@ public class LensPart : CoatedPart
 	/// ever faster outward; for zones of equal depth every zone's, the whole sag over the count. The fit and the edge
 	/// thickness reckon with it.
 	/// </summary>
-	public static double ZoneSag(double radius, double half, int zones, ZoneDivision division) =>
-		zones <= 1 ? Sag(radius, half)
-		: division == ZoneDivision.EqualDepth ? Sag(radius, half) / zones
-		: Sag(radius, half) - Sag(radius, half * (zones - 1) / zones);
+	public static double ZoneSag(double radius, double half, int zones, ZoneDivision division, double conic = 0.0) =>
+		zones <= 1 ? Sag(radius, half, conic)
+		: division == ZoneDivision.EqualDepth ? Sag(radius, half, conic) / zones
+		: Sag(radius, half, conic) - Sag(radius, half * (zones - 1) / zones, conic);
 
 	/// <summary>
 	/// Where zone boundary <paramref name="k"/> (0 the axis, <paramref name="zones"/> the rim) of a surface of radius
 	/// <paramref name="radius"/> lies from the axis, in pixels: k / zones of <paramref name="half"/> for zones of equal
 	/// width; for zones of equal depth where the sag reaches k / zones of the rim's, √(R² − (R − k·S/N)²), the zones
-	/// narrowing outward (a flat surface is divided by width, having no sag).
+	/// narrowing outward (a flat surface is divided by width, having no sag). For a conic of constant <paramref name="conic"/> the
+	/// height where the sag is z, √(2·|R|·z − (1 + K)·z²).
 	/// </summary>
-	public static double ZoneBound(double radius, double half, int zones, ZoneDivision division, int k)
+	public static double ZoneBound(double radius, double half, int zones, ZoneDivision division, int k, double conic = 0.0)
 	{
 		zones = Math.Max(1, zones);
 		k = Math.Clamp(k, 0, zones);
@@ -314,26 +618,31 @@ public class LensPart : CoatedPart
 			return half * k / zones;
 		}
 		double a = Math.Abs(radius);
+		if (conic != 0.0)
+		{
+			double z = Sag(radius, half, conic) * k / zones;
+			return Math.Min(half, Math.Sqrt(Math.Max(0.0, 2.0 * a * z - (1.0 + conic) * z * z)));
+		}
 		double along = a - Sag(radius, half) * k / zones;
 		return Math.Sqrt(Math.Max(0.0, a * a - along * along));
 	}
 
 	/// <summary>The zone, 0 to <paramref name="zones"/> − 1, that <paramref name="across"/> pixels from the axis lies in, by the division's boundaries (<see cref="ZoneBound"/>).</summary>
-	public static int ZoneIndex(double radius, double half, int zones, ZoneDivision division, double across)
+	public static int ZoneIndex(double radius, double half, int zones, ZoneDivision division, double across, double conic = 0.0)
 	{
 		zones = Math.Max(1, zones);
-		double share = division == ZoneDivision.EqualWidth || radius == 0.0 || Sag(radius, half) <= 0.0
+		double share = division == ZoneDivision.EqualWidth || radius == 0.0 || Sag(radius, half, conic) <= 0.0
 			? across / half
-			: Sag(radius, Math.Min(across, half)) / Sag(radius, half);
+			: Sag(radius, Math.Min(across, half), conic) / Sag(radius, half, conic);
 		return Math.Clamp((int)(share * zones), 0, zones - 1);
 	}
 
 	/// <summary>Where the profile of a surface of signed <paramref name="radius"/> meets the rim, relative to its vertex, with <paramref name="zones"/> zones: <see cref="SurfaceSag"/> at the rim less the sag at the outer zone's inner edge.</summary>
-	private static double ProfileSag(double radius, double half, int zones, ZoneDivision division) =>
-		zones <= 1 ? SurfaceSag(radius, half) : SurfaceSag(radius, half) - SurfaceSag(radius, ZoneBound(radius, half, zones, division, zones - 1));
+	private static double ProfileSag(double radius, double half, int zones, ZoneDivision division, double conic) =>
+		zones <= 1 ? SurfaceSag(radius, half, conic) : SurfaceSag(radius, half, conic) - SurfaceSag(radius, ZoneBound(radius, half, zones, division, zones - 1, conic), conic);
 
-	/// <summary>The radii as this lens uses them: <see cref="FitRadii(int, int, double, double, int, ZoneDivision)"/> of its values, <see cref="ZoneCount"/> and <see cref="ZoneDivision"/>.</summary>
-	protected (double R1, double R2) FittedRadii() => FitRadii(Diameter, Thickness, R1, R2, ZoneCount, ZoneDivision);
+	/// <summary>The radii as this lens uses them: <see cref="FitRadii(int, int, double, double, int, ZoneDivision, double, double)"/> of its values, <see cref="ZoneCount"/>, <see cref="ZoneDivision"/> and the two conic constants.</summary>
+	protected (double R1, double R2) FittedRadii() => FitRadii(Diameter, Thickness, R1, R2, ZoneCount, ZoneDivision, ConicOf(1), ConicOf(2));
 
 	/// <summary>
 	/// The shape of a surface whose radius, signed so that positive bows outward, is <paramref name="outward"/> on a lens of
@@ -345,14 +654,18 @@ public class LensPart : CoatedPart
 	public static SurfaceShape ShapeOf(double outward, int diameter) =>
 		!double.IsFinite(outward) || Sag(outward, Math.Max(2, diameter) / 2.0) < 0.5 ? SurfaceShape.Flat : outward > 0.0 ? SurfaceShape.Convex : SurfaceShape.Concave;
 
-	/// <summary>How far a surface of radius <paramref name="radius"/> bows out beyond its vertex at <paramref name="half"/> (half the diameter) from the axis, in pixels; 0 for a flat surface.</summary>
-	public static double Sag(double radius, double half)
+	/// <summary>How far a surface of radius <paramref name="radius"/> and conic constant <paramref name="conic"/> bows out beyond its vertex at <paramref name="half"/> (half the diameter) from the axis, in pixels; 0 for a flat surface.</summary>
+	public static double Sag(double radius, double half, double conic = 0.0)
 	{
 		if (radius == 0.0)
 		{
 			return 0.0;
 		}
 		double a = Math.Abs(radius);
+		if (conic != 0.0)
+		{
+			return ConicSag(a, half, conic);
+		}
 		double h = Math.Min(a, half);
 		return a - Math.Sqrt(a * a - h * h);
 	}
@@ -368,22 +681,32 @@ public class LensPart : CoatedPart
 
 	/// <summary>
 	/// <see cref="FitRadii(int, int, double, double)"/> for a surface cut into <paramref name="zones"/> zones (a Fresnel lens):
-	/// the sag that must fit is the outer zone's (<see cref="ZoneSag(double, double, int, ZoneDivision)"/>), the deepest, so a thin plate holds radii a whole
+	/// the sag that must fit is the outer zone's (<see cref="ZoneSag(double, double, int, ZoneDivision, double)"/>), the deepest, so a thin plate holds radii a whole
 	/// lens could not; and the outer zone's outer edge is where two surfaces would meet first, since within every zone and
 	/// from zone to zone the convex surfaces' loss outgrows the concave ones' gain.
 	/// </summary>
 	public static (double R1, double R2) FitRadii(int diameter, int thickness, double r1, double r2, int zones) =>
 		FitRadii(diameter, thickness, r1, r2, zones, ZoneDivision.EqualWidth);
 
-	/// <summary><see cref="FitRadii(int, int, double, double, int)"/> with the zones divided as <paramref name="division"/> says: the deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision)"/>) must fit.</summary>
-	public static (double R1, double R2) FitRadii(int diameter, int thickness, double r1, double r2, int zones, ZoneDivision division)
+	/// <summary><see cref="FitRadii(int, int, double, double, int)"/> with the zones divided as <paramref name="division"/> says: the deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision, double)"/>) must fit.</summary>
+	public static (double R1, double R2) FitRadii(int diameter, int thickness, double r1, double r2, int zones, ZoneDivision division) =>
+		FitRadii(diameter, thickness, r1, r2, zones, division, 0.0, 0.0);
+
+	/// <summary>
+	/// <see cref="FitRadii(int, int, double, double, int, ZoneDivision)"/> for surfaces of conic constants <paramref name="conic1"/>
+	/// and <paramref name="conic2"/> (2026-12-02): a radius is raised to at least <see cref="MinRadius"/> of its surface's, so the
+	/// conic spans the rim, and the sags that must fit are the conics'.
+	/// </summary>
+	public static (double R1, double R2) FitRadii(int diameter, int thickness, double r1, double r2, int zones, ZoneDivision division, double conic1, double conic2)
 	{
 		double half = Math.Max(2, diameter) / 2.0;
 		zones = Math.Max(1, zones);
-		r1 = GuardRadius(r1, half);
-		r2 = GuardRadius(r2, half);
-		double sag1 = ZoneSag(r1, half, zones, division);
-		double sag2 = ZoneSag(r2, half, zones, division);
+		conic1 = GuardConic(conic1);
+		conic2 = GuardConic(conic2);
+		r1 = GuardRadius(r1, half, conic1);
+		r2 = GuardRadius(r2, half, conic2);
+		double sag1 = ZoneSag(r1, half, zones, division, conic1);
+		double sag2 = ZoneSag(r2, half, zones, division, conic2);
 		double convex = (r1 > 0.0 ? sag1 : 0.0) + (r2 < 0.0 ? sag2 : 0.0);
 		double budget = Math.Max(1, thickness) + (r1 < 0.0 ? sag1 : 0.0) + (r2 > 0.0 ? sag2 : 0.0);
 		// a hair over the budget (the floating point of a stretched lens's sags) is no case for a refit
@@ -392,28 +715,32 @@ public class LensPart : CoatedPart
 			double scale = budget / convex;
 			if (r1 > 0.0)
 			{
-				r1 = RadiusForSag(half, zones, division, sag1 * scale);
+				r1 = RadiusForSag(half, zones, division, sag1 * scale, conic1);
 			}
 			if (r2 < 0.0)
 			{
-				r2 = -RadiusForSag(half, zones, division, sag2 * scale);
+				r2 = -RadiusForSag(half, zones, division, sag2 * scale, conic2);
 			}
 		}
 		return (r1, r2);
 	}
 
-	/// <summary>The radius whose deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision)"/>) at <paramref name="half"/> from the axis with <paramref name="zones"/> zones is <paramref name="sag"/>, rounded up to a whole pixel (a flatter surface still fits).</summary>
-	private static double RadiusForSag(double half, int zones, ZoneDivision division, double sag) => Math.Ceiling(RadiusOfZoneSag(half, zones, division, sag));
+	/// <summary>The radius whose deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision, double)"/>) at <paramref name="half"/> from the axis with <paramref name="zones"/> zones is <paramref name="sag"/>, rounded up to a whole pixel (a flatter surface still fits).</summary>
+	private static double RadiusForSag(double half, int zones, ZoneDivision division, double sag, double conic) => Math.Ceiling(RadiusOfZoneSag(half, zones, division, sag, conic));
 
 	/// <summary>
-	/// The radius, at least <paramref name="half"/>, whose deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision)"/>)
+	/// The radius, at least <paramref name="half"/>, whose deepest zone's sag (<see cref="ZoneSag(double, double, int, ZoneDivision, double)"/>)
 	/// is <paramref name="sag"/>: the sagitta (h² + s²) / 2s of the whole sag for one zone and for zones of equal depth
 	/// (whose whole sag is the count times the zone's); for zones of equal width found by bisection, the outer zone's sag
 	/// falling steadily from the hemisphere's at a radius of half toward 0 as the radius grows (a sag the hemisphere
 	/// cannot reach gives half).
 	/// </summary>
-	private static double RadiusOfZoneSag(double half, int zones, ZoneDivision division, double sag)
+	private static double RadiusOfZoneSag(double half, int zones, ZoneDivision division, double sag, double conic = 0.0)
 	{
+		if (conic != 0.0)
+		{
+			return RadiusOfConicZoneSag(half, zones, division, sag, conic);
+		}
 		if (zones <= 1 || division == ZoneDivision.EqualDepth)
 		{
 			double whole = Math.Min(half, sag * Math.Max(1, zones));
@@ -444,39 +771,117 @@ public class LensPart : CoatedPart
 	}
 
 	/// <summary>
-	/// Sets the diameter and the centre thickness the size grip stands for by stretching the lens as a rectangle's or an
-	/// ellipse's grip stretches theirs (2026-10-26, Jeroen's report and the user's rule after it: a grip dragged a little inward
-	/// had the radii fitted flat and the lens was a rectangle; held sags made a stretched lens a slab): the diameter stretches
-	/// the lens across, the profile along the axis held; the thickness stretches the whole profile along the axis, the sags
-	/// and the edge with it, so a thinner lens is the same lens squashed and never a slab; pulled out diagonally the lens
-	/// scales as a whole, its shape kept. The surfaces are refitted as circles through the stretched rim and vertex (a sag
-	/// beyond the half diameter is a hemisphere's), the radii to a hundredth of a pixel (<see cref="RadiusOfSag"/>). Nothing
-	/// stops the grip but a thickness of 1. Typed values are fitted as before.
+	/// <see cref="RadiusOfZoneSag"/> for a conic of constant <paramref name="conic"/> (2026-12-02): the radius, at least
+	/// <see cref="MinRadius"/> (a hair above 0 for a parabola or a hyperbola), whose deepest zone's sag is <paramref name="sag"/>:
+	/// for one zone and for zones of equal depth the conic through the rim and the vertex, (h² + (1 + K)·z²) / 2z, z the whole sag;
+	/// for zones of equal width found by bisection, the sag falling steadily as the radius grows; a sag the smallest radius cannot
+	/// reach gives that radius.
+	/// </summary>
+	private static double RadiusOfConicZoneSag(double half, int zones, ZoneDivision division, double sag, double conic)
+	{
+		double low = Math.Max(MinRadius(half, conic), half * 1e-6);
+		if (sag >= ZoneSag(low, half, zones, division, conic))
+		{
+			return low;
+		}
+		if (zones <= 1 || division == ZoneDivision.EqualDepth)
+		{
+			double whole = sag * Math.Max(1, zones);
+			return Math.Max(low, (half * half + (1.0 + conic) * whole * whole) / (2.0 * whole));
+		}
+		double high = Math.Max(low * 2.0, half);
+		while (ZoneSag(high, half, zones, division, conic) > sag)
+		{
+			high *= 2.0;
+		}
+		for (int i = 0; i < 200 && high - low > 1e-9 * high; i++)
+		{
+			double mid = (low + high) / 2.0;
+			if (ZoneSag(mid, half, zones, division, conic) > sag)
+			{
+				low = mid;
+			}
+			else
+			{
+				high = mid;
+			}
+		}
+		return high;
+	}
+
+	/// <summary>
+	/// Sets the diameter and the centre thickness the size grip stands for, the surfaces kept (2026-12-02, Jeroen's request: a
+	/// grip that made a lens or mirror thinner changed its radii of curvature; until then the grip stretched the profile, the
+	/// radii refitted, since 2026-10-26): R1, R2 and the conic constants stay, and the grip stops where they would no longer
+	/// fit. Thinner, it stops at the least centre thickness the surfaces allow at the diameter (<see cref="LeastThickness"/>:
+	/// the convex sags less the concave ones, the edge then 0); wider, at the largest diameter they allow at the thickness:
+	/// no wider than a curved surface reaches (half its radius, or where its conic ends, <see cref="MinRadius"/>) and no wider
+	/// than leaves the edge 0. Pulled diagonally inward the diameter goes first, so the thinner lens it allows is allowed.
+	/// Typed values are fitted as before (<see cref="FitRadii(int, int, double, double)"/>).
 	/// </summary>
 	/// <param name="diameter">The diameter asked for, in pixels.</param>
 	/// <param name="thickness">The centre thickness asked for, in pixels.</param>
 	public void SetExtents(int diameter, int thickness)
 	{
 		(double r1, double r2) = FittedRadii();
-		double half = Math.Max(2, Diameter) / 2.0;
-		double grown = Math.Max(2, diameter) / 2.0;
-		double along = Math.Max(1, thickness) / (double)Math.Max(1, Thickness);
-		if (grown == half && along == 1.0)
+		int widest = Math.Max(2, Math.Min(Math.Max(2, diameter), WidestReach(r1, r2)));
+		// thinner no further than the surfaces allow at the diameter the lens keeps or shrinks to
+		int thick = Math.Max(Math.Max(1, thickness), LeastThickness(Math.Min(widest, Diameter), r1, r2));
+		// wider no further than the surfaces fit in that thickness
+		int across = widest;
+		if (LeastThickness(across, r1, r2) > thick)
 		{
-			return;
+			int low = Math.Min(Diameter, across), high = across;
+			while (high - low > 1)
+			{
+				int mid = (low + high) / 2;
+				if (LeastThickness(mid, r1, r2) <= thick)
+				{
+					low = mid;
+				}
+				else
+				{
+					high = mid;
+				}
+			}
+			across = low;
 		}
-		// the sags signed as the radii are: surface 1 convex is positive, surface 2 convex is negative (the profile's at the rim: the outer zone's)
-		double sag1 = Math.Clamp(ProfileSag(r1, half, ZoneCount, ZoneDivision) * along, -grown, grown);
-		double sag2 = Math.Clamp(ProfileSag(r2, half, ZoneCount, ZoneDivision) * along, -grown, grown);
 		// the thicker value first, so no state in between has the radii fitted
-		if (thickness > Thickness)
+		if (thick > Thickness)
 		{
-			Thickness = Math.Max(1, thickness);
+			Thickness = thick;
 		}
-		Diameter = Math.Max(2, diameter);
-		R1 = RadiusOfSag(1, grown, sag1);
-		R2 = RadiusOfSag(2, grown, sag2);
-		Thickness = Math.Max(1, thickness);
+		Diameter = across;
+		Thickness = thick;
+	}
+
+	/// <summary>
+	/// The least centre thickness, a whole pixel of at least 1, at which surfaces of radii <paramref name="r1"/> and
+	/// <paramref name="r2"/> with this lens's conics and zones fit a diameter of <paramref name="diameter"/> without a refit: the
+	/// convex surfaces' deepest zones' sags less what the concave ones add (<see cref="FitRadii(int, int, double, double, int, ZoneDivision, double, double)"/>'s budget).
+	/// </summary>
+	private int LeastThickness(int diameter, double r1, double r2)
+	{
+		double half = Math.Max(2, diameter) / 2.0;
+		double sag1 = ZoneSag(r1, half, ZoneCount, ZoneDivision, ConicOf(1));
+		double sag2 = ZoneSag(r2, half, ZoneCount, ZoneDivision, ConicOf(2));
+		double convex = (r1 > 0.0 ? sag1 : 0.0) + (r2 < 0.0 ? sag2 : 0.0);
+		double concave = (r1 < 0.0 ? sag1 : 0.0) + (r2 > 0.0 ? sag2 : 0.0);
+		return Math.Max(1, (int)Math.Ceiling(convex - concave - 1e-9));
+	}
+
+	/// <summary>The widest diameter, in whole pixels, a curved surface of radius <paramref name="r1"/> or <paramref name="r2"/> spans with its conic: twice the height where it ends (<see cref="MinRadius"/>); no limit for flat surfaces, parabolas and hyperbolas.</summary>
+	private int WidestReach(double r1, double r2)
+	{
+		double reach = double.PositiveInfinity;
+		foreach ((double radius, double conic) in new[] { (r1, ConicOf(1)), (r2, ConicOf(2)) })
+		{
+			if (radius != 0.0 && (conic == 0.0 || conic > -1.0))
+			{
+				reach = Math.Min(reach, conic == 0.0 ? Math.Abs(radius) : Math.Abs(radius) / Math.Sqrt(1.0 + conic));
+			}
+		}
+		return double.IsFinite(reach) ? (int)Math.Floor(2.0 * reach + 1e-9) : int.MaxValue;
 	}
 
 	/// <summary>
@@ -493,9 +898,17 @@ public class LensPart : CoatedPart
 			return 0.0;
 		}
 		// with zones the sag is the outer zone's (the profile at the rim), the radius found by bisection
-		double hundredths = Math.CopySign(RadiusOfZoneSag(half, ZoneCount, ZoneDivision, Math.Abs(sag)), sag) * 100.0;
+		double hundredths = Math.CopySign(RadiusOfZoneSag(half, ZoneCount, ZoneDivision, Math.Abs(sag), ConicOf(surface)), sag) * 100.0;
 		return (surface == 1 ? Math.Ceiling(hundredths) : Math.Floor(hundredths)) / 100.0;
 	}
+
+	/// <summary>
+	/// The deepest sag a surface spanning <paramref name="half"/> from the axis can have with constant <paramref name="conic"/>, for
+	/// the grip and the vertex handles: a hemisphere's, <paramref name="half"/>, for a circle; half / √(1 + K) above −1 (the
+	/// conic of <see cref="MinRadius"/>); none for a parabola or a hyperbola, which the fit of the radii then bounds.
+	/// </summary>
+	private static double SagLimit(double half, double conic) =>
+		conic == 0.0 ? half : conic > -1.0 ? half / Math.Sqrt(1.0 + conic) : double.PositiveInfinity;
 
 	/// <summary>Where the vertex of surface <paramref name="surface"/> (1 the left, 2 the right) sits on the axis in the part frame: ∓<see cref="Thickness"/> / 2.</summary>
 	public double VertexX(int surface) => (surface == 1 ? -1 : 1) * Math.Max(1, Thickness) / 2.0;
@@ -504,7 +917,7 @@ public class LensPart : CoatedPart
 	public double RimX(int surface)
 	{
 		(double r1, double r2) = FittedRadii();
-		return VertexX(surface) + ProfileSag(surface == 1 ? r1 : r2, Math.Max(2, Diameter) / 2.0, ZoneCount, ZoneDivision);
+		return VertexX(surface) + ProfileSag(surface == 1 ? r1 : r2, Math.Max(2, Diameter) / 2.0, ZoneCount, ZoneDivision, ConicOf(surface));
 	}
 
 	/// <summary>
@@ -522,7 +935,8 @@ public class LensPart : CoatedPart
 		int side = surface == 1 ? -1 : 1;
 		int thickness = Math.Max(1, (int)Math.Round(side * (x - other)));
 		x = other + side * thickness;
-		double sag = Math.Clamp(side * (x - rim), -half, half);
+		double limit = SagLimit(half, ConicOf(surface));
+		double sag = Math.Clamp(side * (x - rim), -limit, limit);
 		if (Math.Abs(sag) < 0.5)
 		{
 			sag = 0.0;
@@ -554,9 +968,12 @@ public class LensPart : CoatedPart
 	/// <summary>Moves a vertex as <see cref="SetVertex(int, double, double, double)"/> does, the rim and the other vertex where they are now (a keyboard step).</summary>
 	public void SetVertex(int surface, double x) => SetVertex(surface, x, RimX(surface), VertexX(surface == 1 ? 2 : 1));
 
-	/// <summary>A radius of at least <paramref name="half"/> in magnitude, its sign kept; a non-finite or zero one is flat.</summary>
-	private static double GuardRadius(double radius, double half) =>
-		!double.IsFinite(radius) || radius == 0.0 ? 0.0 : Math.Abs(radius) < half ? Math.CopySign(half, radius) : radius;
+	/// <summary>A radius of at least <see cref="MinRadius"/> in magnitude (<paramref name="half"/> for a circle), its sign kept; a non-finite or zero one is flat.</summary>
+	private static double GuardRadius(double radius, double half, double conic)
+	{
+		double least = MinRadius(half, conic);
+		return !double.IsFinite(radius) || radius == 0.0 ? 0.0 : Math.Abs(radius) < least ? Math.CopySign(least, radius) : radius;
+	}
 
 	/// <inheritdoc/>
 	public override void Normalize()
@@ -565,8 +982,16 @@ public class LensPart : CoatedPart
 		RefractiveIndex = NormalizeIndex(RefractiveIndex);
 		Absorption = Math.Clamp(Absorption, 0, MaxAbsorption);
 		AbsorptionRamp = Math.Clamp(AbsorptionRamp, 1, MaxAbsorptionRamp);
+		ReferenceLevel = Math.Clamp(ReferenceLevel, DispersionSettings.MinLevel, DispersionSettings.MaxLevel);
+		LineWidth = DispersionSettings.NormalizeLineWidth(LineWidth);
+		// held by the other settings only where it acts (see ShapePart.Normalize)
+		DispersionCoefficient = Dispersive
+			? DispersionSettings.NormalizeCoefficient(DispersionCoefficient, RefractiveIndex, ReferenceLevel, LineWidth)
+			: DispersionSettings.NormalizeCoefficient(DispersionCoefficient);
 		Diameter = Math.Max(2, Diameter);
 		Thickness = Math.Max(1, Thickness);
+		Conic1 = ConicOf(1);
+		Conic2 = ConicOf(2);
 		(double r1, double r2) = FittedRadii();
 		R1 = r1;
 		R2 = r2;

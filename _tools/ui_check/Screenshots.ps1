@@ -48,7 +48,7 @@
 
 param(
 	[string]$Exe = (Join-Path $PSScriptRoot "..\..\WaveDudeNext.WPF\bin\Debug\net10.0-windows\WaveDudeNext.WPF.exe"),
-	[string]$Example = (Join-Path $PSScriptRoot "..\..\Examples\Example16_Wave_in_2_boxes.wdproj"),
+	[string]$Example = (Join-Path $PSScriptRoot "..\..\Examples\Example27_Wave_in_2_boxes.wdproj"),
 	[string]$Out = (Join-Path $PSScriptRoot "..\..\Assets"),
 	[int]$Frame = 1200,
 	[string]$PngFolder = "",
@@ -141,6 +141,9 @@ $Headings = @{
 	"menu-file" = "The File menu"; "menu-file-export" = "File > Export"; "menu-file-examples" = "File > Examples"; "menu-edit" = "The Edit menu"; "menu-view" = "The View menu"
 	"menu-simulation" = "The Simulation menu"; "menu-help" = "The Help menu"
 	"menu-add-part" = "The Add part menu"; "menu-add-part-gratings" = "Add part > Diffraction gratings"; "menu-add-part-logic" = "Add part > Optical logic"
+	"menu-add-part-shapes" = "Add part > Geometric shapes"; "menu-add-probe-standard" = "Add probe > Standard probe"
+	"properties-probe-graph" = "Probe graph"; "properties-part-active" = "Active medium settings"
+	"properties-multi-slit" = "Multi-slit"; "properties-text-label" = "Text label"; "properties-correlation-detector" = "Correlation detector"; "properties-group" = "Group"
 	"properties-project" = "Project"; "properties-scene" = "Scene"; "properties-simulation" = "Simulation"; "properties-display" = "Display"
 	"properties-source" = "Source"; "properties-composite-source" = "Composite source"
 	"properties-lens" = "Lens"; "properties-fresnel-lens" = "Fresnel lens"; "properties-polygon" = "Polygon"; "properties-rectangle" = "Rectangle"; "properties-ellipse" = "Ellipse"
@@ -220,6 +223,78 @@ function Select-TreeRow([string]$id) {
 	if ((FocusedId) -ne $id) { throw "tree row '$id' not reached; focus is at $(FocusedId)" }
 	Start-Sleep -Milliseconds 500
 }
+# the folding sections of the forms (2026-12-11): a name, the header toggle's id and rows of the section in every form kind
+# that has it. A section's state is shared by every form that has it and is not kept, so it is set before each figure.
+$Sections = @{
+	"General"   = @("Section:SectionGeneral", @("PartGroup", "ProbeActive", "GroupName", "LabelText"))
+	"Placement" = @("PartPlacementToggle", @("PartX"))
+	"Material"  = @("Section:SectionMaterial", @("PartMirror", "PartCentreIndex", "PartCoreIndex"))
+	"Position"  = @("ProbePositionToggle", @("ProbeAX"))
+	"Measurement" = @("Section:SectionMeasurement", @("ProbeDetector"))
+	"Graph"     = @("Section:SectionGraph", @("ProbeGraph"))
+	"Axes"      = @("Section:SectionAxes", @("ProbeScaleMode"))
+	"SourceGeneral" = @("Section:SectionGeneral", @("SourceEnabled"))
+	"SourcePosition" = @("Section:SectionPosition", @("SourceX", "GroupX"))
+	"Wave"      = @("Section:SectionWave", @("SourceWavelength"))
+	"Beam"      = @("Section:SectionBeam", @("SourceKind"))
+	"Timing"    = @("Section:SectionTiming", @("SourceMode"))
+	"Array"     = @("Section:SectionArray", @("SourceComposite"))
+	"Shape"     = @("Section:SectionShape", @("PartEnds", "PartPortSpacing"))
+	"Core"      = @("Section:SectionCore", @("PartCoreDiameter"))
+	"Cladding"  = @("Section:SectionCladding", @("PartCladdingThickness"))
+	"Design"    = @("Section:SectionDesign", @("PartDesignFrequency"))
+	"Outputs"   = @("Section:SectionOutputs", @("PartUpperOutputActive"))
+	"Layout"    = @("Section:SectionLayout", @("PartCouplerGap"))
+	"Ports"     = @("Section:SectionPorts", @("PartInputA"))
+}
+# Tab until the element has the focus, allowing a whole round of the window (the pictures' handles included)
+function Focus-Far([string]$id) {
+	for ($i = 0; $i -lt 400; $i++) {
+		if ((FocusedId) -eq $id) { return }
+		Key $VK_TAB 30
+	}
+	throw "could not reach '$id' with Tab; focus is at $(FocusedId)"
+}
+# whether the element is in the window at all, shown or collapsed (the raw view keeps a collapsed WPF element)
+function Present([string]$id) {
+	$c = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, $id)
+	$cr = New-Object System.Windows.Automation.CacheRequest
+	$cr.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition
+	$cr.Push()
+	try { $e = $script:win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c) } finally { $cr.Pop() }
+	return $e -ne $null
+}
+# the sections open in a form's figure unless the figure asks otherwise; the rest closed, so every form fits the pane and
+# the settings several forms share have figures of their own (2026-12-11, the user's choice)
+$DefaultOpen = @("General", "Placement", "Position", "Measurement", "SourcePosition")
+# opens the named sections and closes the others, on the form shown: a section is open when one of its rows shows (a
+# row in a closed section is not in the control view, so each is tested in the raw view); Space on its toggle switches
+# it. Returns whether a toggle was pressed, after which the focus is in the form.
+function Set-Sections([string[]]$open) {
+	$pressed = $false
+	# top to bottom, so the focus only moves on to the next toggle (2026-12-11: in the table's order it could stand below
+	# the next one and had to go round the window, past every handle on the pictures)
+	$names = @($Sections.Keys | Where-Object { Has $Sections[$_][0] } | Sort-Object { (Rect (Find $Sections[$_][0])).Top })
+	foreach ($name in $names) {
+		$section = $Sections[$name]
+		# rows of this form's section, found in the raw view whether shown or not; a form whose section has none of the
+		# listed rows is left as it is
+		$rows = @($section[1] | Where-Object { Present $_ })
+		if ($rows.Count -eq 0) { continue }
+		$want = $open -contains $name
+		$shown = { @($rows | Where-Object { -not (Hidden $_) }).Count -gt 0 }
+		if ((& $shown) -eq $want) { continue }
+		Focus-Far $section[0]
+		Key $VK_SPACE 400
+		$pressed = $true
+		if ((& $shown) -ne $want) { Problem ("the section '{0}' did not {1}" -f $name, $(if ($want) { "open" } else { "close" })) }
+	}
+	return $pressed
+}
+# sets the sections for the figure of the tree row $id, the focus back on the row so no form control shows its focus
+function Prepare-Form([string]$id, [string[]]$open) {
+	if (Set-Sections $open) { Select-TreeRow $id }
+}
 
 # --- the user settings for the figures -------------------------------------------------------------------------
 $settingsPath = Join-Path $env:LOCALAPPDATA "WaveDudeNext\Settings.xml"
@@ -271,6 +346,11 @@ function Crop-Figure([string]$name, [string]$title, $capture, [double]$l, [doubl
 	$x = [math]::Max(0, [int][math]::Floor($l) - $capture.Left); $y = [math]::Max(0, [int][math]::Floor($t) - $capture.Top)
 	$w = [math]::Min($capture.Bitmap.Width - $x, [int][math]::Ceiling($r) - $capture.Left - $x)
 	$h = [math]::Min($capture.Bitmap.Height - $y, [int][math]::Ceiling($b) - $capture.Top - $y)
+	# an empty crop names its numbers and is skipped, so one figure does not stop the run (2026-12-11, the AND gate's)
+	if ($w -le 0 -or $h -le 0) {
+		Problem ("{0}: empty crop: left {1}, top {2}, right {3}, bottom {4} against a capture of {5} x {6} at ({7}, {8})" -f $name, (Inv $l), (Inv $t), (Inv $r), (Inv $b), $capture.Bitmap.Width, $capture.Bitmap.Height, $capture.Left, $capture.Top)
+		return $null
+	}
 	$bmp = [Shot]::Crop($capture.Bitmap, $x, $y, $w, $h)
 	return New-Figure $name $title $bmp ($capture.Left + $x) ($capture.Top + $y) $start
 }
@@ -452,8 +532,6 @@ function Properties-Figure([string]$name, [string]$title, $extras = @(), [string
 	# a hint paragraph wraps, so a row is a single line
 	$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 	$rows = @($all | Where-Object { ($_.Current.ClassName -eq "TextBlock" -or $_.Current.ClassName -eq "CheckBox") -and [math]::Abs($_.Current.BoundingRectangle.Left - $column) -le 2 * $Zoom -and $_.Current.BoundingRectangle.Height -le 24 * $Zoom -and $walker.GetParent($_).Current.ControlType -ne $CT::Text } | Sort-Object { $_.Current.BoundingRectangle.Top })
-	$offscreen = @($rows | Where-Object { $_.Current.IsOffscreen })
-	if ($offscreen.Count -gt 0) { Problem ("{0}: {1} rows lie outside the pane (form taller than the pane)" -f $name, $offscreen.Count) }
 	$rect = Pane-Rect "properties" "PropertiesPane"
 	$top = $rect[1]
 	# cropped below the form's last control (the containers span the pane; the form's margin is 8 px)
@@ -462,7 +540,7 @@ function Properties-Figure([string]$name, [string]$title, $extras = @(), [string
 		$names = @($rows | ForEach-Object { $_.Current.Name })
 		$first = if ($fromRow -ne "") { [array]::IndexOf($names, $fromRow) } else { 0 }
 		$last = if ($toRow -ne "") { [array]::IndexOf($names, $toRow) } else { $names.Count - 1 }
-		if ($first -lt 0 -or $last -lt $first) { Problem ("{0}: the rows '{1}' to '{2}' were not found" -f $name, $fromRow, $toRow); return }
+		if ($first -lt 0 -or $last -lt $first) { Problem ("{0}: the rows '{1}' to '{2}' were not found among: {3}" -f $name, $fromRow, $toRow, ($names -join " | ")); return }
 		$rows = @($rows[$first..$last])
 		# down to the last row's editor (the next sibling in the control view, when it lies on the row's line)
 		$lastRect = Rect $rows[$rows.Count - 1]
@@ -476,9 +554,13 @@ function Properties-Figure([string]$name, [string]$title, $extras = @(), [string
 		}
 		elseif ($fromRow -ne "") { $top = (Rect $rows[0]).Top - 6 * $Zoom }
 	}
+	# the rows the figure takes, all on screen: a form taller than the pane would be cut off (2026-12-11)
+	$offscreen = @($rows | Where-Object { $_.Current.IsOffscreen -or $_.Current.BoundingRectangle.Bottom -gt $rect[3] })
+	if ($offscreen.Count -gt 0) { Problem ("{0}: {1} rows lie outside the pane (form taller than the pane)" -f $name, $offscreen.Count) }
 	$capture = Capture-Window
 	$fig = Crop-Figure $name $title $capture $rect[0] $top $rect[2] ([math]::Min($rect[3], $bottom)) $start
 	$capture.Bitmap.Dispose()
+	if ($fig -eq $null) { return }
 	# a part form opens with the kind's description under a collapsible header (open in the figures, the user's choice)
 	$toggle = $(if ($fromRow -eq "") { Find-InPane $pane "PartDescriptionToggle" } else { $null })
 	if ($toggle -ne $null) { Add-Badge $fig (Rect $toggle) "rgutter" "Description of the kind, opened and closed with Space; one setting for every kind" $toggle.Current.HelpText }
@@ -722,9 +804,10 @@ try {
 			Open-Menu 0
 			for ($i = 0; $i -lt 12 -and (PopupFocusedId) -ne "MenuExamples"; $i++) { Key $VK_DOWN 120 }
 			if ((PopupFocusedId) -eq "MenuExamples") {
+				# the subjects (2026-12-03) and the first one's examples; each example's description is its project's Description element
 				Key $VK_RIGHT 400
-				# each entry's description is its project's Description element (the entries have no tooltip)
-				Menu-Figure "menu-file-examples" "The File > Examples submenu: the shipped example projects." { param($item) Example-Description $item.Current.Name }
+				Key $VK_RIGHT 400
+				Menu-Figure "menu-file-examples" "The File > Examples submenu: the shipped example projects by subject." { param($item) Example-Description $item.Current.Name }
 			}
 			else { Problem "the Examples entry of the File menu was not reached" }
 			Close-Menus
@@ -734,6 +817,14 @@ try {
 			Key $VK_SPACE 400
 			if (WaitFor { (Menu-Popups).Count -gt 0 } 1500 100) {
 				Menu-Figure "menu-add-probe" "The Add probe menu of the project tree: a standard probe, or a probabilistic detector."
+				# the standard probes' submenu (2026-12-11), Left closes it again
+				for ($i = 0; $i -lt 4 -and (PopupFocusedId) -ne "AddProbe:Standard"; $i++) { Key $VK_DOWN 120 }
+				if ((PopupFocusedId) -eq "AddProbe:Standard") {
+					Key $VK_RIGHT 400
+					Menu-Figure "menu-add-probe-standard" "The Standard probe submenu of the Add probe menu: probes set up for what they measure."
+					Key $VK_LEFT 400
+				}
+				else { Problem "the Standard probe entry of the Add probe menu was not reached" }
 				for ($i = 0; $i -lt 4 -and (PopupFocusedId) -ne "AddProbe:Probabilistic"; $i++) { Key $VK_DOWN 120 }
 				if ((PopupFocusedId) -eq "AddProbe:Probabilistic") {
 					Key $VK_RIGHT 400
@@ -767,6 +858,14 @@ try {
 					Key $VK_LEFT 400
 				}
 				else { Problem "the Meta surfaces entry of the Add part menu was not reached" }
+				# the geometric shapes' submenu below it (2026-12-11)
+				for ($i = 0; $i -lt 16 -and (PopupFocusedId) -ne "AddPart:GeometricShapes"; $i++) { Key $VK_DOWN 120 }
+				if ((PopupFocusedId) -eq "AddPart:GeometricShapes") {
+					Key $VK_RIGHT 400
+					Menu-Figure "menu-add-part-shapes" "The Geometric shapes submenu of the Add part menu."
+					Key $VK_LEFT 400
+				}
+				else { Problem "the Geometric shapes entry of the Add part menu was not reached" }
 				for ($i = 0; $i -lt 16 -and (PopupFocusedId) -ne "AddPart:OpticalLogic"; $i++) { Key $VK_DOWN 120 }
 				if ((PopupFocusedId) -eq "AddPart:OpticalLogic") {
 					Key $VK_RIGHT 400
@@ -795,8 +894,8 @@ try {
 				@("Tree:Scene", "properties-scene", "The Scene form (an image scene).", @(, @("SceneBrowse", "The image buttons: the dots pick an image file, the save glyph writes the embedded image out, the X drops it"))),
 				@("Tree:Simulation", "properties-simulation", "The Simulation form.", @()),
 				@("Tree:Display", "properties-display", "The Display form.", @()),
-				@("Tree:Source 1", "properties-source", "A point source.", @()),
-				@("Tree:Source 2", "properties-composite-source", "A composite (array) source, pulsed.", @()),
+				@("Tree:Source 1", "properties-source", "A point source: the General, Position, Wave and Beam sections.", @(), @("SourceGeneral", "SourcePosition", "Wave", "Beam")),
+				@("Tree:Source 2", "properties-composite-source", "A composite (array) source, pulsed: the Timing and Array sections.", @(), @("Timing", "Array")),
 				@("Tree:Lens*", "properties-lens", (En-String "Kind.LensPart"), @()),
 				@("Tree:Fresnel*", "properties-fresnel-lens", (En-String "Kind.FresnelLensPart"), @()),
 				@("Tree:Polygon*", "properties-polygon", (En-String "Kind.PolygonPart"), @()),
@@ -804,12 +903,12 @@ try {
 				@("Tree:Ellipse*", "properties-ellipse", (En-String "Kind.EllipsePart"), @(, @("PartLinked", "Linked: the chain keeps the width equal to the length"))),
 				@("Tree:Triangle*", "properties-triangle", (En-String "Kind.TrianglePart"), @()),
 				@("Tree:Outline*", "properties-outline", (En-String "Kind.OutlinePart"), @(@("key:TipRemovePoint", "A point: X, Y, remove"), @("PartAddPoint", "Add a point"))),
-				@("Tree:Fib*", "properties-fibre", (En-String "Kind.FiberPart"), @(@("key:TipRemoveNode", "Per node: smooth, remove"), @("PartAddNode", "Add a node"))),
+				@("Tree:Fib*", "properties-fibre", (En-String "Kind.FiberPart"), @(@("key:TipRemoveNode", "Per node: smooth, remove"), @("PartAddNode", "Add a node")), @("Shape", "Core", "Cladding")),
 				@("Tree:Bragg*", "properties-bragg-reflector", (En-String "Kind.BraggReflectorPart"), @()),
-				@("Tree:GRIN*", "properties-grin-lens", (En-String "Kind.GrinLensPart"), @()),
-				@("Tree:XOR*", "properties-xor-gate", (En-String "Kind.XorGatePart"), @()),
-				@("Tree:AND*", "properties-and-gate", (En-String "Kind.AndGatePart"), @()),
-				@("Tree:OR *", "properties-or-gate", (En-String "Kind.OrGatePart"), @()),
+				@("Tree:GRIN*", "properties-grin-lens", (En-String "Kind.GrinLensPart"), @(), ($DefaultOpen + "Material")),
+				@("Tree:XOR*", "properties-xor-gate", (En-String "Kind.XorGatePart"), @(), @("Design", "Shape", "Outputs", "Layout", "Material")),
+				@("Tree:AND*", "properties-and-gate", (En-String "Kind.AndGatePart"), @(), @("Design", "Shape", "Outputs", "Layout", "Ports", "Material")),
+				@("Tree:OR *", "properties-or-gate", (En-String "Kind.OrGatePart"), @(), @("Design", "Shape", "Outputs", "Layout", "Ports", "Material")),
 				@("Tree:Zone*", "properties-zone-plate", (En-String "Kind.ZonePlatePart"), @()),
 				@("Tree:Diffuser*", "properties-diffuser", (En-String "Kind.DiffuserPart"), @()),
 				@("Tree:Interference*", "properties-interference-filter", (En-String "Kind.InterferenceFilterPart"), @(@("key:TipRemoveLayer", "Per layer: grip, number, thickness, index, up, down, remove"), @("PartAddLayer", "Add a layer"), @("PartRemoveAllLayers", "Remove all layers"))),
@@ -818,28 +917,53 @@ try {
 				@("Tree:Meta lens*", "properties-meta-lens", (En-String "Kind.MetaLensPart"), @()),
 				@("Tree:Meta prism*", "properties-meta-prism", (En-String "Kind.MetaPrismPart"), @()),
 				@("Tree:Meta axicon*", "properties-meta-axicon", (En-String "Kind.MetaAxiconPart"), @()),
+				@("Tree:Multi-slit*", "properties-multi-slit", (En-String "Kind.MultiSlitPart"), @()),
+				@("Tree:Text label*", "properties-text-label", (En-String "Kind.TextLabelPart"), @()),
+				@("Tree:Group 1", "properties-group", "A group of a source and a probe.", @(, @("GroupRecentre", "Re-centre: the centre back at the middle of the members"))),
 				@("Tree:Probe 1", "properties-probe", "A point probe of the field.", @()),
+				@("Tree:Probe 1", "properties-probe-graph", "The Graph and Axes sections of a probe's form, here a point probe's.", @(), @("Graph", "Axes")),
 				@("Tree:Probe 2", "properties-line-probe", "A line probe of the intensity, logarithmic.", @()),
 				@("Tree:Detector 1", "properties-counting-detector", "A counting detector: the detections of its line, step by step.", @()),
 				@("Tree:Detector 2", "properties-imaging-detector", "An imaging detector: the detections along its line, added up.", @()),
+				@("Tree:Detector 3", "properties-correlation-detector", "A correlation detector, g(2): the intensities at its two ends correlated over a delay.", @()),
 				@("Tree:Scheme*", "properties-colour-scheme", "A colour scheme of the project.", @(@("SchemeGradient", "The gradient, with a marker under each stop"), @("StopSwatch:0", "A stop: position, colour swatch (opens the picker), hex value, remove"), @("SchemeAddStop", "Add a stop"))))) {
 				if (-not (Wanted $spec[1])) { continue }
 				$id = @($ids | Where-Object { $_ -like $spec[0] })
 				if ($id.Count -eq 0) { Problem ("no tree row matches '{0}'" -f $spec[0]); continue }
 				Select-TreeRow $id[0]
+				Prepare-Form $id[0] $(if ($spec.Count -gt 4) { $spec[4] } else { $DefaultOpen })
 				Properties-Figure $spec[1] $spec[2] $spec[3]
 			}
-			# two crops of the rectangle's form (2026-10-30, the user's request), for the manual's sections on the settings
-			# several forms share: the top of the form down to the Angle row, the badges 1 to 6 of every part's figure; the
-			# Material section, the badges 7 to 15 of the shape figures
+			# crops of the rectangle's form (2026-10-30, the user's request; 2026-12-11, the shared sections as figures of their
+			# own, the user's choice), for the manual's sections on the settings several forms share: the top of the form down
+			# to the Angle row, the badges of every part's figure; the Material section with General and Size and position
+			# closed, from the mirror to the dispersion, and from the active medium to its last read-out, which the pane is
+			# scrolled to by focusing the last box of the section (Tab brings the focused element into view)
 			$rectangle = @($ids | Where-Object { $_ -like "Tree:Rectangle*" })
-			$crops = (Wanted "properties-part-common") -or (Wanted "properties-part-material")
+			$crops = (Wanted "properties-part-common") -or (Wanted "properties-part-material") -or (Wanted "properties-part-active")
 			if ($crops -and $rectangle.Count -gt 0) {
 				Select-TreeRow $rectangle[0]
-				Properties-Figure "properties-part-common" "The settings every part shares: the top of every part's form, here the rectangle's." @() "" (En-String "Label.OpticalPart.Angle")
-				Properties-Figure "properties-part-material" "The glass and mirror settings: the Material section of a shape's form, here the rectangle's." @() (En-String "Label.ShapePart.Mirror") (En-String "Label.ShapePart.AbsorptionRamp") "SectionMaterial" 7
+				Prepare-Form $rectangle[0] $DefaultOpen
+				if (Wanted "properties-part-common") {
+					Properties-Figure "properties-part-common" "The settings every part shares: the top of every part's form, here the rectangle's." @() "" (En-String "Label.OpticalPart.Angle")
+				}
+				Prepare-Form $rectangle[0] @("Material")
+				if (Wanted "properties-part-material") {
+					Properties-Figure "properties-part-material" "The glass and mirror settings: the Material section of a shape's form, here the rectangle's." @() (En-String "Label.ShapePart.Mirror") (En-String "LabelDispersionLoss") "SectionMaterial"
+				}
 			}
 			elseif ($crops) { Problem "no tree row matches 'Tree:Rectangle*' for the crops" }
+			# the active medium's settings from a rectangle that is one (its boxes are greyed and out of the Tab order otherwise):
+			# the last box scrolls the section's end into view, Tab then takes the focus out of the form, which stays scrolled
+			$medium = @($ids | Where-Object { $_ -like "Tree:Gain medium*" })
+			if ((Wanted "properties-part-active") -and $medium.Count -gt 0) {
+				Select-TreeRow $medium[0]
+				Prepare-Form $medium[0] @("Material")
+				Focus-Far "PartDarkLifetime"
+				Key $VK_TAB 500
+				Properties-Figure "properties-part-active" "The active medium's settings at the end of the Material section, here a laser gain medium's." @() (En-String "Label.ShapePart.ActiveMedium") (En-String "LabelSteadyGain")
+			}
+			elseif (Wanted "properties-part-active") { Problem "no tree row matches 'Tree:Gain medium*' for the active medium's crop" }
 		}
 		finally { Stop-App }
 	}

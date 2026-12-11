@@ -69,8 +69,21 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 	private readonly int _stride;
 	private readonly int _cells;
 	private readonly bool _openEdges;
+
+	/// <summary>Whether the rim is a perfectly matched layer (2026-12-06, <see cref="PerfectlyMatchedLayer"/>); a replaced scene must agree (<see cref="TryReplaceScene"/>).</summary>
+	private readonly bool _perfectlyMatched;
 	private readonly bool _track;
 	private readonly bool _fourthOrder;
+
+	/// <summary>Whether the engine steps with the nonlinear pipeline and its χ map (<see cref="ChiBytes"/>); a replaced scene must agree (<see cref="TryReplaceScene"/>).</summary>
+	private readonly bool _nonlinear;
+
+	/// <summary>Whether the engine steps with the dispersive pipeline and its material buffer (2026-11-30); a replaced scene must agree (<see cref="TryReplaceScene"/>).</summary>
+	private readonly bool _dispersive;
+
+
+	/// <summary>Whether the engine steps with the gain pipeline (2026-11-30): a material buffer of four vec4 a cell (the absorption band's and the spontaneous emission's since 2026-12-02), the media's constants in the tables buffer; a replaced scene must agree (<see cref="TryReplaceScene"/>).</summary>
+	private readonly bool _gain;
 	private readonly int _sourceCount;
 	private readonly double _timeDecay;
 	private readonly double _sourceFrequencyScale;
@@ -134,6 +147,7 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 		_canvasWidth = scene.CanvasWidth;
 		_canvasHeight = scene.CanvasHeight;
 		_openEdges = scene.OpenEdges;
+		_perfectlyMatched = scene.PerfectlyMatched;
 		_stride = _width + 2;
 		_cells = _stride * (_height + 2);
 		_track = options.TrackIntensity;
@@ -142,7 +156,8 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 		_timeDecay = options.TimeDecay;
 		_sourceFrequencyScale = options.SourceFrequencyScale;
 		_intensityScale = (float)options.IntensityScale;
-		if (_cells > Invoke(MaxCells))
+		// a dispersive scene's material buffer takes eight floats a cell (the line's, 2026-12-03), a gain scene's sixteen
+		if ((long)_cells * (scene.IsGain ? 16 : scene.IsDispersive ? 8 : 1) > Invoke(MaxCells))
 		{
 			throw new InvalidOperationException("the scene is too large for one WebGPU storage buffer of this device");
 		}
@@ -161,12 +176,22 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 		byte[] imageSources = ImageSourceBytes(scene);
 		float alpha = GpuTables.IntensityAlpha(_timeDecay, _levelUsed, []);
 		float sourceAmplitude = (float)options.SourceAmplitude;
+		_nonlinear = scene.IsNonlinear;
+		_dispersive = scene.IsDispersive;
+		byte[] chi = ChiBytes(scene);
+		(byte[] lorentz, byte[] lineCode, byte[] lineConstants) = DispersionBytes(scene, _subSteps);
+		_gain = scene.IsGain;
+		(byte[] gainCode, byte[] gainConstants) = GainBytes(scene, _sourceFrequencyScale, _subSteps);
+		int gainSeed = unchecked((int)scene.GainSeed);
 		_engine = Invoke(() => Create(_width, _height, _stride, _rim, _canvasWidth, _canvasHeight, _fourthOrder, _track, _openEdges, _subSteps, maps.C2Mult, alpha,
 			_intensityScale, sourceAmplitude, _sourceCount, _dTableCapacity, maps.C2Index, MemoryMarshal.AsBytes(maps.DIndex.AsSpan()), MemoryMarshal.AsBytes(c2Table.AsSpan()),
-			MemoryMarshal.AsBytes(dTable.AsSpan()), MemoryMarshal.AsBytes(frequencies.AsSpan()), imageSources));
+			MemoryMarshal.AsBytes(dTable.AsSpan()), MemoryMarshal.AsBytes(frequencies.AsSpan()), imageSources, _nonlinear, GpuTables.SaturatedLeastSlope, chi,
+			_dispersive, lorentz, lineCode, lineConstants, gainCode, gainConstants, gainSeed));
+		SetLayer();
 		// what a report needs to say: the grid the kernels run over, and how (as the other engines log it)
-		Logger.Debug("WebGPU kernels built on {Device}: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, work groups 32 × 8, {Stencil}",
-			_adapter, _width, _height, _canvasWidth, _canvasHeight, _rim, _openEdges ? "open" : "reflective", _stride, GpuTables.StencilText(_fourthOrder, _subSteps));
+		Logger.Debug("WebGPU kernels built on {Device}: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, work groups 32 × 8, {Stencil}{Nonlinear}",
+			_adapter, _width, _height, _canvasWidth, _canvasHeight, _rim, WaveSimulator.EdgesText(_openEdges, _perfectlyMatched), _stride, GpuTables.StencilText(_fourthOrder, _subSteps),
+			(_nonlinear ? ", nonlinear cells" : "") + GpuTables.DispersionText(scene) + GpuTables.GainText(scene.GainMedia, _sourceFrequencyScale, _fourthOrder));
 		SetEmitters(emitters);
 	}
 
@@ -191,6 +216,42 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 	/// <summary>Host copy of the scaled intensity (padded layout) as of the last <see cref="PrepareFrame"/> with <c>needIntensity</c>; null when the intensity is not tracked.</summary>
 	public float[]? IntensityData => _hostIntensity;
 
+	/// <summary>
+	/// A nonlinear scene's χ map as the kernel takes it (2026-11-30): one float a padded cell, χ⁽²⁾ as it is, χ⁽³⁾ negated, 0 for a
+	/// linear cell, since a cell has one order at most (<see cref="Parts.PartPainter"/> writes one part's order and zero for the
+	/// other) and a stage has no room for two maps beside the eight storage buffers the step takes; empty for a linear scene.
+	/// </summary>
+	private static byte[] ChiBytes(SceneData scene)
+	{
+		if (GpuTables.Nonlinear(scene) is not var (chi2, chi3))
+		{
+			return [];
+		}
+		float[] signed = new float[chi2.Length];
+		for (int i = 0; i < signed.Length; i++)
+		{
+			signed[i] = chi2[i] > 0f ? chi2[i] : -chi3[i];
+		}
+		return MemoryMarshal.AsBytes(signed.AsSpan()).ToArray();
+	}
+
+	/// <summary>
+	/// A dispersive scene's tables as the kernel takes them (<see cref="GpuTables.Dispersion"/>): the Lorentz strengths, one float a
+	/// padded cell (2026-11-30), each padded cell's line, a byte, and the lines' constants of a sub-step of <paramref name="subSteps"/>,
+	/// floats (2026-12-03); all three empty for a scene without dispersive cells.
+	/// </summary>
+	private static (byte[] Strength, byte[] Code, byte[] Constants) DispersionBytes(SceneData scene, int subSteps) =>
+		GpuTables.Dispersion(scene, subSteps) is var (strength, code, constants)
+			? (MemoryMarshal.AsBytes(strength.AsSpan()).ToArray(), code, MemoryMarshal.AsBytes(constants.AsSpan()).ToArray())
+			: ([], [], []);
+
+	/// <summary>
+	/// A gain scene's tables as the kernel takes them (2026-11-30, <see cref="GpuTables.Gain"/>): each padded cell's medium, a byte,
+	/// and the media's constants of a sub-step of <paramref name="subSteps"/>, floats; both empty for a scene without gain cells.
+	/// </summary>
+	private (byte[] Code, byte[] Constants) GainBytes(SceneData scene, double frequencyScale, int subSteps) =>
+		GpuTables.Gain(scene, frequencyScale, subSteps, _fourthOrder) is var (code, _, constants) ? (code, MemoryMarshal.AsBytes(constants.AsSpan()).ToArray()) : ([], []);
+
 	/// <summary>The image sources as the kernel's pairs (padded cell, level), noting the levels in use.</summary>
 	private byte[] ImageSourceBytes(SceneData scene)
 	{
@@ -202,6 +263,21 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 			pairs[i * 2 + 1] = levels[i];
 		}
 		return MemoryMarshal.AsBytes(pairs.AsSpan()).ToArray();
+	}
+
+	/// <summary>
+	/// Hands the card the perfectly matched layer's tables and constants for the current sub-steps (2026-12-06), as the
+	/// OpenCL engine builds them; nothing for a rim that is not one.
+	/// </summary>
+	private void SetLayer()
+	{
+		if (!_perfectlyMatched)
+		{
+			return;
+		}
+		var layer = new PerfectlyMatchedLayer(_width, _height, _rim, _subSteps, _fourthOrder);
+		byte[] table = MemoryMarshal.AsBytes(layer.Packed().AsSpan()).ToArray();
+		Invoke(() => SetLayer(_engine, _rim, layer.CellCount, layer.Scale, layer.Mult, table));
 	}
 
 	/// <inheritdoc/>
@@ -257,7 +333,9 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 	/// <inheritdoc/>
 	public bool TryReplaceScene(SceneData scene)
 	{
-		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.SourceCount != _sourceCount)
+		// a scene with a nonlinear part needs the nonlinear step's pipeline and buffers, and one without it the plain ones
+		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.PerfectlyMatched != _perfectlyMatched || scene.SourceCount != _sourceCount
+			|| scene.IsNonlinear != _nonlinear || scene.IsDispersive != _dispersive || scene.IsGain != _gain)
 		{
 			return false;
 		}
@@ -272,8 +350,14 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 		float[] c2Table = new float[256];
 		maps.C2Table.CopyTo(c2Table, 0);
 		byte[] imageSources = ImageSourceBytes(scene);
+		byte[] chi = ChiBytes(scene);
+		(byte[] lorentz, byte[] lineCode, byte[] lineConstants) = DispersionBytes(scene, maps.SubSteps);
+		(byte[] gainCode, byte[] gainConstants) = GainBytes(scene, _sourceFrequencyScale, maps.SubSteps);
+		int gainSeed = unchecked((int)scene.GainSeed);
 		Invoke(() => SetScene(_engine, maps.SubSteps, maps.C2Mult, maps.C2Index, MemoryMarshal.AsBytes(maps.DIndex.AsSpan()), MemoryMarshal.AsBytes(c2Table.AsSpan()),
-			MemoryMarshal.AsBytes(maps.DTable.AsSpan()), imageSources));
+			MemoryMarshal.AsBytes(maps.DTable.AsSpan()), imageSources, chi, lorentz, lineCode, lineConstants, gainCode, gainConstants, gainSeed));
+		// the layer's tables follow the sub-steps, which may have changed with the scene
+		SetLayer();
 		// Reset re-derives the intensity constant from the levels now in use, through SetEmitters
 		Reset();
 		Logger.Debug("Scene replaced on {Device}: {Stencil}", _adapter, GpuTables.StencilText(_fourthOrder, _subSteps));
@@ -585,14 +669,21 @@ public sealed partial class WebGpuWaveSimulator : IWaveEngine, IDisposable
 	private static partial int Create(int width, int height, int stride, int rim, int canvasWidth, int canvasHeight, bool fourthOrder, bool track, bool openEdges, int subSteps,
 		float c2Scale, float alpha, float intensityScale, float sourceAmplitude, int sourceCount, int dTableCapacity,
 		[JSMarshalAs<JSType.MemoryView>] Span<byte> c2Index, [JSMarshalAs<JSType.MemoryView>] Span<byte> dIndex, [JSMarshalAs<JSType.MemoryView>] Span<byte> c2Table,
-		[JSMarshalAs<JSType.MemoryView>] Span<byte> dTable, [JSMarshalAs<JSType.MemoryView>] Span<byte> frequencies, [JSMarshalAs<JSType.MemoryView>] Span<byte> imageSources);
+		[JSMarshalAs<JSType.MemoryView>] Span<byte> dTable, [JSMarshalAs<JSType.MemoryView>] Span<byte> frequencies, [JSMarshalAs<JSType.MemoryView>] Span<byte> imageSources,
+		bool nonlinear, float leastSlope, [JSMarshalAs<JSType.MemoryView>] Span<byte> chi, bool dispersive, [JSMarshalAs<JSType.MemoryView>] Span<byte> lorentz,
+		[JSMarshalAs<JSType.MemoryView>] Span<byte> lineCode, [JSMarshalAs<JSType.MemoryView>] Span<byte> lineConstants, [JSMarshalAs<JSType.MemoryView>] Span<byte> gainCode, [JSMarshalAs<JSType.MemoryView>] Span<byte> gainConstants, int gainSeed);
 
 	[JSImport("setScene", "webgpu-engine")]
 	private static partial void SetScene(int engine, int subSteps, float c2Scale, [JSMarshalAs<JSType.MemoryView>] Span<byte> c2Index, [JSMarshalAs<JSType.MemoryView>] Span<byte> dIndex,
-		[JSMarshalAs<JSType.MemoryView>] Span<byte> c2Table, [JSMarshalAs<JSType.MemoryView>] Span<byte> dTable, [JSMarshalAs<JSType.MemoryView>] Span<byte> imageSources);
+		[JSMarshalAs<JSType.MemoryView>] Span<byte> c2Table, [JSMarshalAs<JSType.MemoryView>] Span<byte> dTable, [JSMarshalAs<JSType.MemoryView>] Span<byte> imageSources,
+		[JSMarshalAs<JSType.MemoryView>] Span<byte> chi, [JSMarshalAs<JSType.MemoryView>] Span<byte> lorentz,
+		[JSMarshalAs<JSType.MemoryView>] Span<byte> lineCode, [JSMarshalAs<JSType.MemoryView>] Span<byte> lineConstants, [JSMarshalAs<JSType.MemoryView>] Span<byte> gainCode, [JSMarshalAs<JSType.MemoryView>] Span<byte> gainConstants, int gainSeed);
 
 	[JSImport("setEmitters", "webgpu-engine")]
 	private static partial void SetEmitters(int engine, int count, [JSMarshalAs<JSType.MemoryView>] Span<byte> table, float alpha, [JSMarshalAs<JSType.MemoryView>] Span<byte> passEnds);
+
+	[JSImport("setLayer", "webgpu-engine")]
+	private static partial void SetLayer(int engine, int thickness, int cellCount, float scale, float mult, [JSMarshalAs<JSType.MemoryView>] Span<byte> table);
 
 	[JSImport("reset", "webgpu-engine")]
 	private static partial void Reset(int engine);

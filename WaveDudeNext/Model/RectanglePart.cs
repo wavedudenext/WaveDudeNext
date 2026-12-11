@@ -34,6 +34,9 @@ public sealed class RectanglePart : ShapePart
 	/// <inheritdoc/>
 	public override string NameStem => "Rectangle";
 
+	/// <summary>A geometric shape can be an active medium (2026-12-02, Jeroen's choice).</summary>
+	public override bool CanBeActiveMedium => true;
+
 	/// <summary>Extent along the axis in pixels.</summary>
 	[XmlAttribute]
 	[DefaultValue(DefaultSize)]

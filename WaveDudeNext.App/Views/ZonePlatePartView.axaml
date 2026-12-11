@@ -35,78 +35,88 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Diameter}" />
+						<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionDesign}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.DesignFrequency}" />
-				<controls:NumberBox Text="{Binding DesignFrequency, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" DragStep="0.1" Decimals="2"
-				                    ToolTip.Tip="{meta:Hint model:ZonePlatePart.DesignFrequency}" AutomationProperties.AutomationId="PartDesignFrequency" />
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Thickness}" />
+						<controls:NumberBox Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
 
-				<!-- read-only: the wavelength the frequency gives with the project's frequency scale -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
-				<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipGateWavelength}" AutomationProperties.AutomationId="PartWavelength">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="Wavelength">
-							<Binding />
-							<Binding Path="Wavelength" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionDesign}" controls:FormSection.Key="SectionDesign" AutomationProperties.AutomationId="Section:SectionDesign" />
+			<StackPanel controls:FormSection.Key="SectionDesign">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.DesignFrequency}" />
+					<controls:NumberBox Text="{Binding DesignFrequency, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" DragStep="0.1" Decimals="2"
+					                    ToolTip.Tip="{meta:Hint model:ZonePlatePart.DesignFrequency}" AutomationProperties.AutomationId="PartDesignFrequency" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.FocalLength}" />
-				<controls:NumberBox Text="{Binding FocalLength, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:ZonePlatePart.FocalLength}" AutomationProperties.AutomationId="PartFocalLength" />
+					<!-- read-only: the wavelength the frequency gives with the project's frequency scale -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
+					<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipGateWavelength}" AutomationProperties.AutomationId="PartWavelength">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="Wavelength">
+								<Binding />
+								<Binding Path="Wavelength" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
 
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ZonePlatePart.Inverse}"
-				          IsChecked="{Binding Inverse}" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Inverse}" AutomationProperties.AutomationId="PartInverse" />
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.FocalLength}" />
+					<controls:NumberBox Text="{Binding FocalLength, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:ZonePlatePart.FocalLength}" AutomationProperties.AutomationId="PartFocalLength" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Diameter}" />
-				<controls:NumberBox Text="{Binding Diameter, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Diameter}" AutomationProperties.AutomationId="PartDiameter" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ZonePlatePart.Inverse}"
+					          IsChecked="{Binding Inverse}" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Inverse}" AutomationProperties.AutomationId="PartInverse" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Thickness}" />
-				<controls:NumberBox Text="{Binding Thickness, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Thickness}" AutomationProperties.AutomationId="PartThickness" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Coating}" />
+					<controls:NumberBox Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="400" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.Coating}" />
-				<controls:NumberBox Text="{Binding Coating, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="400" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ZonePlatePart.Mount}"
+					          IsChecked="{Binding Mount}" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Mount}" AutomationProperties.AutomationId="PartMount" />
 
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ZonePlatePart.Mount}"
-				          IsChecked="{Binding Mount}" ToolTip.Tip="{meta:Hint model:ZonePlatePart.Mount}" AutomationProperties.AutomationId="PartMount" />
+					<!-- the mount's width, only while there is a mount -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.MountWidth}" />
+					<controls:NumberBox Text="{Binding MountWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" IsEnabled="{Binding Mount}"
+					                    ToolTip.Tip="{meta:Hint model:ZonePlatePart.MountWidth}" AutomationProperties.AutomationId="PartMountWidth" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<!-- the mount's width, only while there is a mount -->
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:ZonePlatePart.MountWidth}" />
-				<controls:NumberBox Text="{Binding MountWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" IsEnabled="{Binding Mount}"
-				                    ToolTip.Tip="{meta:Hint model:ZonePlatePart.MountWidth}" AutomationProperties.AutomationId="PartMountWidth" />
-			</controls:FormPanel>
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionZones}" controls:FormSection.Key="SectionZones" AutomationProperties.AutomationId="Section:SectionZones" />
+			<StackPanel controls:FormSection.Key="SectionZones">
+				<controls:FormPanel ToolTip.Tip="{DynamicResource TipZones}">
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelZoneCount}" />
+					<TextBlock Classes="FormReadout" AutomationProperties.AutomationId="PartZoneCount">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="Zones">
+								<Binding />
+								<Binding Path="ZoneCount" />
+								<Binding Path="Diameter" />
+								<Binding Path="FocalLength" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionZones}" />
-			<controls:FormPanel ToolTip.Tip="{DynamicResource TipZones}">
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelZoneCount}" />
-				<TextBlock Classes="FormReadout" AutomationProperties.AutomationId="PartZoneCount">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="Zones">
-							<Binding />
-							<Binding Path="ZoneCount" />
-							<Binding Path="Diameter" />
-							<Binding Path="FocalLength" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelOuterZone}" />
-				<TextBlock Classes="FormReadout" AutomationProperties.AutomationId="PartOuterZone">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="OuterZone">
-							<Binding />
-							<Binding Path="ZoneCount" />
-							<Binding Path="Diameter" />
-							<Binding Path="FocalLength" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelOuterZone}" />
+					<TextBlock Classes="FormReadout" AutomationProperties.AutomationId="PartOuterZone">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource Plate}" ConverterParameter="OuterZone">
+								<Binding />
+								<Binding Path="ZoneCount" />
+								<Binding Path="Diameter" />
+								<Binding Path="FocalLength" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

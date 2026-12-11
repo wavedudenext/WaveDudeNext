@@ -36,41 +36,48 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.Base}" />
+						<controls:NumberBox Text="{Binding Base, UpdateSourceTrigger=LostFocus}" Minimum="2" ToolTip.Tip="{meta:Hint model:TrianglePart.Base}" AutomationProperties.AutomationId="PartBase" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.Type}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TriangleType}"
+					          SelectedItem="{Binding Type}" ToolTip.Tip="{meta:Hint model:TrianglePart.Type}" AutomationProperties.AutomationId="PartTriangleType" />
+
+					<!-- the presets fix the angles: A is typed for the isosceles and custom types, B for custom only -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.AngleA}" />
+					<controls:NumberBox Text="{Binding AngleA, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1"
+					                    IsEnabled="{Binding Type, Converter={StaticResource EnumOneOf}, ConverterParameter='Isosceles,Custom'}"
+					                    ToolTip.Tip="{meta:Hint model:TrianglePart.AngleA}" AutomationProperties.AutomationId="PartAngleA" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.AngleB}" />
+					<controls:NumberBox Text="{Binding AngleB, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1"
+					                    IsEnabled="{Binding Type, Converter={StaticResource EnumOneOf}, ConverterParameter=Custom}"
+					                    ToolTip.Tip="{meta:Hint model:TrianglePart.AngleB}" AutomationProperties.AutomationId="PartAngleB" />
+
+					<!-- read-only: what the two base angles leave for the apex -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelApexAngle}" />
+					<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipApexAngle}" AutomationProperties.AutomationId="PartApexAngle">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource ApexAngle}">
+								<Binding Path="Type" />
+								<Binding Path="AngleA" />
+								<Binding Path="AngleB" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
+
 			<views:ShapeMaterialView />
-
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.Type}" />
-				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TriangleType}"
-				          SelectedItem="{Binding Type}" ToolTip.Tip="{meta:Hint model:TrianglePart.Type}" AutomationProperties.AutomationId="PartTriangleType" />
-
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.Base}" />
-				<controls:NumberBox Text="{Binding Base, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:TrianglePart.Base}" AutomationProperties.AutomationId="PartBase" />
-
-				<!-- the presets fix the angles: A is typed for the isosceles and custom types, B for custom only -->
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.AngleA}" />
-				<controls:NumberBox Text="{Binding AngleA, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1"
-				                    IsEnabled="{Binding Type, Converter={StaticResource EnumOneOf}, ConverterParameter='Isosceles,Custom'}"
-				                    ToolTip.Tip="{meta:Hint model:TrianglePart.AngleA}" AutomationProperties.AutomationId="PartAngleA" />
-
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:TrianglePart.AngleB}" />
-				<controls:NumberBox Text="{Binding AngleB, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1"
-				                    IsEnabled="{Binding Type, Converter={StaticResource EnumOneOf}, ConverterParameter=Custom}"
-				                    ToolTip.Tip="{meta:Hint model:TrianglePart.AngleB}" AutomationProperties.AutomationId="PartAngleB" />
-
-				<!-- read-only: what the two base angles leave for the apex -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelApexAngle}" />
-				<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipApexAngle}" AutomationProperties.AutomationId="PartApexAngle">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource ApexAngle}">
-							<Binding Path="Type" />
-							<Binding Path="AngleA" />
-							<Binding Path="AngleB" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

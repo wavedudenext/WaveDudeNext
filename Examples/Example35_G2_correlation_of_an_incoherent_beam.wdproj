@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1121718457">
+	<Description>Second order G2(t) correlation experiment between two detectors with an incoherent broadband source shows photon bunching between detectors.</Description>
+	<Scene Width="1000" Height="450" />
+	<Simulation Steps="4000" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="6.24" BlackLevel="-0.05" Preview="false" />
+		<Intensity ColorScheme="Purple rain" Brightness="6.05" />
+	</Display>
+	<Source Name="Incoherent beam source" X="99" Y="159" Mode="Pulsed" OffWidth="9">
+		<Array SizeX="10" SizeY="10" SpacingX="2" SpacingY="2" Angle="19" RandomFrequency="40" RandomPhase="179" RandomOffWidth="8" RandomPosition="1" />
+	</Source>
+	<Rectangle Name="Housing" X="87" Y="161" Mirror="true" Absorption="255" AbsorptionRamp="10" Length="108" Width="118" />
+	<Rectangle Name="Opening 1" X="99" Y="162" RefractiveIndex="1" Length="56" />
+	<Rectangle Name="Opening 2" X="133" Y="162" RefractiveIndex="1" Length="44" Width="12" />
+	<Rectangle Name="Beam splitter" X="578" Y="154" Angle="45" RefractiveIndex="2.43" Length="1" Width="293" />
+	<Lens Name="Collimating lens" X="376" Y="157" Coating="3" R1="317.55" R2="-284.46" />
+	<Rectangle Name="Absorber 1" X="375" Y="22" Angle="-91" Absorption="208" Length="70" Width="23" />
+	<Rectangle Name="Absorber 2" X="372" Y="335" Angle="-91" Absorption="208" Length="159" Width="37" />
+	<Probe Name="G(2) correlation detector signal" Layer="Intensity" Measurement="Value" Kind="Line" Detector="Correlation" Sensitivity="2000" CorrelationRange="100" CorrelationBin="2" AX="580" AY="383" BX="807" BY="145" BoxSize="Custom" BoxX="699" BoxY="262" BoxWidth="288" BoxHeight="178" AutoScaleY="false" YMin="0" YMax="3" />
+</Project>

@@ -111,29 +111,29 @@ public sealed class FresnelLensPart : LensPart
 		(double r1, double r2) = FittedRadii();
 		double half = Math.Max(2, Diameter) / 2.0;
 		double vertex = Math.Max(1, Thickness) / 2.0;
-		List<(double X, double Y)> first = Profile(-vertex, r1, half, ZoneCount, ZoneDivision);
-		List<(double X, double Y)> second = Profile(vertex, r2, half, ZoneCount, ZoneDivision);
+		List<(double X, double Y)> first = Profile(-vertex, r1, half, ZoneCount, ZoneDivision, ConicOf(1));
+		List<(double X, double Y)> second = Profile(vertex, r2, half, ZoneCount, ZoneDivision, ConicOf(2));
 		second.Reverse();
 		return [.. first, .. second];
 	}
 
 	/// <summary>One surface's profile from −half to half: the zones in turn by their boundaries (<see cref="LensPart.ZoneBound"/>), each sampled along its arc from its own start at the vertex plane, so a zone's last point and the next zone's first make the step.</summary>
-	private static List<(double X, double Y)> Profile(double vertex, double radius, double half, int zones, ZoneDivision division)
+	private static List<(double X, double Y)> Profile(double vertex, double radius, double half, int zones, ZoneDivision division, double conic)
 	{
 		int steps = Math.Max(2, 32 / zones);
 		var points = new List<(double X, double Y)>(2 * zones * (steps + 1));
 		for (int k = -zones; k < zones; k++)
 		{
 			int zone = k < 0 ? -k - 1 : k;
-			double inner = ZoneBound(radius, half, zones, division, zone);
-			double outer = ZoneBound(radius, half, zones, division, zone + 1);
-			double shift = SurfaceSag(radius, inner);
+			double inner = ZoneBound(radius, half, zones, division, zone, conic);
+			double outer = ZoneBound(radius, half, zones, division, zone + 1, conic);
+			double shift = SurfaceSag(radius, inner, conic);
 			// the negative side runs from the zone's outer edge in to its inner one
 			(double from, double to) = k < 0 ? (-outer, -inner) : (inner, outer);
 			for (int i = 0; i <= steps; i++)
 			{
 				double y = from + (to - from) * i / steps;
-				points.Add((vertex + SurfaceSag(radius, y) - shift, y));
+				points.Add((vertex + SurfaceSag(radius, y, conic) - shift, y));
 			}
 		}
 		return points;
