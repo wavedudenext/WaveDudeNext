@@ -37,7 +37,7 @@ namespace LibraryCheck;
 // Drives the library end to end: CPU and (if available) GPU engines over the same scene and compares their
 // fields, seed determinism, the model-to-emitter mapping, the frame store, the renderer, the colour scheme
 // files, the optical part painter and a headless run. Exit code 0 = all checks passed.
-internal static class Program
+internal static partial class Program
 {
 	private static int _failures;
 
@@ -246,6 +246,49 @@ internal static class Program
 			ExportChecks.Bench(args.Length > 1 ? int.Parse(args[1]) : 1920, args.Length > 2 ? int.Parse(args[2]) : 1080);
 			return 0;
 		}
+		if (args.Length > 0 && args[0] == "groups")
+		{
+			// just the groups' checks (2026-12-08)
+			CheckGroups();
+			Console.WriteLine(_failures == 0 ? "GROUPS OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
+		if (args.Length > 0 && args[0] == "materials")
+		{
+			// just the dispersive glass's and the gain medium's checks (2026-11-30), a minute at most
+			CheckDispersion();
+			CheckGain();
+			Console.WriteLine(_failures == 0 ? "MATERIALS OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
+		if (args.Length > 0 && args[0] == "correlation")
+		{
+			// just the g(2) correlation detector's checks (2026-12-01)
+			CheckCorrelation();
+			Console.WriteLine(_failures == 0 ? "CORRELATION OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
+		if (args.Length > 0 && args[0] == "beams")
+		{
+			// just the Gaussian beam's and the plane wave's checks (2026-12-01)
+			CheckBeams();
+			Console.WriteLine(_failures == 0 ? "BEAMS OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
+		if (args.Length > 0 && args[0] == "slits")
+		{
+			// just the multi-slit's checks (2026-11-30)
+			CheckMultiSlit();
+			Console.WriteLine(_failures == 0 ? "SLITS OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
+		if (args.Length > 0 && args[0] == "pml")
+		{
+			// just the perfectly matched layer's checks (2026-12-06)
+			CheckPerfectlyMatched(64, 48);
+			Console.WriteLine(_failures == 0 ? "PML OK" : _failures + " check(s) failed");
+			return _failures == 0 ? 0 : 1;
+		}
 		if (args.Length > 0 && args[0] == "export")
 		{
 			// just the export checks (they take a few seconds and need no engine)
@@ -271,11 +314,13 @@ internal static class Program
 		CheckEmittersOnOneCell(W, H);
 		CheckMovable();
 		CheckRanges();
+		CheckGroups();
 		CheckHistory();
 		CheckClipboard();
 		CheckProjectSchema();
 		CheckUnreadableFile();
 		CheckOpenEdges(W, H);
+		CheckPerfectlyMatched(W, H);
 		CheckWorkGroups();
 		CheckFrameStore(scene);
 		CheckFirstStart();
@@ -288,12 +333,19 @@ internal static class Program
 		CheckParts();
 		CheckPainterRuns();
 		CheckAbsorbingParts();
+		CheckDispersion();
+		CheckGain();
+		CheckConic();
+		CheckBeams();
+		CheckProbePresets();
+		CheckCorrelation();
 		CheckXorGate();
 		CheckGatePortFollower();
 		CheckZonePlate();
 		CheckDiffuser();
 		CheckInterferenceFilter();
 		CheckSimpleGrating();
+		CheckMultiSlit();
 		CheckFresnelLens();
 		CheckDetectors();
 		CheckFacettedGrating();
@@ -370,7 +422,7 @@ internal static class Program
 			}
 			largest = Math.Max(largest, bytes);
 		}
-		Check(examples >= 33 && over.Count == 0,
+		Check(examples >= 45 && over.Count == 0,
 			$"first start: at the browser tier's quality {examples - over.Count} of {examples} examples keep their frames in a page's {FrameMemory.Gigabytes(budget)}, the largest {largest:N0} bytes of {budget:N0}"
 			+ (over.Count == 0 ? "" : "; over it: " + string.Join(", ", over)));
 	}
@@ -392,6 +444,7 @@ internal static class Program
 			("Display", () => { var d = new Display(); return (d.Normalize, [d, d.Field, d.Intensity, d.Video]); }),
 			("Source", () => { var s = new Source { Array = new SourceArray() }; return (s.Normalize, [s, s.Array]); }),
 			("Probe", () => { var p = new Probe(); return (p.Normalize, [p]); }),
+			("ItemGroup", () => { var g = new ItemGroup(); return (g.Normalize, [g]); }),
 			("ColorStop", () =>
 			{
 				var scheme = new ColorScheme();
@@ -418,7 +471,8 @@ internal static class Program
 		// clamped by Normalize() against a bound that depends on another value, which stays in code alone (CLAUDE.md)
 		// (a probe's value axis falls back to -1..1 when its top is not above its bottom)
 		// (a grating's dot diameter is capped at half the smaller spacing)
-		HashSet<string> dependentBounds = ["Probe.YMin", "Probe.YMax", "SimpleGratingPart.Diameter"];
+		HashSet<string> dependentBounds = ["Probe.YMin", "Probe.YMax", "SimpleGratingPart.Diameter", "MultiSlitPart.SlitWidth", "ShapePart.NonlinearCoefficient",
+			"ShapePart.DispersionCoefficient", "LensPart.DispersionCoefficient", "Source.EdgeWidth", "Probe.CorrelationBin"];
 		int total = 0;
 		foreach ((string name, Func<(Action Normalize, object[] Targets)> make) in cases)
 		{
@@ -548,13 +602,14 @@ internal static class Program
 		probe.Kind = ProbeKind.Line;
 		probe.BoxSize = ProbeBoxSize.Custom;
 		project.AddColorScheme();
+		project.AddGroup([source, probe]);
 		foreach (Type kind in typeof(OpticalPart).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(OpticalPart)) && !t.IsAbstract).OrderBy(t => t.Name))
 		{
 			project.AddPart(kind);
 		}
 		string xml = SaveToText(project);
 		string newLine = Environment.NewLine;
-		Check(xml.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>" + newLine + "<!DOCTYPE Project [" + newLine + "\t<!") && xml.Contains(newLine + "]>" + newLine + "<Project Version=\"4\""),
+		Check(xml.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>" + newLine + "<!DOCTYPE Project [" + newLine + "\t<!") && xml.Contains(newLine + "]>" + newLine + $"<Project Version=\"{Project.CurrentVersion}\""),
 			"the file holds the declaration, the DTD and then the root");
 		List<string> errors = ValidateAgainstDtd(xml);
 		Check(errors.Count == 0, "a project with every kind of object validates against its DTD" + (errors.Count == 0 ? "" : ": " + errors[0]));
@@ -1465,7 +1520,8 @@ internal static class Program
 		Check(plain.Rim == 0 && plain.Width == W && !plain.OpenEdges && plain.D[0] == 0f && plain.D[8 * W + 8] == 1f, "a positive damping edge stays inside the canvas, reflective by default");
 		// the default (2026-10-22, the user's choice): open with a 32 px rim outside, format version 3 then, 4 since 2026-11-09; older files keep what they meant
 		var fresh = new Project();
-		Check(fresh.Scene.DampingEdge == -32 && fresh.Scene.Edges == EdgeMode.Open && fresh.Version == 4 && fresh.Scene.IsDefault, "a new project is open with a 32 px rim outside, format version 4, its scene element left out of the file");
+		Check(fresh.Scene.DampingEdge == -32 && fresh.Scene.Edges == EdgeMode.Open && fresh.Version == Project.CurrentVersion && fresh.Scene.IsDefault, $"a new project is open with a 32 px rim outside, format version {Project.CurrentVersion}, its scene element left out of the file");
+		string Versioned = $"Version=\"{Project.CurrentVersion}\"";
 		static Project LoadXml(string xml)
 		{
 			using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
@@ -1482,7 +1538,7 @@ internal static class Program
 			saved.Save(stream);
 			savedXml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
 		}
-		Check(savedXml.Contains("Version=\"4\"") && savedXml.Contains("DampingEdge=\"0\""), "saved again it is version 4 and says DampingEdge=\"0\" explicitly");
+		Check(savedXml.Contains(Versioned) && savedXml.Contains("DampingEdge=\"0\""), "saved again it is of the current version and says DampingEdge=\"0\" explicitly");
 		// version 4 (2026-11-09): "Outline in the export" is on by default and a new zone plate is 32 px thick without a
 		// rise (Jeroen's choices of 2026-11-08); a file up to version 3 that leaves those attributes out meant off, 64 and
 		// 32, and keeps them
@@ -1497,9 +1553,9 @@ internal static class Program
 			"a version-4 file without the attributes has the defaults of its version: the outline in the export, the plate 32 px thick without a rise");
 		string olderXml = SaveToText(older);
 		Project again = LoadText(olderXml);
-		Check(olderXml.Contains("Version=\"4\"") && olderXml.Split("OverlayInExport=\"false\"").Length == 3 && olderXml.Contains("Thickness=\"64\"") && olderXml.Contains("Coating=\"32\"")
+		Check(olderXml.Contains(Versioned) && olderXml.Split("OverlayInExport=\"false\"").Length == 3 && olderXml.Contains("Thickness=\"64\"") && olderXml.Contains("Coating=\"32\"")
 			&& again.Display is { Field.OverlayInExport: false, Intensity.OverlayInExport: false } && again.Parts[0] is ZonePlatePart { Thickness: 64, Coating: 32 },
-			"saved again the version-3 file is version 4 and says all four explicitly, and reads back the same");
+			"saved again the version-3 file is of the current version and says all four explicitly, and reads back the same");
 		// the root element alone: the document type definition before it names every attribute
 		string currentXml = SaveToText(current);
 		currentXml = currentXml[currentXml.IndexOf("]>", StringComparison.Ordinal)..];
@@ -1609,6 +1665,130 @@ internal static class Program
 			Run(gpu, 300);
 			float diff = MaxDiff(cpuField, gpu.FieldData);
 			Check(gpu.Rim == 32 && gpu.Width == W && gpu.Stride == W + 66 && diff < 1e-3f * Math.Max(1f, MaxAbs(cpuField)), "GPU agrees with the CPU on the rim and the open edge (max diff " + diff + ")");
+		}
+	}
+
+	/// <summary>
+	/// The perfectly matched layer (2026-12-06, <see cref="PerfectlyMatchedLayer"/>): the layer lies outside the canvas,
+	/// |DampingEdge| thick, a positive damping edge included; the CPU and the GPU step it alike on both stencils; and
+	/// against a reference canvas too wide to reflect, it sends back far less than the damping rim of the same thickness,
+	/// for a pulse from near a corner, which meets two edges at every angle up to grazing.
+	/// </summary>
+	private static void CheckPerfectlyMatched(int W, int H)
+	{
+		Console.WriteLine("--- the perfectly matched layer");
+		Check(PerfectlyMatchedLayer.RimOf(-16, true) == 16 && PerfectlyMatchedLayer.RimOf(16, true) == 16 && PerfectlyMatchedLayer.RimOf(16, false) == 0 && PerfectlyMatchedLayer.RimOf(-16, false) == 16,
+			"the layer is |DampingEdge| thick, a positive edge included; the damping rim only for a negative edge");
+		SceneData layered = SceneData.Empty(8, 8, 4, 1.0, false, true);
+		SceneData bare = SceneData.Empty(8, 8, 0, 1.0, false, true);
+		Check(layered is { Width: 16, Height: 16, Rim: 4, PerfectlyMatched: true, OpenEdges: false } && bare is { Width: 8, Rim: 0, PerfectlyMatched: false },
+			"a damping edge of 4 with a perfectly matched layer grows an 8x8 scene to 16x16; one of 0 is the plain wall");
+		Check(layered.D[0] == 1f && layered.D[4 * 16 + 4] == 1f, "the layer's cells are not damped by the rim's ramp");
+		var withLayer = new Scene { Edges = EdgeMode.PerfectlyMatched, DampingEdge = 16 };
+		var withoutLayer = new Scene { Edges = EdgeMode.PerfectlyMatched, DampingEdge = 0 };
+		Check(withLayer.HasRim && !withoutLayer.HasRim, "a scene with a perfectly matched layer of some thickness has a rim, one of none not");
+		Check(!new WaveSimulator(SceneData.Empty(W, H, -16, 1.0, false, true), new EngineOptions(1.0, 1.0, false, false, 10.0, 1.0), []).TryReplaceScene(SceneData.Empty(W, H, -16, 1.0, true)),
+			"an engine with a perfectly matched layer refuses a scene with the damping rim of the same grid");
+		// what comes back: a Gaussian pulse from the canvas's centre, and from 40 px off the top left corner, whose wave meets
+		// the far ends of the top and left edges almost grazing, the hardest case for a layer of finite thickness; the canvas
+		// against the same region of a reference canvas grown by a margin no reflection crosses within the steps run, the
+		// largest difference against the largest amplitude the reference has within 40 px of the canvas's edges
+		const int cw = 240, ch = 160, margin = 230, steps = 420;
+		static List<Emitter> Pulse(int x, int y) => [Make(x, y, 120, 1.0) with { Mode = SourceMode.Pulsed, PulseShape = PulseShape.Gaussian, OnWidthCycles = 3, OffWidthCycles = 100000, OffWidthBase = 100000 }];
+		foreach ((bool fourth, bool corner) in new[] { (false, false), (true, false), (false, true), (true, true) })
+		{
+			int sx = corner ? 40 : cw / 2, sy = corner ? 40 : ch / 2;
+			var options = new EngineOptions(1.0, 1.0, false, fourth, 10.0, 1.0);
+			var referenceEngine = new WaveSimulator(SceneData.Empty(cw + 2 * margin, ch + 2 * margin, 0, 1.0, false), options, Pulse(sx + margin, sy + margin));
+			var references = new List<float[]>();
+			double edgeAmplitude = 0;
+			for (int step = 1; step <= steps; step++)
+			{
+				referenceEngine.AdvanceOneStep();
+				if (step % 10 == 0)
+				{
+					float[] canvas = CanvasRegion(referenceEngine, margin, cw, ch);
+					references.Add(canvas);
+					for (int y = 0; y < ch; y++)
+					{
+						for (int x = 0; x < cw; x++)
+						{
+							if (x < 40 || y < 40 || x >= cw - 40 || y >= ch - 40)
+							{
+								edgeAmplitude = Math.Max(edgeAmplitude, Math.Abs(canvas[y * cw + x]));
+							}
+						}
+					}
+				}
+			}
+			(int Step, int X, int Y) where = (0, 0, 0);
+			double Back(SceneData scene)
+			{
+				var engine = new WaveSimulator(scene, options, Pulse(sx, sy));
+				double back = 0;
+				where = (0, 0, 0);
+				for (int step = 1; step <= steps; step++)
+				{
+					engine.AdvanceOneStep();
+					if (step % 10 == 0)
+					{
+						float[] canvas = CanvasRegion(engine, 0, cw, ch);
+						float[] expected = references[step / 10 - 1];
+						for (int i = 0; i < canvas.Length; i++)
+						{
+							double d = Math.Abs(canvas[i] - expected[i]);
+							if (d > back)
+							{
+								back = d;
+								where = (step, i % cw, i / cw);
+							}
+						}
+					}
+				}
+				return back / edgeAmplitude;
+			}
+			double rim = Back(SceneData.Empty(cw, ch, -32, 1.0, true));
+			var rimWhere = where;
+			double layer = Back(SceneData.Empty(cw, ch, -32, 1.0, false, true));
+			string stencil = (fourth ? "4th order" : "9-point") + (corner ? ", from the corner" : ", from the centre");
+			Console.WriteLine($"  {stencil}, against a wide reference: the 32 px damping rim with the open ring {rim * 100:0.000} %, the 32 px perfectly matched layer {layer * 100:0.0000} % of the edge amplitude comes back (largest at step {rimWhere.Step}, ({rimWhere.X}, {rimWhere.Y}) and step {where.Step}, ({where.X}, {where.Y}))");
+			// measured 2026-12-06: from the centre 0.12 and 0.25 % against the rim's 4.7 and 10.8 %; from the corner 0.55 and 0.37 %
+			// against 3.4 and 4.6 %, the largest difference at the far end of the top edge, where the wave arrives at about 11 degrees
+			Check(layer < rim / (corner ? 5 : 15), $"{stencil}: the perfectly matched layer sends back under {(corner ? "a fifth" : "a fifteenth")} of what the damping rim of its thickness does");
+			Check(layer < (corner ? 0.01 : 0.005), $"{stencil}: the perfectly matched layer sends back under {(corner ? 1 : 0.5)} % of the edge amplitude");
+		}
+		// a long run stays bounded on both stencils, with a material inside the canvas reaching into the layer
+		foreach (bool fourth in new[] { false, true })
+		{
+			var engine = new WaveSimulator(SceneData.Empty(W, H, -12, 1.5, false, true), new EngineOptions(1.0, 1.0, false, fourth, 10.0, 1.0), [Make(W / 3, H / 2, 120, 1.0)]);
+			Run(engine, 6000);
+			double peak = MaxAbs(engine.FieldData);
+			Check(double.IsFinite(peak) && peak < 10, $"{(fourth ? "4th order" : "9-point")}: 6000 steps with a continuous source and an index of 1.5 stay bounded (peak {peak:0.000})");
+		}
+		// CPU = GPU with the layer, both stencils
+		foreach (bool fourth in new[] { false, true })
+		{
+			var options = new EngineOptions(1.0, 1.0, false, fourth, 10.0, 1.0);
+			SceneData scene = SceneData.Empty(W, H, 16, 1.0, false, true);
+			var wave = new List<Emitter> { Make(W / 2, H / 2, 120, 1.0) };
+			var cpu = new WaveSimulator(scene, options, wave);
+			Run(cpu, 300);
+			GpuWaveSimulator? gpu = GpuWaveSimulator.TryCreate(scene, options, wave, out string problems);
+			if (gpu == null)
+			{
+				Console.WriteLine("  skip GPU: " + problems);
+				return;
+			}
+			using (gpu)
+			{
+				Run(gpu, 300);
+				float diff = MaxDiff(cpu.FieldData, gpu.FieldData);
+				Check(gpu.Rim == 16 && diff < 1e-3f * Math.Max(1f, MaxAbs(cpu.FieldData)), $"{(fourth ? "4th order" : "9-point")}: the GPU agrees with the CPU on the perfectly matched layer (max diff {diff})");
+				// a scene replaced keeps the layer, and steps like a fresh engine
+				gpu.TryReplaceScene(scene);
+				Run(gpu, 300);
+				Check(MaxDiff(cpu.FieldData, gpu.FieldData) < 1e-3f * Math.Max(1f, MaxAbs(cpu.FieldData)), $"{(fourth ? "4th order" : "9-point")}: after a scene replacement the GPU steps the layer like a fresh engine");
+			}
 		}
 	}
 
@@ -3157,6 +3337,20 @@ internal static class Program
 		follower.BoxY = 61;
 		follower.AX = 75;
 		Check(follower.IsBoxAttached && follower.BoxX == 75 && follower.BoxY == 61, "a box put back on the probe is attached again");
+		// a box at the canvas's top or left edge away from its probe comes back from the file there (2026-12-01, found by a run of
+		// random projects: a 0 was left out of the file, and the reader's A moved the new probe's box onto the probe)
+		foreach ((int boxX, int boxY) in new[] { (75, 0), (0, 61), (0, 0), (75, 61) })
+		{
+			var edged = new Project();
+			Probe saved = edged.AddProbe(75, 61);
+			saved.BoxX = boxX;
+			saved.BoxY = boxY;
+			var file = new MemoryStream();
+			edged.Save(file);
+			Probe read = Project.Load(new MemoryStream(file.ToArray())).Probes.Single();
+			Check(read.BoxX == boxX && read.BoxY == boxY && read.IsBoxAttached == saved.IsBoxAttached,
+				$"a probe at (75, 61) with its box at ({boxX}, {boxY}) reads back with the box at ({read.BoxX}, {read.BoxY})");
+		}
 		Check(ProbeGraph.BoxInCanvas(probe, 1920, 1080) == new BoxRect(1520, 880, 400, 200), "box clamped into a full-HD canvas");
 		Check(ProbeGraph.BoxInCanvas(probe, 64, 48) == new BoxRect(0, 16, 64, 32), "box shrunk to the width of a 64 x 48 canvas, aspect kept");
 		probe.BoxSize = ProbeBoxSize.Custom;
@@ -3182,7 +3376,8 @@ internal static class Program
 		{
 			values[i] = 0.5f * MathF.Sin(i * 0.2f);
 		}
-		var point = new Probe { Name = "Point", Window = 500 };
+		// the axis titles off: the checks below pin the margins the labels alone take; the titles have their own checks
+		var point = new Probe { Name = "Point", Window = 500, ShowXAxisTitle = false, ShowYAxisTitle = false };
 		var data = new ProbeGraphData(values, 120, null, 0, 120);
 		ProbeGraph.ComputeRanges(point, data, 2500, out double xMin, out double xMax, out double yMin, out double yMax);
 		Check(xMin == 0 && xMax == 120, "running window, auto x: 0..samples shown (" + xMin + ".." + xMax + ")");
@@ -3226,6 +3421,73 @@ internal static class Program
 			"400 x 200 layout: font 11, plot at (" + layout.PlotX.ToString("0.0", inv) + ", " + layout.PlotY.ToString("0.0", inv) + ") " + layout.PlotWidth.ToString("0.0", inv) + " x " + layout.PlotHeight.ToString("0.0", inv) + " from the measured labels");
 		Check(layout.Curve.Length == 120 && layout.Curve[0].X > layout.PlotX && layout.Curve[^1].X <= layout.PlotX + layout.PlotWidth + 0.01 && layout.Title == "Point" && layout.Readout == "= " + ProbeGraph.FormatTick(values[119], inv),
 			"one point per sample inside the plot, title and readout");
+		// the axis titles (2026-11-19): a line below the step labels, a column on the left, the vertical one dropped first
+		var titled = new Probe { Name = "Titled", Window = 500 };
+		ProbeGraphLayout withTitles = ProbeGraph.Layout(titled, data, 2500, 400, 200, style, inv);
+		Check(withTitles.XTitle == "Step" && withTitles.YTitle == "Amplitude" && Math.Abs(withTitles.PlotX - (layout.PlotX + 14.3f + 1)) < 0.01
+			&& Math.Abs(withTitles.PlotHeight - (layout.PlotHeight - 14.3f)) < 0.01 && withTitles.LabelLeft == 3 + 14.3f + 1 && withTitles.XTitleTop > withTitles.PlotY + withTitles.PlotHeight,
+			"axis titles: Step below, Amplitude on the left, each taking one line of the plot");
+		ProbeGraphLayout smallTitled = ProbeGraph.Layout(titled, data, 2500, 200, 100, style, inv);
+		Check(smallTitled.ShowLabels && smallTitled.XTitle == "Step" && smallTitled.YTitle == "", "a 200 x 100 box keeps the step title and drops the vertical one, longer than its axis");
+		Check(ProbeGraph.YAxisTitleOf(new Probe { Layer = ProbeLayer.Intensity, Measurement = ProbeMeasurement.IntegratedValue }) == ProbeAxisTitle.IntegratedIntensity
+			&& ProbeGraph.YAxisTitleOf(new Probe { Detector = ProbeDetector.Counting }) == ProbeAxisTitle.DetectionsPerStep
+			&& ProbeGraph.YAxisTitleOf(new Probe { Detector = ProbeDetector.Imaging }) == ProbeAxisTitle.Detections
+			&& ProbeGraph.XAxisTitleOf(new Probe { Kind = ProbeKind.Line }) == ProbeAxisTitle.Position
+			&& ProbeGraph.XAxisTitleOf(new Probe { Graph = ProbeGraphKind.Spectrum }) == ProbeAxisTitle.Frequency
+			&& ProbeGraph.XAxisTitleOf(new Probe { Kind = ProbeKind.Line, Graph = ProbeGraphKind.Spectrum }) == ProbeAxisTitle.Position,
+			"axis titles by kind: integrated intensity, detections per step and in all, position along a line, frequency of a spectrum (not of a line)");
+		// the spectrum (2026-11-19): 0.3 at frequency 50, 0.1 at 100, a constant 0.05, at the default frequency scale
+		double Omega(double level) => level / 255.0 * 0.5 * Simulation.DefaultSourceFrequencyScale;
+		float[] tones = Enumerable.Range(0, 6000).Select(i => (float)(0.05 + 0.3 * Math.Sin(Omega(50) * (i + 1)) + 0.1 * Math.Sin(Omega(100) * (i + 1) + 1.0))).ToArray();
+		var spectral = new Probe { Name = "Spectrum", Graph = ProbeGraphKind.Spectrum, TimeConstant = 500 };
+		float[] spectrum = ProbeGraph.SpectrumOf(spectral, tones, tones.Length, 0, out double spectrumTop)!;
+		float At(double level) => spectrum[(int)Math.Round(level / spectrumTop * (spectrum.Length - 1))];
+		Check(spectrumTop == 255 && Math.Abs(At(50) - 0.3) < 0.003 && Math.Abs(At(100) - 0.1) < 0.003 && Math.Abs(spectrum[0] - 0.05) < 0.001 && At(75) < 0.01,
+			"spectrum, time constant 500: 0.3 at 50, 0.1 at 100, the constant 0.05 at 0, little between (" + At(50).ToString("0.0000", inv) + ", " + At(100).ToString("0.0000", inv) + ", " + spectrum[0].ToString("0.0000", inv) + ", " + At(75).ToString("0.0000", inv) + ")");
+		ProbeGraphLayout spectrumLayout = ProbeGraph.Layout(spectral, new ProbeGraphData(tones, tones.Length, null, 0, tones.Length), 6000, 400, 200, style, inv);
+		Check(spectrumLayout.Readout == "peak 50" && spectrumLayout.XTitle == "Frequency" && spectrumLayout.XTicks[^1].Label == "250" && spectrumLayout.YTicks.All(t => !t.Label.StartsWith('-')),
+			"spectrum graph: peak 50 read out, the frequency axis to 255, no negative amplitudes (" + spectrumLayout.Readout + ")");
+		spectral.MaxFrequency = 5000;
+		ProbeGraph.SpectrumOf(spectral, tones, tones.Length, 0, out double nyquistTop);
+		Check(Math.Abs(nyquistTop - Math.PI * 510 / Simulation.DefaultSourceFrequencyScale) < 1e-9, "the frequency axis stops at the grid's limit, half a cycle a step (" + nyquistTop.ToString("0.0", inv) + ")");
+		// the averaged spectrum (2026-12-03): the same heights as the fading one, and a random signal's scatter far smaller
+		var averaged = new Probe { Graph = ProbeGraphKind.Spectrum, TimeConstant = 500, AverageSpectrum = true };
+		spectrum = ProbeGraph.SpectrumOf(averaged, tones, tones.Length, 0, out spectrumTop)!;
+		Check(Math.Abs(At(50) - 0.3) < 0.006 && Math.Abs(At(100) - 0.1) < 0.003 && Math.Abs(spectrum[0] - 0.05) < 0.002 && At(75) < 0.01,
+			"averaged spectrum: 0.3 at 50, 0.1 at 100, the constant 0.05 at 0, little between (" + At(50).ToString("0.0000", inv) + ", " + At(100).ToString("0.0000", inv) + ", " + spectrum[0].ToString("0.0000", inv) + ", " + At(75).ToString("0.0000", inv) + ")");
+		var noiseSource = new Random(7);
+		float[] noise = Enumerable.Range(0, 200_000).Select(_ => (float)(noiseSource.NextDouble() - 0.5)).ToArray();
+		double Scatter(float[] s)
+		{
+			double[] band = Enumerable.Range(0, s.Length).Where(j => j * spectrumTop / (s.Length - 1) is >= 20 and <= 230).Select(j => (double)s[j]).ToArray();
+			double mean = band.Average();
+			return Math.Sqrt(band.Sum(v => (v - mean) * (v - mean)) / band.Length) / mean;
+		}
+		double fadingScatter = Scatter(ProbeGraph.SpectrumOf(new Probe { Graph = ProbeGraphKind.Spectrum, TimeConstant = 500 }, noise, noise.Length, 0, out _)!);
+		double averagedScatter = Scatter(ProbeGraph.SpectrumOf(averaged, noise, noise.Length, 0, out _)!);
+		Check(fadingScatter > 0.3 && averagedScatter < 0.1, "white noise: the fading spectrum scatters by " + fadingScatter.ToString("0.000", inv)
+			+ " of its mean, the averaged one by " + averagedScatter.ToString("0.000", inv));
+		// the smoothing (2026-12-03): a spike smoothed to a Gaussian of the width asked for, a constant spectrum kept, a line probe's profile through the graph's data
+		float[] spike = new float[201];
+		spike[100] = 1f;
+		float[] smoothedSpike = ProbeGraph.Smoothed(spike, 0, 10.0, false);
+		int halfWide = smoothedSpike.Count(v => v >= smoothedSpike[100] / 2f);
+		Check(Math.Abs(smoothedSpike.Sum() - 1f) < 1e-4 && halfWide is 9 or 10 or 11 && ProbeGraph.Smoothed(spike, 0, 0.2, false) == spike,
+			"smoothing: a spike keeps its area and is " + halfWide + " points wide at half its height for a width of 10; under half a point nothing changes");
+		float[] flat = Enumerable.Repeat(0.5f, 50).Prepend(3f).ToArray();
+		float[] smoothedFlat = ProbeGraph.Smoothed(flat, 1, 8.0, true);
+		Check(smoothedFlat[0] == 3f && smoothedFlat.Skip(1).All(v => Math.Abs(v - 0.5f) < 1e-6), "smoothing in power from point 1: a constant stays, the point at 0 is left alone");
+		var smoothLine = new Probe { Kind = ProbeKind.Line, Smoothing = 20 };
+		var lineData = new ProbeGraphData(null, 0, spike, 400.0, 10);
+		float[] smoothedProfile = ProbeGraph.GraphedData(smoothLine, lineData).Profile!;
+		Check(smoothedProfile.Count(v => v >= smoothedProfile.Max() / 2f) is 9 or 10 or 11 && ProbeGraph.GraphedData(new Probe { Kind = ProbeKind.Line }, lineData).Profile == spike,
+			"a line probe's smoothing of 20 px on a 400 px line of 201 points is 10 points wide; without smoothing the profile is the recorded one");
+		var clamped = new Probe { Smoothing = 2000.04 };
+		clamped.Normalize();
+		var rounded = new Probe { Smoothing = 3.14 };
+		rounded.Normalize();
+		Check(clamped.Smoothing == Probe.MaxSmoothing && rounded.Smoothing == 3.1 && new Probe { Kind = ProbeKind.Line }.CanSmooth && !new Probe().CanSmooth && new Probe { Graph = ProbeGraphKind.Spectrum }.CanSmooth,
+			"smoothing held to 0 … 1000 in steps of 0.1; offered for a profile and a spectrum, not a graph over time");
 		Check(layout.YTicks.Any(t => t.IsZero && Math.Abs(t.Position - (layout.PlotY + layout.PlotHeight / 2)) < 2) && layout.XTicks.Count >= 4 && layout.XTicks[0].Label == "0", "zero line in the middle, step ticks from 0");
 		Check(ProbeGraph.Layout(point, data, 2500, 30, 20, style, inv).IsVisible == false && ProbeGraph.Layout(point, data, 2500, 80, 40, style, inv) is { IsVisible: true, HasPlot: false }, "too small: nothing, or the box alone");
 		ProbeGraphLayout bare = ProbeGraph.Layout(point, data, 2500, 120, 45, style, inv);
@@ -3461,6 +3723,11 @@ internal static class Program
 			var phase = project.AddPart<SimpleGratingPart>();
 			phase.X = 260; phase.Y = 30; phase.Angle = angle; phase.Mirror = false; phase.Columns = 2; phase.Rows = 5; phase.ColumnSpacing = 9; phase.RowSpacing = 7;
 			phase.Diameter = 3; phase.RefractiveIndex = 2.1; phase.Absorption = 150; phase.AbsorptionRamp = 2;
+			// an absorbing triple slit whose outer slits cut the plate's ends, and a mirror double slit
+			var slits = project.AddPart<MultiSlitPart>();
+			slits.X = 380; slits.Y = 330; slits.Angle = angle; slits.Width = 90; slits.Slits = 3; slits.SlitSpacing = 40; slits.SlitWidth = 7;
+			var mirrorSlits = project.AddPart<MultiSlitPart>();
+			mirrorSlits.X = 160; mirrorSlits.Y = 330; mirrorSlits.Angle = angle; mirrorSlits.Length = 9; mirrorSlits.Width = 70; mirrorSlits.SlitSpacing = 21; mirrorSlits.SlitWidth = 5; mirrorSlits.Mirror = true;
 			// a facetted grating, its band on the back, and a square-wave mirror one
 			var facetted = project.AddPart<FacettedGratingPart>();
 			facetted.X = 60; facetted.Y = 330; facetted.Angle = angle; facetted.Length = 14; facetted.Width = 80; facetted.Pitch = 9; facetted.Amplitude = 2.5;
@@ -3518,7 +3785,7 @@ internal static class Program
 		var noise = new Random(7);
 		foreach ((string name, ScenePixels pixels) in new[]
 		{
-			("Example 16 painted", PartPainter.Paint(null, 1500, 900, 1.0, cases.First(c => c.Name.StartsWith("Example16")).Parts)!),
+			("Example 27 painted", PartPainter.Paint(null, 1500, 900, 1.0, cases.First(c => c.Name.StartsWith("Example27")).Parts)!),
 			("noise 1920 × 1080", new ScenePixels(1920, 1080, 1920 * 4, Enumerable.Range(0, 1920 * 1080 * 4).Select(_ => (byte)noise.Next(256)).ToArray())),
 			("noise 5 × 3", new ScenePixels(5, 3, 20, Enumerable.Range(0, 60).Select(_ => (byte)noise.Next(256)).ToArray())),
 		})
@@ -3697,6 +3964,89 @@ internal static class Program
 	/// <summary>Red at canvas pixel (x, y) of a painted scene.</summary>
 	private static int RedAt(ScenePixels pixels, int x, int y) => pixels.Bgra[y * pixels.StrideBytes + x * 4 + 2];
 
+	/// <summary>
+	/// A lens's conic constants, one a surface (2026-12-02, Jeroen's request): the sag of a parabola, a hyperbola and an oblate
+	/// ellipse against their closed forms; a conic above −1 raises its surface's radius to half the diameter times √(1 + K); a
+	/// parabola too deep for the thickness is flattened to the radius whose sag fits; a parabolic surface is painted where the
+	/// parabola lies, not where the sphere of its radius would, as the first surface and as the second; and K = 0 is the circle bit
+	/// for bit, saved without the attribute.
+	/// </summary>
+	private static void CheckConic()
+	{
+		Console.WriteLine("--- conic lens surfaces");
+		bool Near(double a, double b) => Math.Abs(a - b) < 1e-9;
+		Check(Near(LensPart.SurfaceSag(500, 100, -1), 10.0) && Near(LensPart.SurfaceSag(500, 100, -2), Math.Sqrt(260000) - 500)
+			&& Near(LensPart.SurfaceSag(500, 100, 1), (500 - Math.Sqrt(230000)) / 2) && Near(LensPart.SurfaceSag(-500, 100, -1), -10.0)
+			&& LensPart.SurfaceSag(500, 100, 0) == LensPart.SurfaceSag(500, 100) && LensPart.SurfaceSag(0, 100, -1) == 0.0,
+			"the sag of a parabola y²/2R, a hyperbola (K −2) √(R² + y²) − R, an oblate ellipse (K 1) (R − √(R² − 2y²))/2, signed by R; K 0 the circle, flat stays flat");
+		(double r1, double r2) = LensPart.FitRadii(300, 10, 100, -100, 1, ZoneDivision.EqualWidth, -1, -1);
+		(double oblate, double prolate) = LensPart.FitRadii(300, 4000, 100, -100, 1, ZoneDivision.EqualWidth, 3, -0.75);
+		Check(r1 == 2250 && r2 == -2250 && oblate == 300 && prolate == -100,
+			$"a biconvex parabolic lens of radii 100 in a plate of 10 is fitted to 2250 (sags of 5); on one lens an oblate first surface (K 3) needs a radius of 300 to span 300 px, a prolate second (K −0.75) keeps −100 ({r1}, {r2}, {oblate}, {prolate})");
+		const int W = 200, H = 120;
+		var project = new Project();
+		project.Scene.Width = W;
+		project.Scene.Height = H;
+		var lens = project.AddPart<LensPart>();
+		lens.X = 100;
+		lens.Y = 60;
+		lens.Diameter = 100;
+		lens.Thickness = 40;
+		lens.R1 = 50;
+		lens.R2 = 0;
+		lens.Coating = 0;
+		lens.Conic1 = -1;
+		// the parabola x = −20 + y²/100 crosses row 45 below the axis at 0.25, the sphere of radius 50 at 8.2
+		ScenePixels painted = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(RedAt(painted, 97, 105) == 100 && RedAt(painted, 103, 105) == 150 && RedAt(painted, 103, 60) == 150 && RedAt(painted, 77, 60) == 100,
+			"a parabolic face is painted along the parabola: outside left of it, glass right of it where a sphere of the same radius would still be outside");
+		// the same parabola as the second surface, the lens turned round: the conic follows its surface
+		lens.R1 = 0;
+		lens.Conic1 = 0;
+		lens.R2 = -50;
+		lens.Conic2 = -1;
+		ScenePixels mirrored = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(RedAt(mirrored, 102, 105) == 100 && RedAt(mirrored, 96, 105) == 150 && RedAt(mirrored, 122, 60) == 100,
+			"and as the second surface, on the right, its conic its own");
+		lens.R1 = 50;
+		lens.R2 = 0;
+		lens.Conic1 = 0;
+		lens.Conic2 = 0;
+		ScenePixels sphere = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(RedAt(sphere, 103, 105) == 100, "and with K 0 that pixel is outside the sphere's face");
+		var file = new MemoryStream();
+		project.Save(file);
+		string xml = System.Text.Encoding.UTF8.GetString(file.ToArray());
+		lens.Conic1 = -1;
+		lens.Conic2 = 2.5;
+		file = new MemoryStream();
+		project.Save(file);
+		// the handles on a conic lens: a vertex dragged keeps its rim; the grip keeps the surfaces and stops where an oblate one ends
+		var handled = new LensPart { Diameter = 100, Thickness = 40, R1 = 100, R2 = -100, Conic1 = -1, Conic2 = -1 };
+		double rim = handled.RimX(1);
+		handled.SetVertex(1, handled.VertexX(1) - 6);
+		double kept = handled.RimX(1);
+		double profile = handled.RimX(2) - handled.VertexX(2);
+		(double before1, double before2) = (handled.R1, handled.R2);
+		handled.SetExtents(100, (int)(handled.Thickness * 2));
+		// the part's centre moves by half the 6 px, so in the part frame the rim held on the canvas lies 3 px further right
+		Check(Math.Abs(kept - (rim + 3.0)) < 0.02 && handled.Thickness == 92 && handled.R1 == before1 && handled.R2 == before2 && Math.Abs((handled.RimX(2) - handled.VertexX(2)) - profile) < 1e-9,
+			$"a parabolic lens's vertex handle keeps the rim ({rim:0.###} → {kept:0.###}), its grip makes it thicker with the surfaces as they were");
+		// Jeroen's mirror of 2026-12-02: an oblate face (K 1) whose radius is the least that spans 664 px turns along the axis at
+		// the rim; spaced evenly across, the drawn outline's last step was a chord of about 85 px across that turn
+		var turning = new LensPart { Mirror = true, Diameter = 664, Thickness = 534, R1 = 469.52, R2 = 0, Conic1 = 1 };
+		(double X, double Y)[] drawn = turning.Outline();
+		double longest = Enumerable.Range(0, 32).Max(i => Math.Sqrt(Math.Pow(drawn[i + 1].X - drawn[i].X, 2) + Math.Pow(drawn[i + 1].Y - drawn[i].Y, 2)));
+		Check(longest < 40, $"the outline of a conic face is spaced closer where it turns: no step of its 32 longer than 40 px ({longest:0.#})");
+		var flattened = new LensPart { Diameter = 100, Thickness = 1000, R1 = 200, R2 = 0, Conic1 = 3 };
+		flattened.SetExtents(1000, 1000);
+		Check(flattened.Diameter == 200 && flattened.R1 == 200, $"an oblate surface (K 3, R 200) stops the grip at 200 px, where it ends ({flattened.Diameter})");
+		// the file's DTD names the attribute, so the element's own text is what counts
+		Check(!xml.Contains("Conic1=\"") && !xml.Contains("Conic2=\"") && System.Text.Encoding.UTF8.GetString(file.ToArray()).Contains("Conic1=\"-1\" Conic2=\"2.5\"")
+			&& Project.Load(new MemoryStream(file.ToArray())).Parts.OfType<LensPart>().Single() is { Conic1: -1.0, Conic2: 2.5 },
+			"each surface's constant is written only when it is not 0, and read back");
+	}
+
 	/// <summary>Sum over the canvas of the coverage a painted glass part of <paramref name="index"/> left on a background of index 1: the painted area in pixels.</summary>
 	private static double PaintedArea(ScenePixels pixels, double index)
 	{
@@ -3864,30 +4214,23 @@ internal static class Program
 		lens.R2 = -300;
 		lens.Normalize();
 		Check(Math.Abs(lens.R1 - 25010) < 1e-9 && Math.Abs(lens.R2 + 25010) < 1e-9 && Math.Abs(lens.EdgeThickness) < 1e-9, "the user's case: a 2000 × 40 lens gets radii of 25010 and fills its diameter");
-		// the size grip stretches the lens (2026-10-26): across with the profile held, along with the whole profile scaled, so a
-		// diagonal pull scales the lens as a whole; nothing stops it
+		// the size grip keeps the surfaces (2026-12-02, Jeroen's request; it had stretched the profile since 2026-10-26) and stops
+		// where they would conflict: a biconvex lens of radii 130 on 100 px has sags of 10 a side, so 20 thick is its least
+		bool Kept(LensPart part) => part.R1 == 130 && part.R2 == -130;
 		var gripped = new LensPart { Diameter = 100, Thickness = 20, R1 = 130, R2 = -130 };
 		gripped.SetExtents(400, 20);
-		Check(Math.Abs(gripped.R1 - 2005) < 1e-9 && Math.Abs(gripped.R2 + 2005) < 1e-9 && gripped.Diameter == 400 && gripped.Thickness == 20 && Math.Abs(gripped.EdgeThickness) < 1e-9,
-			$"dragged wider alone the sags of 10 stay and the radii follow the diameter ({gripped.R1}), the thickness and the edge as they were");
-		gripped = new LensPart { Diameter = 100, Thickness = 20, R1 = 130, R2 = -130 };
+		Check(Kept(gripped) && gripped.Diameter == 100 && gripped.Thickness == 20, $"dragged wider at its least thickness it stops: the edge is 0 ({gripped.Diameter} × {gripped.Thickness})");
+		gripped.SetExtents(100, 4);
+		Check(Kept(gripped) && gripped.Thickness == 20, "dragged thinner it stops at 20, the convex sags' sum");
 		gripped.SetExtents(100, 60);
-		Check(gripped.R1 == 56.67 && gripped.R2 == -56.67 && gripped.Thickness == 60 && gripped.Diameter == 100 && gripped.EdgeThickness >= 0.0 && gripped.EdgeThickness < 0.01,
-			$"dragged thicker alone the whole profile scales: sags of 30, R 3400 / 60 to a hundredth, {gripped.R1}, the edge still zero within a hundredth ({gripped.EdgeThickness})");
-		gripped = new LensPart { Diameter = 100, Thickness = 20, R1 = 130, R2 = -130 };
-		gripped.SetExtents(200, 40);
-		Check(Math.Abs(gripped.R1 - 260) < 1e-9 && Math.Abs(gripped.R2 + 260) < 1e-9, $"pulled out diagonally the lens scales as a whole: the radii doubled to {gripped.R1}");
-		gripped.SetExtents(200, 4);
-		Check(gripped.Thickness == 4 && Math.Abs(gripped.R1 - (10000 + 4) / 4.0) < 1e-9 && Math.Abs(gripped.EdgeThickness) < 1e-9, $"squashed to 4 thick it is the same lens squashed, sags of 2, R {gripped.R1}, never a slab");
-		gripped.SetExtents(100, 400);
-		Check(gripped.R1 == 50 && gripped.R2 == -50 && gripped.Thickness == 400, "stretched thicker than its surfaces can take at that diameter, they are hemispheres on a slab");
-		// a dragged radius is rounded to a hundredth of a pixel away from the lens (2026-10-28, Jeroen's report: sixteen decimals
-		// in the box): 3725 / 70 = 53.214... becomes 53.22, not 53.21, whose deeper sags would have had the surfaces refitted
-		gripped = new LensPart { Diameter = 100, Thickness = 20, R1 = 130, R2 = -130 };
-		gripped.SetExtents(100, 70);
-		gripped.Normalize();
-		Check(gripped.R1 == 53.22 && gripped.R2 == -53.22 && gripped.EdgeThickness >= 0.0 && gripped.EdgeThickness < 0.05,
-			$"a dragged radius is rounded to a hundredth of a pixel on the flatter side, 3725 / 70 giving {gripped.R1}, which Normalize keeps since the surfaces still fit (the edge a few hundredths, {gripped.EdgeThickness}: so curved a surface moves its rim by twice the rounding)");
+		Check(Kept(gripped) && gripped.Diameter == 100 && gripped.Thickness == 60 && Math.Abs(gripped.EdgeThickness - 40) < 1e-9, "dragged thicker the radii stay, the edge grows by as much (40)");
+		gripped.SetExtents(400, 60);
+		Check(Kept(gripped) && gripped.Diameter == 166 && gripped.Thickness == 60 && gripped.EdgeThickness >= 0.0,
+			$"then wider it stops at 166, where sags of 30 a side fill the 60 ({gripped.Diameter}, edge {gripped.EdgeThickness:0.###})");
+		gripped.SetExtents(60, 4);
+		Check(Kept(gripped) && gripped.Diameter == 60 && gripped.Thickness == 8, $"pulled diagonally inward the diameter goes first and the thickness stops at what 60 px needs ({gripped.Thickness})");
+		gripped.SetExtents(400, 400);
+		Check(Kept(gripped) && gripped.Diameter == 260 && gripped.Thickness == 400, "thick enough, it stops wider only at 260, where the surfaces are hemispheres");
 		// a surface handle: the vertex moves on the axis, the rim and the other surface stay; the position follows the centre
 		var shaped = new LensPart { X = 500, Y = 300, Diameter = 100, Thickness = 20, R1 = 0, R2 = 0 };
 		shaped.SetVertex(1, -30.0);
@@ -4262,7 +4605,7 @@ internal static class Program
 			project.Save(stream);
 			xml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
 		}
-		Check(xml.Contains("<BraggReflector Name=\"Bragg reflector 1\" X=\"100\" Y=\"60\" Angle=\"45\" Index2=\"2.2\" />") && xml.Contains("<Lens Name=\"Lens 1\" X=\"100\" Y=\"60\" />") && xml.Contains("<GrinLens Name=\"GRIN lens 1\" X=\"100\" Y=\"60\" />"),
+		Check(xml.Contains("<BraggReflector Name=\"Bragg reflector 1\" X=\"100\" Y=\"60\" Angle=\"45\" Index2=\"2.2\" />") && xml.Contains("<Lens Name=\"Lens 1\" X=\"100\" Y=\"60\" Diameter=\"300\" R1=\"500\" R2=\"-500\" Thickness=\"60\" />") && xml.Contains("<GrinLens Name=\"GRIN lens 1\" X=\"100\" Y=\"60\" />"),
 			"the file holds one element per kind, attributes only where they differ from the defaults");
 		Check(xml.Contains("<Outline Name=\"Outline 1\" X=\"100\" Y=\"60\" Mirror=\"true\">\r\n\t\t<Point X=\"3\" Y=\"-4\" />\r\n\t</Outline>".Replace("\r\n", Environment.NewLine)) || xml.Contains("<Outline Name=\"Outline 1\" X=\"100\" Y=\"60\" Mirror=\"true\">\n\t\t<Point X=\"3\" Y=\"-4\" />\n\t</Outline>"),
 			"an outline's points are Point children");
@@ -4287,6 +4630,22 @@ internal static class Program
 		Check(placed.AddSource() is { X: 200, Y: 150 } && placed.AddProbe() is { AX: 200, AY: 150, BX: 300, BY: 150 } && placed.AddPart<LensPart>() is { X: 200, Y: 150 }
 			&& placed.AddSource(10, 20) is { X: 10, Y: 20, Elements: [{ X: 10, Y: 20 }] } && placed.AddProbe(30, 40) is { AX: 30, AY: 40 } && placed.AddPart(typeof(LensPart), 50, 60) is { X: 50, Y: 60 },
 			"a new source, probe or part lands at the scene's centre, or where the application puts it (the canvas it shows); the source's emitter with it");
+		// the Add part menus' Lens and Mirror (2026-12-02, Jeroen's request): the same class, each with starting values of its own
+		var optics = new Project();
+		Check(optics.AddPart<LensPart>() is { Name: "Lens 1", Diameter: 300, Thickness: 60, R1: 500.0, R2: -500.0, Mirror: false }
+			&& optics.AddMirror(70, 80) is { Name: "Mirror 1", X: 70, Y: 80, Diameter: 300, Thickness: 40, R1: -500.0, R2: 0.0, Mirror: true } mirror
+			&& LensPart.FitRadii(mirror.Diameter, mirror.Thickness, mirror.R1, mirror.R2, 1) == (-500.0, 0.0) && LensPart.FitRadii(300, 60, 500.0, -500.0, 1) == (500.0, -500.0) && optics.AddMirror(0, 0).Name == "Mirror 2" && optics.AddPart<LensPart>().Name == "Lens 2"
+			&& new LensPart() is { Diameter: LensPart.DefaultDiameter, Thickness: LensPart.DefaultThickness, R1: LensPart.DefaultR1, Mirror: false },
+			"a new lens is 300 across, 60 thick, radii ±500; a new mirror 300 across, 40 thick, R1 -500, a flat back, named 'Mirror n'; the file's defaults unchanged");
+		// the Add part menus' four materials (2026-12-03, Jeroen's request): a new rectangle with its material set, named by what it is
+		var plain = optics.AddPart<RectanglePart>();
+		Check(optics.AddPart(PartPreset.GainMedium, 10, 20) is RectanglePart { Name: "Laser gain medium 1", X: 10, Y: 20, ActiveMedium: true, IsActiveMedium: true, Preset: ActiveMediumPreset.GainMedium, Nonlinearity: Nonlinearity.None } gain
+				&& gain.Length == plain.Length && gain.Width == plain.Width
+			&& optics.AddPart(PartPreset.NonlinearMaterial, 0, 0) is RectanglePart { Name: "Non-linear material 1", ActiveMedium: false, Nonlinearity: Nonlinearity.SecondOrder }
+			&& optics.AddPart(PartPreset.Fluorescent, 0, 0) is RectanglePart { Name: "Fluorescent object 1", ActiveMedium: true, Preset: ActiveMediumPreset.Fluorescent, PumpRate: 0.0 }
+			&& optics.AddPart(PartPreset.SaturableAbsorber, 0, 0) is RectanglePart { Name: "Saturable absorber 1", ActiveMedium: true, Preset: ActiveMediumPreset.SaturableAbsorber, QuantumEfficiency: 0.0 }
+			&& optics.AddPart(PartPreset.GainMedium, 0, 0).Name == "Laser gain medium 2" && optics.AddPart(PartPreset.Mirror, 0, 0) is LensPart { Name: "Mirror 3", Mirror: true },
+			"the four materials of the Add part menus are new rectangles of the plain one's size: a gain medium, a second-order nonlinearity, a fluorescent dye and a saturable absorber, named by what they are");
 		Check(partTypes.Length > 0 && partTypes.All(type => elements.Contains(type) && adder.AddPart(type) is { } added && added.GetType() == type && added.Name == added.NameStem + " 1"),
 			$"each of the {partTypes.Length} part classes has its file element and is added by its type as '<stem> 1'");
 		Check(xml.Contains("<Node X=\"-100\" Y=\"0\" OutX=\"67\" />") && xml.Contains("<Node X=\"100\" Y=\"0\" InX=\"-67\" />"), "a fibre's nodes are sparse Node children: handles only where set, Smooth only when off");
@@ -4658,6 +5017,209 @@ internal static class Program
 		}
 		Check(xml.Contains("<SimpleGrating Name=\"Grating 1\" X=\"120\" Y=\"280\" Mirror=\"true\" Rows=\"7\" />") && back.Parts[0] is SimpleGratingPart { Mirror: true, Rows: 7, Columns: 1, Diameter: 2 },
 			"the grating element is sparse, and a loaded grating has its values");
+	}
+
+	/// <summary>
+	/// The multi-slit (2026-11-30, Jeroen's request): a new one, its bars, the painting against rectangles of the same
+	/// material, the bounds, the outline, the file; then on the 4th-order stencil what the new plate lets through and sends
+	/// back of a plane pulse, against a mirror plate's, and the double slit's fringes on a screen behind it against
+	/// d sin θ = λ.
+	/// </summary>
+	private static void CheckMultiSlit()
+	{
+		Console.WriteLine("--- multi-slit");
+		const int width = 400, height = 400, cx = 200, cy = 200;
+		var project = new Project();
+		project.Scene.Width = width;
+		project.Scene.Height = height;
+		var slit = project.AddPart<MultiSlitPart>();
+		slit.X = cx;
+		slit.Y = cy;
+		Check(slit.Name == "Multi-slit 1" && slit is { Length: 30, Width: 500, Slits: 2, SlitWidth: 15, SlitSpacing: 100, MaxSlitWidth: 99, Mirror: false, RefractiveIndex: 1.0, Absorption: 255, AbsorptionRamp: 4, Coating: 0, CanBeActiveMedium: false }
+			&& new MultiSlitPart() is { RefractiveIndex: ShapePart.DefaultIndex, Length: MultiSlitPart.DefaultLength, Width: MultiSlitPart.DefaultWidth, SlitWidth: MultiSlitPart.DefaultSlitWidth }
+			&& slit.Bars() is [(-250, -57.5), (-42.5, 42.5), (57.5, 250)] && slit.Vertices() is [(-15, -250), (15, -250), (15, 250), (-15, 250)] && slit.AxisReach == 15.0
+			&& slit.OutlineFigures().Length == 3 && slit.OutlineFigures()[1] is [(-15, -42.5), (15, -42.5), (15, 42.5), (-15, 42.5)],
+			"a new multi-slit (2026-12-02, Jeroen's choice): 'Multi-slit 1', a double slit of 15 px slits 100 px apart in a plate 30 × 500, index 1, absorption 255 over 4 px, no gain medium; three bars, each an outline figure; a loaded one keeps the file's values");
+		// the checks below are on the earlier plate: 40 × 300, 10 px slits 50 apart, absorption 128 over 8 px
+		slit.Length = 40;
+		slit.Width = 300;
+		slit.SlitWidth = 10;
+		slit.SlitSpacing = 50;
+		slit.Absorption = 128;
+		slit.AbsorptionRamp = 8;
+
+		// painted at 0°: index 1 throughout, the slits clear, the absorption rising from every face to 128 at 8 px
+		ScenePixels painted = PartPainter.Paint(null, width, height, 1.0, [slit])!;
+		bool red = Enumerable.Range(0, height).All(y => Enumerable.Range(0, width).All(x => RedAt(painted, x, y) == 100));
+		int[] ramp = [.. Enumerable.Range(0, 10).Select(k => BlueAt(painted, cx - 20 + k, cy))];
+		Check(red && BlueAt(painted, cx, cy + 25) == 0 && BlueAt(painted, cx, cy - 25) == 0 && BlueAt(painted, cx, cy) == 128 && BlueAt(painted, cx, cy + 100) == 128
+			&& BlueAt(painted, cx - 21, cy) == 0 && BlueAt(painted, cx + 20, cy) == 0 && BlueAt(painted, cx, cy + 150) == 0 && BlueAt(painted, cx, cy + 148) == ramp[1]
+			&& ramp.Zip(ramp.Skip(1)).All(p => p.First <= p.Second) && ramp[0] <= 1 && ramp[7] < 128 && ramp[8] == 128
+			&& BlueAt(painted, cx, cy + 19) == ramp[0] && BlueAt(painted, cx, cy + 12) == ramp[7],
+			$"painted: red 100 everywhere, the slits and the outside clear, the bars absorbing 128 deep inside, rising over 8 px from the faces and the slits' walls alike ({string.Join(" ", ramp)})");
+		RectanglePart Bar(int centre, int across) => new() { Name = "b" + centre, X = cx, Y = cy + centre, Length = 40, Width = across, RefractiveIndex = 1.0, Absorption = 128, AbsorptionRamp = 8 };
+		Check(painted.Bgra.AsSpan().SequenceEqual(PartPainter.Paint(null, width, height, 1.0, [Bar(-90, 120), Bar(0, 40), Bar(90, 120)])!.Bgra),
+			"the double slit paints byte for byte as its three bars painted as rectangles of the same material");
+
+		// an odd count keeps the middle slit on the position; slits past the plate's ends cut it there
+		slit.Slits = 3;
+		ScenePixels triple = PartPainter.Paint(null, width, height, 1.0, [slit])!;
+		bool middle = BlueAt(triple, cx, cy) == 0 && BlueAt(triple, cx, cy + 50) == 0 && BlueAt(triple, cx, cy - 50) == 0 && BlueAt(triple, cx, cy + 25) == 128;
+		slit.Slits = 7;
+		(double Y0, double Y1)[] cut = slit.Bars();
+		Check(middle && cut.Length == 6 && cut[0] == (-145, -105) && cut[^1] == (105, 145) && slit.OutlineFigures().Length == 6,
+			$"three slits: the middle one on the position; seven 50 px apart in a 300 px plate: the outer two cut its ends, six bars from -145 to 145");
+		slit.Slits = 1;
+		slit.SlitWidth = 300;
+		slit.Normalize();
+		int capped = slit.SlitWidth;
+		slit.SlitSpacing = 1;
+		slit.Slits = 5000;
+		slit.Normalize();
+		Check(capped == 49 && slit.SlitSpacing == 2 && slit.SlitWidth == 1 && slit.Slits == MultiSlitPart.MaxSlits,
+			$"the slit width is capped at the spacing less a pixel ({capped} at 50), the spacing at 2, where a slit is a pixel, the count at {MultiSlitPart.MaxSlits}");
+		slit.Slits = 1;
+		slit.SlitWidth = 49;
+		slit.SlitSpacing = 50;
+		slit.Width = 40;
+		ScenePixels? nothing = PartPainter.Paint(null, width, height, 1.0, [slit]);
+		Check(slit.Bars().Length == 0 && PartShape.For(slit) == null
+			&& (nothing == null || Enumerable.Range(0, height).All(y => Enumerable.Range(0, width).All(x => RedAt(nothing, x, y) == 100 && BlueAt(nothing, x, y) == 0))),
+			"a slit wider than the plate leaves no bar, and the part paints nothing");
+
+		// the file: sparse
+		var saved = new Project();
+		var fresh = saved.AddPart<MultiSlitPart>();
+		fresh.X = cx;
+		fresh.Y = cy;
+		fresh.Slits = 4;
+		string xml;
+		using (var stream = new MemoryStream())
+		{
+			saved.Save(stream);
+			xml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+		}
+		Project back;
+		using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)))
+		{
+			back = Project.Load(stream);
+		}
+		string element = xml[xml.IndexOf("<MultiSlit ", StringComparison.Ordinal)..];
+		element = element[..(element.IndexOf("/>", StringComparison.Ordinal) + 2)];
+		Check(element.Contains("Slits=\"4\"") && element.Contains("RefractiveIndex=\"1\"") && element.Contains("Absorption=\"255\"") && element.Contains("AbsorptionRamp=\"4\"")
+			&& element.Contains("Length=\"30\"") && element.Contains("SlitWidth=\"15\"") && !element.Contains("Mirror=") && !element.Contains("Gain")
+			&& back.Parts[0] is MultiSlitPart { Slits: 4, Length: 30, Width: 500, SlitWidth: 15, SlitSpacing: 100, RefractiveIndex: 1.0, Absorption: 255, AbsorptionRamp: 4 },
+			$"the multi-slit element is sparse ({element}), and a loaded one has its values");
+
+		// what the plate lets through and sends back: a plane pulse along a strip 200 rows high between reflective walls (a rim
+		// would let the wave round the plate's ends, which the painter leaves at the canvas's edge), a plate across it at x
+		// 150..190 (a single slit placed far off the canvas), read on the middle row at x 100 in front and at x 300 behind, the
+		// field less that of the same strip without the plate for what comes back
+		const int SW = 500, SH = 200, Front = 100, Behind = 300;
+		var options = new EngineOptions(2.0, 1.0, false, true, 10.0, 1.0);
+		List<Emitter> PlanePulse(int level) => [.. Enumerable.Range(0, SH).Select(y => Make(20, y, level, 1.0, SourceMode.Pulsed, PulseShape.Gaussian, onWidth: 6, offWidth: 100000))];
+		ScenePixels Plate(Action<MultiSlitPart> set)
+		{
+			// the new plate's material, on the geometry these figures were taken with (set after PrepareNew, which sets its own)
+			var plate = new MultiSlitPart { Name = "p", X = 170, Y = -2000 };
+			plate.PrepareNew();
+			plate.Width = 6000;
+			plate.Slits = 1;
+			plate.Length = 40;
+			set(plate);
+			return PartPainter.Paint(null, SW, SH, 1.0, [plate])!;
+		}
+		float[] Row(ScenePixels? pixels, int level, int x)
+		{
+			SceneData scene = pixels != null ? SceneData.FromBgra(pixels.Bgra, SW, SH, pixels.StrideBytes, false, 0, false) : SceneData.Empty(SW, SH, 0, 1.0, false);
+			var engine = new WaveSimulator(scene, options, PlanePulse(level));
+			var series = new float[700];
+			for (int s = 0; s < series.Length; s++)
+			{
+				engine.AdvanceOneStep();
+				series[s] = CanvasRegion(engine, 0, SW, SH)[SH / 2 * SW + x];
+			}
+			return series;
+		}
+		static double Peak(float[] a, float[]? b = null) => Enumerable.Range(0, a.Length).Max(i => Math.Abs(a[i] - (b?[i] ?? 0f)));
+		foreach (int level in new[] { 60, 160 })
+		{
+			float[] freeFront = Row(null, level, Front), freeBehind = Row(null, level, Behind);
+			float[] mirrorFront = Row(Plate(p => p.Mirror = true), level, Front);
+			double mirrorBack = Peak(mirrorFront, freeFront);
+			var parts = new List<string>();
+			double newBack = 0, newThrough = 0;
+			foreach (int absorption in new[] { 64, 128, 255 })
+			{
+				ScenePixels pixels = Plate(p => p.Absorption = absorption);
+				double back2 = Peak(Row(pixels, level, Front), freeFront) / mirrorBack;
+				double through = Peak(Row(pixels, level, Behind)) / Peak(freeBehind);
+				parts.Add($"{absorption}: back {back2 * 100:0.0} %, through {through * 100:0.00} %");
+				if (absorption == MultiSlitPart.NewAbsorption)
+				{
+					(newBack, newThrough) = (back2, through);
+				}
+			}
+			Console.WriteLine($"  level {level}, a plate 40 px thick with a {MultiSlitPart.NewAbsorptionRamp} px ramp, against a mirror plate's reflection and the free wave: {string.Join("; ", parts)}");
+			Check(newThrough < 0.01 && newBack < 0.5, $"level {level}: the new plate lets {newThrough * 100:0.00} % of the pulse through and sends {newBack * 100:0.0} % of a mirror's reflection back");
+		}
+
+		// the double slit's fringes: a continuous plane wave at level 100 on the default double slit (d = 50, 10 px slits) at
+		// x 150..190 of a canvas 700 × 600, the plate across the whole canvas, the time-averaged u² on a screen at x 490, 300
+		// px behind the plate's back, the absorbing band of 64 px inside the canvas, so the plate crosses it and no wave rounds its ends; the
+		// wavelength measured on the free wave's row; the first maxima expected at D tan θ either side, sin θ = λ / d
+		const int FW = 700, FH = 600, Screen = 490, Level = 100;
+		var doubleSlit = new MultiSlitPart { Name = "d", X = 170, Y = FH / 2 };
+		doubleSlit.PrepareNew();
+		// the double slit these figures were taken with, set after PrepareNew, which sets a new part's own
+		doubleSlit.Width = 4 * FH;
+		doubleSlit.Length = 40;
+		doubleSlit.SlitWidth = 10;
+		doubleSlit.SlitSpacing = 50;
+		ScenePixels fringes = PartPainter.Paint(null, FW, FH, 1.0, [doubleSlit])!;
+		List<Emitter> PlaneWave() => [.. Enumerable.Range(0, FH).Select(y => Make(80, y, Level, 1.0))];
+		var free = new WaveSimulator(SceneData.Empty(FW, FH, 64, 1.0, true), options, PlaneWave());
+		for (int s = 0; s < 500; s++)
+		{
+			free.AdvanceOneStep();
+		}
+		float[] freeField = CanvasRegion(free, 0, FW, FH);
+		var crossings = new List<double>();
+		for (int x = 100; x < 400; x++)
+		{
+			float a = freeField[FH / 2 * FW + x], b = freeField[FH / 2 * FW + x + 1];
+			if (a <= 0f && b > 0f)
+			{
+				crossings.Add(x + a / (a - b));
+			}
+		}
+		double wavelength = (crossings[^1] - crossings[0]) / (crossings.Count - 1);
+		var lit = new WaveSimulator(SceneData.FromBgra(fringes.Bgra, FW, FH, fringes.StrideBytes, false, 64, true), options, PlaneWave());
+		var mean = new double[FH];
+		for (int s = 0; s < 1400; s++)
+		{
+			lit.AdvanceOneStep();
+			if (s >= 1000)
+			{
+				float[] field = CanvasRegion(lit, 0, FW, FH);
+				for (int y = 0; y < FH; y++)
+				{
+					mean[y] += field[y * FW + Screen] * field[y * FW + Screen];
+				}
+			}
+		}
+		// the brightest row near the axis, and the brightest on either side beyond the first dark fringe
+		double sine = wavelength / 50.0, distance = Screen - 190;
+		double expected = distance * sine / Math.Sqrt(1.0 - sine * sine);
+		int Brightest(int from, int to) => Enumerable.Range(from, to - from).MaxBy(y => mean[y]);
+		int centre = Brightest(FH / 2 - 15, FH / 2 + 15);
+		int upper = Brightest(FH / 2 - (int)(1.5 * expected), FH / 2 - (int)(0.5 * expected));
+		int lower = Brightest(FH / 2 + (int)(0.5 * expected), FH / 2 + (int)(1.5 * expected));
+		double darkUpper = Enumerable.Range(upper, centre - upper).Min(y => mean[y]), darkLower = Enumerable.Range(centre, lower - centre).Min(y => mean[y]);
+		double seenUpper = FH / 2 - upper, seenLower = lower - FH / 2;
+		Console.WriteLine($"  double slit at level {Level}: λ {wavelength:0.00} px measured; the first maxima {seenUpper} and {seenLower} px off the axis, {expected:0.0} expected; the dark fringes between at {Math.Min(darkUpper, darkLower) / mean[centre] * 100:0.0} % of the centre");
+		Check(Math.Abs(centre - FH / 2) <= 2 && Math.Abs(seenUpper - expected) < 0.1 * expected && Math.Abs(seenLower - expected) < 0.1 * expected && Math.Max(darkUpper, darkLower) < 0.2 * mean[centre],
+			$"the double slit's fringes: the bright one on the axis (row {centre}), the first orders {seenUpper} and {seenLower} px off it against {expected:0.0} from d sin θ = λ, the dark ones between under a fifth of the centre");
 	}
 
 	private static void CheckFresnelLens()
@@ -5555,6 +6117,1366 @@ internal static class Program
 			Check(diff < 1e-3f * Math.Max(1f, MaxAbs(cpuField)), "GPU agrees with the CPU through an absorbing lens (max diff " + diff + ")");
 		}
 	}
+
+	/// <summary>
+	/// The dispersive glass (2026-11-30; an index at a reference level and a coefficient since 2026-12-03): the normal line's
+	/// slope and the anomalous line's fall and loss, the coefficient's bounds holding the index within 1.00 and 2.55 at every
+	/// level and the model's clamp, the file's attributes and a version-5 file's two points turned into a coefficient, the
+	/// painter's map, the scene's cells and lines, the wavelength a guided wave has in the material against plain glass of its
+	/// index at that level and the anomalous line's absorption, the material stable over a long run, and CPU = GPU with two
+	/// parts of their own lines.
+	/// </summary>
+	private static void CheckDispersion()
+	{
+		Console.WriteLine("--- dispersion");
+		// the index's slope over 100 levels at a level, by a central difference
+		static double Slope(DispersiveMaterial material, double level) => (material.IndexAt(level + 0.01) - material.IndexAt(level - 0.01)) / 0.02 * 100.0;
+		static (double Low, double High) Span(DispersiveMaterial material)
+		{
+			double low = double.MaxValue, high = double.MinValue;
+			for (double level = 1.0; level <= 255.0; level += 0.25)
+			{
+				double n = material.IndexAt(level);
+				low = Math.Min(low, n);
+				high = Math.Max(high, n);
+			}
+			return (low, high);
+		}
+		var glass = new DispersiveMaterial(1.5, 100, 0.06, 20);
+		double previous = 0.0;
+		bool rising = true;
+		for (int level = 1; level <= 255; level++)
+		{
+			double n = glass.IndexAt(level);
+			rising &= n > previous;
+			previous = n;
+		}
+		(double infinity, double strength, _) = glass.Fit(2.0);
+		Check(Math.Abs(glass.IndexAt(100) - 1.5) < 1e-12 && Math.Abs(Slope(glass, 100) - 0.06) < 1e-5 && glass.Line(2.0) is { Damping: 0.0 } && glass.LossPerWavelength == 0.0,
+			$"a normal glass: n 1.5 at its reference level 100, slope {Slope(glass, 100):0.######} over 100 levels there, a lossless line");
+		Check(rising && infinity >= 1.0 && strength > 0.0, $"the index rises over every level, ε∞ {infinity:0.####} ≥ 1, Δε {strength:0.####} > 0 ({glass.IndexAt(1):0.###} at 1, {glass.IndexAt(255):0.###} at 255)");
+		Check(Math.Abs(DispersiveMaterial.ResonanceLevelAt(2.0) - DispersiveMaterial.ResonanceLevel) < 1e-9 && DispersiveMaterial.Resonance(10.0) == DispersiveMaterial.MaxResonance,
+			"the resonance is level 330 at the default frequency scale and held at 1.8 rad/step beyond it");
+		var anomalous = new DispersiveMaterial(1.5, 100, -0.05, 20);
+		double perLevel = DispersiveMaterial.RadiansPerLevel(2.0);
+		Check(Math.Abs(anomalous.IndexAt(100) - 1.5) < 1e-4 && Math.Abs(Slope(anomalous, 100) + 0.05) < 1e-4 && anomalous.LossPerWavelength > 0.0
+			&& anomalous.Line(2.0) is { } line && Math.Abs(line.Resonance - 100 * perLevel) < 1e-12 && Math.Abs(line.Damping - 20 * perLevel) < 1e-12,
+			$"an anomalous glass: n {anomalous.IndexAt(100):0.#####} at its reference level, slope {Slope(anomalous, 100):0.######}, a line at 100 of width 20 absorbing {anomalous.LossPerWavelength:P2} a wavelength");
+		Check(new DispersiveMaterial(1.5, 100, 0.0, 20).Line(2.0) == null && new DispersiveMaterial(1.5, 100, 0.0, 20).Fit(2.0) == (2.25, 0.0, 0.0), "a coefficient of 0 is no dispersion");
+		// the bounds: the index within 1.00 and 2.55 at every level, at the bounds and a little beyond them out of it
+		bool bounded = true;
+		string boundsText = "";
+		foreach ((double index, int level, double width) in new[] { (1.5, 100, 20.0), (1.5, 20, 20.0), (2.4, 200, 5.0), (1.05, 100, 100.0), (1.5, 250, 50.0) })
+		{
+			(double min, double max) = DispersiveMaterial.CoefficientBounds(index, level, width);
+			(double lowAtMin, double highAtMin) = Span(new DispersiveMaterial(index, level, min, width));
+			(double lowAtMax, double highAtMax) = Span(new DispersiveMaterial(index, level, max, width));
+			(double lowBeyond, double highBeyond) = Span(new DispersiveMaterial(index, level, min * 1.05 - 1e-4, width));
+			(double lowAbove, double highAbove) = Span(new DispersiveMaterial(index, level, max * 1.05 + 1e-4, width));
+			bounded &= min < 0.0 && max > 0.0 && lowAtMin >= 1.0 - 1e-6 && highAtMin <= 2.55 + 1e-6 && lowAtMax >= 1.0 - 1e-6 && highAtMax <= 2.55 + 1e-6
+				&& (lowBeyond < 1.0 || highBeyond > 2.55) && (new DispersiveMaterial(index, level, max * 1.05 + 1e-4, width).Fit(2.0).EpsilonInfinity <= 1.0 + 1e-9 || highAbove > 2.55 || lowAbove < 1.0);
+			boundsText += $" n {index} at {level} width {width}: {min:0.####} … {max:0.####};";
+		}
+		Check(bounded, "the coefficient's bounds keep the index within 1.00 and 2.55 at every level, and a coefficient beyond them does not:" + boundsText);
+
+		// the model: the clamp, the flag, the attributes
+		var project = new Project();
+		const int W = 200, H = 120;
+		project.Scene.Width = W;
+		project.Scene.Height = H;
+		var box = project.AddPart<RectanglePart>();
+		box.X = 100;
+		box.Y = 60;
+		box.Length = 100;
+		box.Width = 60;
+		Check(box is { ReferenceLevel: 100, DispersionCoefficient: 0.05, LineWidth: 20.0 }, "a new part: reference level 100, coefficient 0.05, line width 20");
+		box.Dispersive = true;
+		box.DispersionCoefficient = 4.9;
+		box.Normalize();
+		double boxMax = box.DispersionCoefficient;
+		Check(boxMax == box.MaxDispersionCoefficient && boxMax < 4.9 && boxMax <= DispersiveMaterial.CoefficientBounds(1.5, 100, 20).Max, $"Normalize holds the coefficient at the upper bound, {boxMax}");
+		box.DispersionCoefficient = -9.0;
+		box.Normalize();
+		Check(box.DispersionCoefficient == box.MinDispersionCoefficient && box.DispersionCoefficient == Math.Max(DispersionSettings.MinCoefficient, Math.Ceiling(DispersiveMaterial.CoefficientBounds(1.5, 100, 20).Min * 10000.0) / 10000.0)
+			&& box.IsAnomalousDispersion, $"and at the lower bound, {box.DispersionCoefficient} (the material allows {DispersiveMaterial.CoefficientBounds(1.5, 100, 20).Min:0.####}, the box -5)");
+		box.LineWidth = 100.0;
+		box.DispersionCoefficient = -4.9;
+		box.Normalize();
+		Check(box.DispersionCoefficient == box.MinDispersionCoefficient && box.DispersionCoefficient > -4.9, $"a wide line allows less: {box.DispersionCoefficient}");
+		box.LineWidth = 0.0;
+		box.Normalize();
+		Check(box.LineWidth == 1.0, "the line width is held at 1 at the least");
+		{
+			// a glass that allows no dispersion (n 1.00) and has none keeps its coefficient, so its file names none
+			var vacuum = new Project();
+			var slab = vacuum.AddPart<RectanglePart>();
+			slab.RefractiveIndex = 1.0;
+			vacuum.Normalize();
+			using var stream = new MemoryStream();
+			vacuum.Save(stream);
+			bool named = System.Text.Encoding.UTF8.GetString(stream.ToArray()).Contains("DispersionCoefficient=");
+			slab.Dispersive = true;
+			slab.Normalize();
+			Check(!named && slab.DispersionCoefficient == 0.0, $"a glass of n 1.00 without dispersion keeps the default coefficient (none in its file), with dispersion it is held at {slab.DispersionCoefficient}");
+		}
+		box.LineWidth = 20.0;
+		box.DispersionCoefficient = 0.06;
+		box.Dispersive = false;
+		Check(!box.IsDispersive && PartPainter.Paint(null, W, H, 1.0, project.Parts)!.Dispersion == null, "a part without dispersion paints no map");
+		box.Dispersive = true;
+		box.Mirror = true;
+		Check(!box.IsDispersive && PartPainter.Paint(null, W, H, 1.0, project.Parts)!.Dispersion == null, "a mirror ignores its dispersion");
+		box.Mirror = false;
+		string xml;
+		using (var stream = new MemoryStream())
+		{
+			project.Save(stream);
+			xml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+		}
+		Check(xml.Contains("Dispersive=\"true\"") && xml.Contains("DispersionCoefficient=\"0.06\"") && !xml.Contains("ReferenceLevel=") && !xml.Contains("LineWidth=") && !xml.Contains("SecondIndex=")
+			&& xml.Contains("Version=\"6\""), "the flag and the coefficient are written, the defaults are not, as version 6");
+		Project loaded = Project.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)));
+		Check(loaded.Parts.OfType<RectanglePart>().Single() is { Dispersive: true, DispersionCoefficient: 0.06, ReferenceLevel: 100, LineWidth: 20.0 }, "and read back");
+		// a version-5 file: its two points (the second level's default 200, the reference level's 20) become the coefficient of the same line
+		string old = xml.Replace("Version=\"6\"", "Version=\"5\"").Replace("DispersionCoefficient=\"0.06\"", "SecondIndex=\"1.65\"");
+		RectanglePart converted = Project.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old))).Parts.OfType<RectanglePart>().Single();
+		double wanted = DispersionSettings.CoefficientOfTwoPoints(1.5, 20, 1.65, 200);
+		Check(converted is { Dispersive: true, ReferenceLevel: 20 } && Math.Abs(converted.DispersionCoefficient - wanted) < 1e-4 && Math.Abs(converted.Dispersion.IndexAt(200) - 1.65) < 0.002
+			&& Math.Abs(converted.Dispersion.IndexAt(20) - 1.5) < 1e-12,
+			$"a version-5 file's points 1.5 at 20 and 1.65 at 200 become reference level 20 and coefficient {converted.DispersionCoefficient} (n {converted.Dispersion.IndexAt(200):0.####} at 200)");
+		box.DispersionCoefficient = 0.06;
+
+		// the painter's map and the scene's cells: the body is the material, a later plain part over it is not
+		var cover = project.AddPart<RectanglePart>();
+		cover.X = 140;
+		cover.Y = 60;
+		cover.Length = 20;
+		cover.Width = 20;
+		ScenePixels painted = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(painted.Dispersion is { } map && map[60 * W + 100] == 1 && map[60 * W + 140] == 0 && map[60 * W + 20] == 0 && painted.DispersiveMaterials!.Length == 1,
+			"the map marks the body with material 1, the later plain part and the outside with 0");
+		SceneData scene = SceneData.FromBgra(painted.Bgra, W, H, painted.StrideBytes, false, 0, true, null, null, painted.Dispersion, painted.DispersiveMaterials, 2.0);
+		Check(scene.IsDispersive && Math.Abs(scene.Lorentz![60 * W + 100] - strength) < 1e-6 && Math.Abs(1.0 / scene.C2[60 * W + 100] - infinity) < 1e-5 && scene.Lorentz[60 * W + 140] == 0f
+			&& scene.DispersionCode![60 * W + 100] == 1 && scene.DispersionCode[60 * W + 140] == 0 && scene.DispersionLines.Length == 1,
+			$"a body cell has Δε {scene.Lorentz![60 * W + 100]:0.####}, c² 1/ε∞ and line 1, the plain part's cell none");
+
+		// a plane wave in a uniform material against plain glass of the fitted index: a column of emitters across a channel. The
+		// canvas's walls hold the field at 0, so the channel is a waveguide: 40 rows high, driven with its lowest mode, so the wave
+		// propagates (6 rows had put both levels below the guide's cut-off on the 9-point stencil, whose waves run at 0.56 px a
+		// step in vacuum, and the wavelengths measured were the evanescent field's, 2026-11-30); the same guide for every material
+		const int CW = 420, CH = 40, Steps = 800;
+		// rows of exactly CW pixels (ScenePixels puts a source pixel at row 10, beyond this channel)
+		int stride = CW * 4;
+		byte[] bgra = new byte[stride * CH];
+		for (int i = 0; i < CW * CH; i++)
+		{
+			bgra[i * 4 + 2] = 150;
+			bgra[i * 4 + 3] = 255;
+		}
+		byte[] everywhere = new byte[CW * CH];
+		Array.Fill(everywhere, (byte)1);
+		SceneData material = SceneData.FromBgra(bgra, CW, CH, stride, false, 0, false, null, null, everywhere, [glass], 2.0);
+		SceneData absorbing = SceneData.FromBgra(bgra, CW, CH, stride, false, 0, false, null, null, everywhere, [anomalous], 2.0);
+		var options = new EngineOptions(2.0, 1.0, false, false, 10.0, 1.0);
+		List<Emitter> Column(int level) => [.. Enumerable.Range(0, CH).Select(y => Make(4, y, level, Math.Sin(Math.PI * (y + 1) / (CH + 1))))];
+		double Wavelength(float[] field)
+		{
+			// the downward zero crossings of the middle row from x 20 to 220, behind the front
+			var crossings = new List<double>();
+			int row = (CH / 2 + 1) * (CW + 2) + 1;
+			for (int x = 20; x < 220; x++)
+			{
+				float a = field[row + x], b = field[row + x + 1];
+				if (a > 0f && b <= 0f)
+				{
+					crossings.Add(x + a / (a - b));
+				}
+			}
+			return crossings.Count > 1 ? (crossings[^1] - crossings[0]) / (crossings.Count - 1) : double.NaN;
+		}
+		// the largest |u| over a stretch of the middle row, the wave's local amplitude
+		double Amplitude(float[] field, int from, int to)
+		{
+			int row = (CH / 2 + 1) * (CW + 2) + 1;
+			double most = 0.0;
+			for (int x = from; x < to; x++)
+			{
+				most = Math.Max(most, Math.Abs(field[row + x]));
+			}
+			return most;
+		}
+		// the scene's index is a red level, n in steps of 0.01, so the plain glass of the index wanted is n 1.5's wavelength scaled
+		foreach (int level in new[] { 40, 130 })
+		{
+			var dispersive = new WaveSimulator(material, options, Column(level));
+			Run(dispersive, Steps);
+			var base15 = new WaveSimulator(SceneData.Empty(CW, CH, 0, 1.5, false), options, Column(level));
+			Run(base15, Steps);
+			double got = Wavelength(dispersive.FieldData), undispersed = Wavelength(base15.FieldData), want = undispersed * 1.5 / glass.IndexAt(level);
+			Check(Math.Abs(got / want - 1.0) < 0.003 && Math.Abs(got / undispersed - 1.0) > 0.01,
+				$"normal, level {level}: the material's wavelength {got:0.###} px is plain glass's of n {glass.IndexAt(level):0.####}, {want:0.###} px (n 1.5: {undispersed:0.###} px)");
+		}
+		// the anomalous glass beside its line: the wavelength of plain glass of its index there, the index falling with the level
+		foreach (int level in new[] { 40, 180 })
+		{
+			var dispersive = new WaveSimulator(absorbing, options, Column(level));
+			Run(dispersive, Steps);
+			var base15 = new WaveSimulator(SceneData.Empty(CW, CH, 0, 1.5, false), options, Column(level));
+			Run(base15, Steps);
+			double got = Wavelength(dispersive.FieldData), want = Wavelength(base15.FieldData) * 1.5 / anomalous.IndexAt(level);
+			Check(Math.Abs(got / want - 1.0) < 0.005,
+				$"anomalous, level {level}: the material's wavelength {got:0.###} px is plain glass's of n {anomalous.IndexAt(level):0.####}, {want:0.###} px");
+		}
+		{
+			// at its line the anomalous glass absorbs: the amplitude 140 px further on falls against plain glass's as the loss a
+			// wavelength says, give or take the guide (its mode runs at an angle, so it meets more of the material)
+			var dispersive = new WaveSimulator(absorbing, options, Column(100));
+			Run(dispersive, Steps);
+			var plain = new WaveSimulator(SceneData.Empty(CW, CH, 0, 1.5, false), options, Column(100));
+			Run(plain, Steps);
+			double λ = Wavelength(plain.FieldData);
+			double measured = Math.Log(Amplitude(dispersive.FieldData, 160, 200) / Amplitude(dispersive.FieldData, 20, 60)) - Math.Log(Amplitude(plain.FieldData, 160, 200) / Amplitude(plain.FieldData, 20, 60));
+			double predicted = Math.Log(1.0 - anomalous.LossPerWavelength) * 140.0 / λ;
+			Check(measured < 0.0 && measured / predicted > 0.6 && measured / predicted < 1.8,
+				$"anomalous, level 100: the amplitude falls by e^{measured:0.###} over 140 px against plain glass, the loss a wavelength predicts e^{predicted:0.###}");
+		}
+
+		// stable: the highest level for a long run, both stencils, both kinds of line; the anomalous one at its line too
+		foreach ((SceneData kind, int level, string name) in new[] { (material, 255, "normal"), (absorbing, 255, "anomalous"), (absorbing, 100, "anomalous") })
+		{
+			foreach (bool fourth in new[] { false, true })
+			{
+				var engine = new WaveSimulator(kind, options with { FourthOrderLaplacian = fourth }, Column(level));
+				Run(engine, 3000);
+				float peak = MaxAbs(engine.FieldData);
+				Check(float.IsFinite(peak) && peak < 5f, $"{name}, {(fourth ? "4th-order" : "9-point")} stencil, level {level}, 3000 steps: the field stays bounded ({peak:0.###})");
+			}
+		}
+
+		// a glass as dispersive as the bounds allow (2026-12-01, found by a run of random projects: n 2.48 at level 20 and the
+		// highest second index at 255 grew without bound on the 9-point stencil at frequency scale 2 within 100 steps, the
+		// polarisation's push lowering the permittivity the stencil sees below what one step allows; since 2026-12-03 the index
+		// stays within 2.55 at every level, which holds Δε to about 2.2, the largest at n 1.8 at level 20): it takes no fewer
+		// sub-steps than the plain glass, which takes none more for its dispersion, and stays bounded, CPU = GPU; and the strongest
+		// anomalous line, the widest, as negative a coefficient as the bounds allow
+		var strongest = new DispersiveMaterial(1.8, 20, DispersiveMaterial.CoefficientBounds(1.8, 20, 20).Max, 20);
+		byte[] strongBgra = (byte[])bgra.Clone();
+		for (int i = 0; i < CW * CH; i++)
+		{
+			strongBgra[i * 4 + 2] = 180;
+		}
+		SceneData strong = SceneData.FromBgra(strongBgra, CW, CH, stride, false, 0, false, null, null, everywhere, [strongest], 2.0);
+		Check(WaveSimulator.SubStepsFor(material, false) == 1 && WaveSimulator.SubStepsFor(material, true) == WaveSimulator.SubStepsFor(SceneData.Empty(CW, CH, 0, 1.0, false), true)
+			&& WaveSimulator.SubStepsFor(strong, false) >= 1 && WaveSimulator.SubStepsFor(strong, true) >= WaveSimulator.SubStepsFor(material, true),
+			$"sub-steps: the glass 1 and {WaveSimulator.SubStepsFor(material, true)} as without dispersion, the strongest Δε {strong.Lorentz![CW]:0.##} {WaveSimulator.SubStepsFor(strong, false)} and {WaveSimulator.SubStepsFor(strong, true)}");
+		foreach (bool fourth in new[] { false, true })
+		{
+			var cpuStrong = new WaveSimulator(strong, options with { FourthOrderLaplacian = fourth }, Column(255));
+			Run(cpuStrong, 3000);
+			float peak = MaxAbs(cpuStrong.FieldData);
+			Check(float.IsFinite(peak) && peak < 5f, $"the strongest glass, {(fourth ? "4th-order" : "9-point")} stencil, level 255, 3000 steps: the field stays bounded ({peak:0.###})");
+			using GpuWaveSimulator? gpuStrong = GpuWaveSimulator.TryCreate(strong, options with { FourthOrderLaplacian = fourth }, Column(255), out _);
+			if (gpuStrong != null)
+			{
+				Run(gpuStrong, 3000);
+				float diff = MaxDiff(cpuStrong.FieldData, gpuStrong.FieldData);
+				Check(diff < 1e-3f * Math.Max(1f, peak), $"and the GPU agrees (max diff {diff})");
+			}
+		}
+		var strongestAnomalous = new DispersiveMaterial(1.5, 100, DispersiveMaterial.CoefficientBounds(1.5, 100, 100).Min, 100);
+		SceneData strongAbsorbing = SceneData.FromBgra(bgra, CW, CH, stride, false, 0, false, null, null, everywhere, [strongestAnomalous], 2.0);
+		foreach (bool fourth in new[] { false, true })
+		{
+			var cpuStrong = new WaveSimulator(strongAbsorbing, options with { FourthOrderLaplacian = fourth }, Column(100));
+			Run(cpuStrong, 3000);
+			float peak = MaxAbs(cpuStrong.FieldData);
+			Check(float.IsFinite(peak) && peak < 5f, $"the strongest anomalous glass (coefficient {strongestAnomalous.Coefficient:0.###}, width 100, Δε {strongAbsorbing.Lorentz![CW]:0.###}), {(fourth ? "4th-order" : "9-point")} stencil, level 100, 3000 steps: the field stays bounded ({peak:0.###})");
+			using GpuWaveSimulator? gpuStrong = GpuWaveSimulator.TryCreate(strongAbsorbing, options with { FourthOrderLaplacian = fourth }, Column(100), out _);
+			if (gpuStrong != null)
+			{
+				Run(gpuStrong, 3000);
+				float diff = MaxDiff(cpuStrong.FieldData, gpuStrong.FieldData);
+				Check(diff < 1e-3f * Math.Max(1f, peak), $"and the GPU agrees (max diff {diff})");
+			}
+		}
+
+		// CPU = GPU through a normal box with a plain part over it and an anomalous box beside, each with its own line, a scene
+		// replaced, and a nonlinear one beside
+		var lineBox = project.AddPart<RectanglePart>();
+		lineBox.X = 175;
+		lineBox.Y = 60;
+		lineBox.Length = 30;
+		lineBox.Width = 60;
+		lineBox.Dispersive = true;
+		lineBox.ReferenceLevel = 120;
+		lineBox.DispersionCoefficient = -0.05;
+		ScenePixels twoPainted = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		scene = SceneData.FromBgra(twoPainted.Bgra, W, H, twoPainted.StrideBytes, false, 0, true, null, null, twoPainted.Dispersion, twoPainted.DispersiveMaterials, 2.0);
+		Check(scene.DispersionLines.Length == 2 && scene.DispersionCode![60 * W + 100] != scene.DispersionCode[60 * W + 175] && scene.DispersionCode[60 * W + 175] != 0
+			&& scene.DispersionLines.Count(l => l.Damping > 0.0) == 1, "two dispersive parts: two lines, one damped, each part's cells on its own");
+		var wave = new List<Emitter> { Make(20, 60, 120, 1.0), Make(20, 40, 60, 0.7) };
+		var gpuOptions = new EngineOptions(2.0, 1.0, true, true, 10.0, 1.0);
+		var cpu = new WaveSimulator(scene, gpuOptions, wave);
+		Run(cpu, 400);
+		GpuWaveSimulator? gpu = GpuWaveSimulator.TryCreate(scene, gpuOptions, wave, out string problems);
+		if (gpu == null)
+		{
+			Console.WriteLine("  skip GPU: " + problems);
+			return;
+		}
+		using (gpu)
+		{
+			Run(gpu, 400);
+			float diff = MaxDiff(cpu.FieldData, gpu.FieldData);
+			Check(diff < 1e-3f * Math.Max(1f, MaxAbs(cpu.FieldData)), $"GPU agrees with the CPU through a normal and an anomalous box, 4th order (max diff {diff})");
+			Check(!gpu.TryReplaceScene(SceneData.Empty(W, H, 0, 1.0, true)) && !cpu.TryReplaceScene(SceneData.Empty(W, H, 0, 1.0, true)), "a scene without dispersion is not swapped into a dispersive engine");
+			box.DispersionCoefficient = 0.03;
+			lineBox.DispersionCoefficient = -0.08;
+			lineBox.LineWidth = 40;
+			ScenePixels other = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+			SceneData replaced = SceneData.FromBgra(other.Bgra, W, H, other.StrideBytes, false, 0, true, null, null, other.Dispersion, other.DispersiveMaterials, 2.0);
+			Check(gpu.TryReplaceScene(replaced) && cpu.TryReplaceScene(replaced), "another dispersive scene of the grid is");
+			Run(cpu, 300);
+			Run(gpu, 300);
+			var fresh = new WaveSimulator(replaced, gpuOptions, wave);
+			Run(fresh, 300);
+			Check(MaxDiff(cpu.FieldData, fresh.FieldData) == 0f && MaxDiff(cpu.FieldData, gpu.FieldData) < 1e-3f * Math.Max(1f, MaxAbs(cpu.FieldData)),
+				"a replaced engine steps as a fresh one, the polarisation cleared, on both engines");
+		}
+		box.Nonlinearity = Nonlinearity.ThirdOrder;
+		box.NonlinearCoefficient = 5;
+		ScenePixels both = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		SceneData bothScene = SceneData.FromBgra(both.Bgra, W, H, both.StrideBytes, false, 0, true, both.Chi2, both.Chi3, both.Dispersion, both.DispersiveMaterials, 2.0);
+		var cpuBoth = new WaveSimulator(bothScene, gpuOptions, wave);
+		Run(cpuBoth, 400);
+		using GpuWaveSimulator? gpuBoth = GpuWaveSimulator.TryCreate(bothScene, gpuOptions, wave, out _);
+		if (gpuBoth != null)
+		{
+			Run(gpuBoth, 400);
+			float diff = MaxDiff(cpuBoth.FieldData, gpuBoth.FieldData);
+			Check(diff < 1e-3f * Math.Max(1f, MaxAbs(cpuBoth.FieldData)), $"and through a box both dispersive and nonlinear (χ³ 5; max diff {diff})");
+		}
+	}
+
+	/// <summary>
+	/// The g(2) correlation detector (2026-12-01, <see cref="IntensityCorrelator"/>): a steady wave gives 1 at every delay; light
+	/// switching at random between two strengths gives &lt;a⁴&gt;/&lt;a²&gt;² at τ = 0 and 1 far from it; site B the same light 30 steps
+	/// later peaks at τ = +30; the bars are centred on τ = 0; and through the CPU engine and the collector a detector in front of a
+	/// steady point source gives a histogram of 1s, its site B a slot after the probes', the run's traces untouched by it.
+	/// </summary>
+	private static void CheckCorrelation()
+	{
+		Console.WriteLine("--- correlation detector");
+		const int period = 16;
+		double Carrier(int t) => Math.Sin(2 * Math.PI * t / period);
+		var steady = new IntensityCorrelator(100, period);
+		for (int t = 0; t < 4000; t++)
+		{
+			steady.Add((float)(0.7 * Carrier(t)), (float)(0.3 * Carrier(t + 5)));
+		}
+		double[] flat = steady.Values();
+		Check(flat.All(v => Math.Abs(v - 1.0) < 1e-4), $"a steady wave at both sites: g(2) = 1 at every delay (from {flat.Min():0.000000} to {flat.Max():0.000000})");
+		// the same wave reaching the sites only after 1500 dark steps (2026-12-01, Jeroen's HBT example, whose dark start lifted
+		// every bar): nothing is correlated before both are lit, so g(2) is still 1 at every delay
+		var late = new IntensityCorrelator(100, period);
+		for (int t = 0; t < 5500; t++)
+		{
+			late.Add(t < 1500 ? 0f : (float)(0.7 * Carrier(t)), t < 1520 ? 0f : (float)(0.3 * Carrier(t + 5)));
+		}
+		double[] lateValues = late.Values();
+		Check(late.LitAt > 1520 + period && late.LitAt <= 1520 + 2 * period && lateValues.All(v => Math.Abs(v - 1.0) < 1e-4),
+			$"light arriving after 1500 and 1520 dark steps: correlating from step {late.LitAt}, g(2) still 1 at every delay (from {lateValues.Min():0.000000} to {lateValues.Max():0.000000})");
+
+		// a random telegraph: the amplitude switches between 0.5 and 1.5, each kept 50 steps on average
+		var random = new Random(7);
+		int length = 400_000;
+		var amplitude = new double[length];
+		double a = 0.5;
+		for (int t = 0; t < length; t++)
+		{
+			if (random.NextDouble() < 1.0 / 50.0)
+			{
+				a = a < 1.0 ? 1.5 : 0.5;
+			}
+			amplitude[t] = a;
+		}
+		var bunched = new IntensityCorrelator(200, period);
+		var delayed = new IntensityCorrelator(100, period);
+		for (int t = 0; t < length; t++)
+		{
+			float field = (float)(amplitude[t] * Carrier(t));
+			bunched.Add(field, field);
+			delayed.Add(field, t >= 30 ? (float)(amplitude[t - 30] * Carrier(t - 30)) : 0f);
+		}
+		// a² switches between 0.25 and 2.25: variance 1 about a mean of 1.25, so g(2)(0) = 1 + 0.64 for an instant intensity; the
+		// window averages it over 16 steps of a telegraph whose correlation falls as (1 − 2p)^|Δt|, which takes the share f off
+		double r = 1.0 - 2.0 / 50.0, f = 0.0;
+		for (int i = 0; i < period; i++)
+		{
+			for (int j = 0; j < period; j++)
+			{
+				f += Math.Pow(r, Math.Abs(i - j));
+			}
+		}
+		f /= period * period;
+		double instant = (0.5 * Math.Pow(0.5, 4) + 0.5 * Math.Pow(1.5, 4)) / Math.Pow(0.5 * 0.25 + 0.5 * 2.25, 2);
+		double expected = 1.0 + (instant - 1.0) * f;
+		double[] g2 = bunched.Values();
+		double atZero = g2[200], farOut = (g2[0] + g2[400]) / 2.0;
+		Console.WriteLine($"  telegraph light: g(2)(0) {atZero:0.000} (expected {expected:0.000}: <a^4>/<a^2>^2 = {instant:0.000} for an instant intensity, the window keeping {f:0.000} of its excess), g(2)(+-200) {farOut:0.000}");
+		Check(Math.Abs(atZero - expected) < 0.03 * expected && Math.Abs(farOut - 1.0) < 0.03, "light switching at random bunches: g(2)(0) as the window's average predicts, and 1 far from τ = 0");
+		double[] shifted = delayed.Values();
+		int peak = Array.IndexOf(shifted, shifted.Max()) - 100;
+		Check(peak == 30, $"site B seeing the light 30 steps later: the peak at τ = +{peak}");
+		float[] bars = bunched.Histogram(10);
+		Check(bars.Length == 41 && Math.Abs(bars[20] - g2.Skip(195).Take(11).Average()) < 0.02 * bars[20], "a histogram of bins of 10: 41 bars, the middle one about the delays −5..+5");
+
+		// photon mode: the same light, detections drawn at about half a detection a step a site; their coincidences give the
+		// intensities' g(2) within the counting noise, the same seed the same histogram, a steady wave 1
+		IntensityCorrelator Photons(ulong seed, Func<int, float> field)
+		{
+			var photons = new IntensityCorrelator(200, period, 0.8, new PoissonProcess(seed, 1), new PoissonProcess(seed, 2));
+			for (int t = 0; t < length; t++)
+			{
+				photons.Add(field(t), field(t));
+			}
+			return photons;
+		}
+		IntensityCorrelator clicks = Photons(5, t => (float)(amplitude[t] * Carrier(t)));
+		float[] photonBars = clicks.Histogram(10), intensityBars = bunched.Histogram(10);
+		float[] again = Photons(5, t => (float)(amplitude[t] * Carrier(t))).Histogram(10);
+		float[] steadyBars = Photons(9, t => (float)Carrier(t)).Histogram(10);
+		Console.WriteLine($"  photon mode: {clicks.DetectionsA} and {clicks.DetectionsB} detections; g(2)(0) {photonBars[20]:0.000} against the intensities' {intensityBars[20]:0.000}, at +-200 {(photonBars[0] + photonBars[40]) / 2:0.000}; a steady wave {steadyBars.Min():0.000}..{steadyBars.Max():0.000}");
+		Check(Math.Abs(photonBars[20] - intensityBars[20]) < 0.03 && Math.Abs((photonBars[0] + photonBars[40]) / 2 - 1f) < 0.03 && clicks.DetectionsA > 100_000,
+			"photon mode: the detections' coincidences give the intensities' g(2) within 0.03");
+		Check(again.SequenceEqual(photonBars) && steadyBars.All(v => Math.Abs(v - 1f) < 0.03f), "the same seed draws the same histogram, and a steady wave's detections give 1 within the noise");
+
+		// through the engine: a point source, the detector's sites 40 px either side of its axis, steady after 800 steps
+		const int W = 240, H = 160;
+		var probe = new Probe { Name = "g2", Detector = ProbeDetector.Correlation, AX = 140, AY = 60, BX = 140, BY = 100, StartAfter = 800, CorrelationRange = 64, CorrelationBin = 8, IntensityWindow = 16 };
+		probe.Normalize();
+		var shown = new Project();
+		Check(shown.AddProbe(10, 10, ProbeDetector.Correlation) is { AutoScaleY: false, YMin: 0.0, YMax: 3.0 } && shown.AddProbe(10, 10, ProbeDetector.Counting).AutoScaleY,
+			"a new correlation detector's value axis is fixed from 0 to 3, another detector's still auto-scaled");
+		shown.Probes.Clear();
+		shown.Display.Intensity.Preview = false;
+		shown.Probes.Add(probe);
+		Check(probe is { Layer: ProbeLayer.Intensity, Kind: ProbeKind.Line } && !RunSpec.Create(shown, null, preferGpu: false).TrackIntensity,
+			"a correlation detector is shown on the intensity picture, and its run needs no intensity tracked for it");
+		var other = new Probe { Name = "point", AX = 20, AY = 20 };
+		ProbeSpec[] specs = [ProbeSpec.From(probe), ProbeSpec.From(other)];
+		ProbeSampler sampler = ProbeSampler.Build(specs, W, H, 0, 1);
+		var correlationOptions = new EngineOptions(2.0, 1.0, false, true, 10.0, 1.0);
+		List<Emitter> source = [Make(60, 80, 100, 1.0)];
+		ProbeCollector Record(IWaveEngine engine)
+		{
+			engine.SetProbes(sampler);
+			var collector = new ProbeCollector(sampler);
+			for (int step = 1; step <= 2000; step++)
+			{
+				engine.AdvanceOneStep();
+				engine.SampleProbes();
+				if (step % 100 == 0)
+				{
+					collector.Collect(engine, step);
+					collector.CollectProfiles(engine, step);
+				}
+			}
+			return collector;
+		}
+		ProbeCollector collector = Record(new WaveSimulator(SceneData.Empty(W, H, 0, 1.0, true), correlationOptions, source));
+		float[] histogram = collector.Traces[0].Profile!;
+		// the same on the card: its point probes sample the two sites as they sample any probe
+		GpuWaveSimulator? card = GpuWaveSimulator.TryCreate(SceneData.Empty(W, H, 0, 1.0, true), correlationOptions, source, out string cardProblems);
+		if (card == null)
+		{
+			Console.WriteLine("  (no OpenCL engine for the correlation detector: " + cardProblems + ")");
+		}
+		else
+		{
+			using (card)
+			{
+				ProbeCollector onCard = Record(card);
+				float[] cardHistogram = onCard.Traces[0].Profile!;
+				float worst = histogram.Zip(cardHistogram).Max(p => Math.Abs(p.First - p.Second));
+				Check(cardHistogram.Length == histogram.Length && worst < 1e-3f, $"GPU agrees with the CPU on the correlation detector's histogram (max diff {worst})");
+			}
+		}
+		Console.WriteLine($"  a detector in front of a steady point source: {histogram.Length} bars from {histogram.Min():0.0000} to {histogram.Max():0.0000}, the profile's span {collector.Traces[0].ProfileLength}");
+		Check(sampler.Count == 3 && sampler.Partners[0] == 2 && sampler.Partners[1] == -1 && !sampler.IsProfile[0] && !sampler.IsProfile[2] && !sampler.UseIntensity[2]
+			&& collector.Traces[1].Series.Count == 2000 && collector.Traces[0].Series.Count == 0,
+			"its site B is a field slot after the probes', the other probe records as before, the detector keeps no series");
+		Check(histogram.Length == 17 && collector.Traces[0].ProfileLength == 128 && histogram.All(v => Math.Abs(v - 1f) < 0.02f),
+			"a steady point source's wave: 17 bars of 8 steps over ±64, all within 2 % of 1");
+		// the same detector in photon mode, through the sampler and the collector: its histogram is the detections', noisy about 1
+		probe.CorrelationMode = CorrelationMode.Photon;
+		probe.Sensitivity = 2000;
+		sampler = ProbeSampler.Build([ProbeSpec.From(probe), ProbeSpec.From(other)], W, H, 0, 1);
+		float[] photonHistogram = Record(new WaveSimulator(SceneData.Empty(W, H, 0, 1.0, true), correlationOptions, source)).Traces[0].Profile!;
+		Console.WriteLine($"  the same in photon mode: {photonHistogram.Length} bars from {photonHistogram.Min():0.000} to {photonHistogram.Max():0.000}");
+		Check(sampler.Photon[0] && photonHistogram.Length == 17 && !photonHistogram.SequenceEqual(histogram) && Math.Abs(photonHistogram.Average() - 1f) < 0.1f,
+			"in photon mode the detector's histogram is its detections': other bars than the intensities', about 1 on average");
+	}
+
+	/// <summary>The standard probes of the "+ Probe" menu (2026-12-01, <see cref="ProbePreset"/>): each one's layer, measurement, kind and graph, and a standard probe's name.</summary>
+	private static void CheckProbePresets()
+	{
+		Console.WriteLine("--- probe presets");
+		var project = new Project();
+		var expected = new (ProbePreset Preset, ProbeLayer Layer, ProbeMeasurement Measurement, ProbeKind Kind, ProbeGraphKind Graph)[]
+		{
+			(ProbePreset.FieldPoint, ProbeLayer.Field, ProbeMeasurement.Amplitude, ProbeKind.Point, ProbeGraphKind.Waveform),
+			(ProbePreset.FieldPointSpectrum, ProbeLayer.Field, ProbeMeasurement.Amplitude, ProbeKind.Point, ProbeGraphKind.Spectrum),
+			(ProbePreset.FieldLine, ProbeLayer.Field, ProbeMeasurement.Amplitude, ProbeKind.Line, ProbeGraphKind.Waveform),
+			(ProbePreset.IntensityPoint, ProbeLayer.Intensity, ProbeMeasurement.Value, ProbeKind.Point, ProbeGraphKind.Waveform),
+			(ProbePreset.IntensityLine, ProbeLayer.Intensity, ProbeMeasurement.Value, ProbeKind.Line, ProbeGraphKind.Waveform),
+			(ProbePreset.IntegratedPoint, ProbeLayer.Intensity, ProbeMeasurement.IntegratedValue, ProbeKind.Point, ProbeGraphKind.Waveform),
+			(ProbePreset.IntegratedLine, ProbeLayer.Intensity, ProbeMeasurement.IntegratedValue, ProbeKind.Line, ProbeGraphKind.Waveform),
+		};
+		bool all = true;
+		foreach (var e in expected)
+		{
+			Probe probe = project.AddProbe(50, 60, e.Preset);
+			all &= probe is { Detector: ProbeDetector.Standard, AX: 50, AY: 60, BX: 150, BY: 60 } && probe.Layer == e.Layer && probe.Measurement == e.Measurement
+				&& probe.Kind == e.Kind && probe.Graph == e.Graph && probe.Name.StartsWith("Probe ", StringComparison.Ordinal);
+		}
+		Check(all && project.Probes[1].ShowsSpectrum, "each of the seven presets makes a standard probe of its layer, measurement, kind and graph, the FFT one a spectrum");
+
+		// a detector's graph is a histogram's outline (2026-12-01): an imaging detector's 10 samples in bins of 4 are three bars,
+		// 4, 4 and 2 samples wide, from the zero line and back; a counting detector's 5 steps five bars of a step each
+		var imaging = new Probe { Detector = ProbeDetector.Imaging, BinSize = 4, BoxSize = ProbeBoxSize.ExtraLarge };
+		imaging.Normalize();
+		float[] profile = [3, 3, 3, 3, 7, 7, 7, 7, 1, 1];
+		ProbeGraphLayout bins = ProbeGraph.Layout(imaging, new ProbeGraphData(null, 0, profile, 9.0, 100), 100, 400, 240, ProbeGraphStyle.Estimate(11), CultureInfo.InvariantCulture);
+		// the outline: up, across, down, along the zero line through the one-pixel gap, up again; bar k's top is points 1 + 4k, 2 + 4k
+		System.Numerics.Vector2[] c = bins.Curve;
+		float bottom = c.Length > 0 ? c[0].Y : 0;
+		float sampleWidth = bins.PlotWidth / 9f;
+		float Width(int bar) => c[2 + 4 * bar].X - c[1 + 4 * bar].X;
+		float Gap(int bar) => c[4 + 4 * bar].X - c[3 + 4 * bar].X;
+		bool histogram = c.Length == 12 && c[^1].Y == bottom && c[3].Y == bottom && c[4].Y == bottom && c[7].Y == bottom && c[8].Y == bottom
+			&& Math.Abs(Width(0) - (3.5f * sampleWidth - 1f)) <= 1f && Math.Abs(Width(1) - (4f * sampleWidth - 1f)) <= 1f && Math.Abs(Width(2) - (1.5f * sampleWidth - 1f)) <= 1f
+			&& Gap(0) == ProbeGraph.BarGap && Gap(1) == ProbeGraph.BarGap && c[5].Y < c[1].Y && c[9].Y > c[1].Y && c[9].Y < bottom && bins.Filled;
+		var counting = new Probe { Detector = ProbeDetector.Counting, BoxSize = ProbeBoxSize.ExtraLarge, ScaleMode = ProbeScaleMode.Full };
+		counting.Normalize();
+		ProbeGraphLayout steps = ProbeGraph.Layout(counting, new ProbeGraphData([0, 2, 1, 0, 3], 5, null, 0, 5), 5, 400, 240, ProbeGraphStyle.Estimate(11), CultureInfo.InvariantCulture);
+		Check(histogram && steps.Curve.Length == 20 && steps.Curve[0].Y == steps.Curve[^1].Y && steps.Filled,
+			$"a detector's graph is filled bars from the zero line a pixel apart: an imaging detector's bins of 4 samples (3 bars, {c.Length} points), a counting detector's steps (5 bars, {steps.Curve.Length} points)");
+	}
+
+	/// <summary>
+	/// The beam sources (2026-12-01, <see cref="SourceKind"/>): a beam's line holds one emitter per cell, 8-connected at any
+	/// angle; a plane wave on the CPU engine is flat across its width, dark beside it, and leaves at its direction when turned;
+	/// a Gaussian beam focused ahead of its line narrows to its waist at the focus distance and widens again past it.
+	/// </summary>
+	private static void CheckBeams()
+	{
+		Console.WriteLine("--- beam sources");
+		var simulation = new Simulation();
+		// the line: distinct cells, each a king's move from the one before, at angles that step diagonally and not
+		bool lines = true;
+		foreach (double angle in (double[])[0, 30, 45, 60, 90, 137, -170])
+		{
+			var line = new Source { Kind = SourceKind.PlaneWave, X = 300, Y = 300, Direction = angle, BeamWidth = 120 };
+			line.GenerateElements(1, simulation);
+			var cells = line.Elements.Select(e => (e.X, e.Y)).ToList();
+			lines &= cells.Count > 80 && cells.Distinct().Count() == cells.Count
+				&& cells.Zip(cells.Skip(1)).All(p => Math.Max(Math.Abs(p.First.X - p.Second.X), Math.Abs(p.First.Y - p.Second.Y)) == 1);
+		}
+		Check(lines, "a beam's line has one emitter per cell, each next to the one before, at seven angles");
+		var gaussian = new Source { Kind = SourceKind.GaussianBeam, X = 100, Y = 100, BeamWaist = 25 };
+		gaussian.GenerateElements(1, simulation);
+		double peak = gaussian.Elements.Max(e => e.Weight);
+		Check(Math.Abs(peak - 1.0) < 1e-12 && gaussian.Elements.All(e => e.Phase == 0.0) && gaussian.Elements.Count == 2 * (int)(Source.GaussianReach * 25) + 1,
+			"a Gaussian beam at its waist: weight 1 on the axis, no curvature, the line three waists either side");
+		gaussian.IsComposite = true;
+		Check(gaussian is { Kind: SourceKind.Point, Array: not null }, "ticking Composite makes the beam a point source again");
+		gaussian.Kind = SourceKind.PlaneWave;
+		Check(gaussian.Array == null, "choosing a beam removes the array");
+
+		// the engine: 4th-order stencil, scale 2, level 64 (k = 0.251 rad/px, a wavelength of 25 px), open edges with a rim
+		const double level = 64;
+		var options = new EngineOptions(2.0, 1.0, false, true, 10.0, 1.0);
+		double[,] Energy(Source source, int w, int h, int steps, int window)
+		{
+			source.Frequency = level;
+			source.GenerateElements(1, simulation);
+			var engine = new WaveSimulator(SceneData.Empty(w, h, -32, 1.0, true), options, Emitter.FromSource(source, 1));
+			var energy = new double[w, h];
+			for (int step = 1; step <= steps; step++)
+			{
+				engine.AdvanceOneStep();
+				if (step > steps - window)
+				{
+					float[] canvas = CanvasRegion(engine, 0, w, h);
+					for (int y = 0; y < h; y++)
+					{
+						for (int x = 0; x < w; x++)
+						{
+							energy[x, y] += canvas[y * w + x] * canvas[y * w + x];
+						}
+					}
+				}
+			}
+			return energy;
+		}
+		// a plane wave to the right, 200 px wide with soft ends of 20: flat across, dark beside
+		double[,] plane = Energy(new Source { Kind = SourceKind.PlaneWave, X = 120, Y = 160, BeamWidth = 200, EdgeWidth = 20 }, 480, 320, 500, 150);
+		double flatMin = double.MaxValue, flatMax = 0;
+		for (int y = 120; y <= 200; y++)
+		{
+			flatMin = Math.Min(flatMin, plane[200, y]);
+			flatMax = Math.Max(flatMax, plane[200, y]);
+		}
+		double beside = Math.Max(plane[200, 25], plane[200, 295]);
+		Console.WriteLine($"  plane wave 80 px ahead: across its middle 80 px the energy varies by {flatMax / flatMin:0.000}×, 130 px beside the axis {beside / flatMax * 100:0.00} % of it; behind the line {plane[40, 160] / plane[200, 160]:0.00} of ahead");
+		Check(flatMax / flatMin < 1.5, "a plane wave is flat across its middle to within 1.5× in energy");
+		Check(beside < 0.1 * flatMax, "and dark 30 px beyond its ends");
+
+		// turned to 45 degrees: the energy on a circle of 100 px about the source peaks at the direction (or opposite)
+		double[,] turned = Energy(new Source { Kind = SourceKind.PlaneWave, X = 240, Y = 240, Direction = 45, BeamWidth = 160, EdgeWidth = 20 }, 480, 480, 500, 150);
+		double weighted = 0, total = 0;
+		for (double a = 5; a <= 85; a += 0.5)
+		{
+			double r = a * Math.PI / 180.0;
+			double e = turned[240 + (int)Math.Round(100 * Math.Cos(r)), 240 - (int)Math.Round(100 * Math.Sin(r))];
+			weighted += a * e;
+			total += e;
+		}
+		double mean = weighted / total;
+		double off = turned[240 + 92, 240 + 92];
+		Console.WriteLine($"  plane wave at 45°: its energy 100 px out centred at {mean:0.0}°; at -45° 130 px out {off / turned[240 + 70, 240 - 70] * 100:0.00} % of ahead");
+		Check(Math.Abs(mean - 45.0) < 3.0, "a plane wave turned to 45 degrees leaves at 45 degrees, within 3");
+		Check(off < 0.1 * turned[240 + 70, 240 - 70], "and not along its own line");
+
+		// a Gaussian beam of waist 25 focused 150 px ahead: w at the line 54 px, z_R 78 px
+		double[,] focused = Energy(new Source { Kind = SourceKind.GaussianBeam, X = 80, Y = 200, BeamWaist = 25, FocusDistance = 150 }, 520, 400, 650, 150);
+		double Radius(int x)
+		{
+			double sum = 0, first = 0, second = 0;
+			for (int y = 40; y < 360; y++)
+			{
+				sum += focused[x, y];
+				first += focused[x, y] * y;
+			}
+			double centre = first / sum;
+			for (int y = 40; y < 360; y++)
+			{
+				second += focused[x, y] * (y - centre) * (y - centre);
+			}
+			// |E|² ∝ exp(-2y²/w²) has σ = w/2
+			return 2.0 * Math.Sqrt(second / sum);
+		}
+		double before = Radius(110), atFocus = Radius(230), after = Radius(350);
+		Console.WriteLine($"  Gaussian beam w0 25 focused 150 px ahead: radius {before:0.0} px 30 px ahead of the line (theory 45.9), {atFocus:0.0} at the focus (25), {after:0.0} 120 px past it (45.9)");
+		Check(Math.Abs(atFocus - 25.0) < 0.3 * 25.0, "a focused Gaussian beam's radius at the focus is its waist, within 30 %");
+		Check(before > 1.4 * atFocus && after > 1.4 * atFocus, "and it is wider before the focus and after it");
+	}
+
+	/// <summary>
+	/// The active medium (2026-11-30 as the gain medium; the pump, the lifetime and the level scheme 2026-12-02, <see cref="GainMaterial"/>):
+	/// the settings' constants, the inversion without light and the threshold on both schemes, the relaxation stepped exactly, the
+	/// noise's numbers, the model's clamps and attributes, an old file's gain medium converted, only the geometric shapes able to be one,
+	/// the painter's map and the scene's cells; a pulse in the band amplified by the gain over a slab and one outside it not;
+	/// saturation by a strong wave, the inversion at its expected steady value; a default part between two mirrors lasing from its
+	/// noise at a level in its band and staying bounded, a three-level rod lasing above its threshold and dark below, nothing
+	/// growing without noise; two runs bit for bit alike; CPU = GPU; no NaN over a long run at the highest gain on both stencils.
+	/// </summary>
+	private static void CheckGain()
+	{
+		Console.WriteLine("--- active medium (gain)");
+		// the settings' constants at the default frequency scale: a level L is L/255 rad/step; a medium of the longest lifetime
+		// in the four-level scheme, as an old file's gain medium is converted, is fully inverted and recovers at its pump rate
+		var medium = new GainMaterial(1.5, 50, 10, 2.0, 0.01, 0.01, 1.0, GainSettings.MaxLifetime, false);
+		double omega = 50 / 255.0, gamma = 10 / 255.0, kappa = 2.0 * 1.5 * gamma * Math.Log(2.0) / 100.0;
+		Check(Math.Abs(medium.Centre(2.0) - omega) < 1e-15 && Math.Abs(medium.Width(2.0) - gamma) < 1e-15 && Math.Abs(medium.Coupling(2.0, 1.0) - kappa) < 1e-15
+			&& Math.Abs(medium.GainPerPixel(2.0, 1.0) - Math.Log(2.0) / 100.0) < 1e-15 && Math.Abs(medium.Drain(2.0) - gamma * medium.RecoveryRate / 0.01) < 1e-15
+			&& Math.Abs(medium.RecoveryRate - 0.01) < 1e-8 && medium.SteadyInversion > 1.0 - 1e-6,
+			$"settings → ω_a {omega:0.#####}, γ {gamma:0.#####}, κ {kappa:0.#######} (ln 2 / 100 a pixel at n 1.5), β = γ·R/I_s {medium.Drain(2.0):0.#####}; the longest lifetime fully inverted, recovering at the pump rate");
+
+		// the pump against the lifetime (2026-12-02): the inversion without light and the threshold, both schemes
+		GainMaterial Pumped(double pump, double lifetime, bool three) => medium with { PumpRate = pump, Lifetime = lifetime, ThreeLevel = three };
+		bool Near(double a, double b) => Math.Abs(a - b) < 1e-12;
+		Check(Near(Pumped(0.01, 1000, false).SteadyInversion, 10.0 / 11.0) && Near(Pumped(0.01, 1000, true).SteadyInversion, 9.0 / 11.0)
+			&& Near(Pumped(0, 1000, false).SteadyInversion, 0.0) && Near(Pumped(0, 1000, true).SteadyInversion, -1.0) && Near(Pumped(0.001, 1000, true).SteadyInversion, 0.0)
+			&& Near(Pumped(0.01, 1000, false).RecoveryRate, 0.011) && Near(Pumped(0.01, 1000, false).SteadyGain, Math.Pow(2.0, 10.0 / 11.0)) && Pumped(0, 1000, true).SteadyGain < 1.0,
+			"without light: four-level W·τ/(1 + W·τ) (0.909 at W 0.01, τ 1000; transparent unpumped), three-level (W·τ − 1)/(W·τ + 1) (0.818; −1 unpumped, 0 at the threshold W·τ = 1); recovery W + 1/τ; the gain the full inversion's to the power N₀, below 1 when it absorbs");
+		// the step stepped exactly: with no field the inversion relaxes as N₀ + (N − N₀)·e^(−R·t), from either side, on either scheme
+		foreach (bool three in new[] { false, true })
+		{
+			GainMaterial relaxing = Pumped(0.004, 500, three) with { Noise = 0 };
+			float[] c = relaxing.StepConstants(2.0, 1, 1.0);
+			float[] g = new float[1], gp = new float[1], band = new float[1], bandPrev = new float[1], spont = new float[1], spontPrev = new float[1], darkCell = new float[1], n = [three ? -0.9f : 0.05f];
+			for (int s = 0; s < 300; s++)
+			{
+				WaveSimulator.GainStep(g, gp, band, bandPrev, spont, spontPrev, n, darkCell, c, 1, 0, 0f, 0U, 0U);
+			}
+			double expectedN = relaxing.SteadyInversion + ((three ? -0.9 : 0.05) - relaxing.SteadyInversion) * Math.Exp(-relaxing.RecoveryRate * 300);
+			Check(Math.Abs(n[0] - expectedN) < 1e-4 && g[0] == 0f,
+				$"{(three ? "three" : "four")}-level, W 0.004, τ 500, no light: after 300 steps the inversion is {n[0]:0.#####}, N₀ + (N − N₀)·e^(−R·t) = {expectedN:0.#####}");
+		}
+		// stage 3 (2026-12-02): the dark state. Without light the shares settle at e = (W/R)/(1 + (W/R)·φ·τ_d/τ), d = φ·τ_d/τ·e
+		// (four-level, W 0.01, τ 1000, φ 0.5, τ_d 10000: 10/61 and 50/61), and a single cell stepped from an empty medium gets there
+		var bleaching = Pumped(0.01, 1000, false) with { BleachYield = 0.5, DarkLifetime = 10000 };
+		Check(Near(bleaching.SteadyExcited, 10.0 / 61.0) && Near(bleaching.SteadyDark, 50.0 / 61.0) && Near(bleaching.SteadyInversion, 10.0 / 61.0)
+			&& Near((bleaching with { ThreeLevel = true }).SteadyInversion, 10.0 / 61.0 - 1.0 / 61.0) && Near(Pumped(0.01, 1000, false).SteadyDark, 0.0)
+			&& Near((bleaching with { BleachYield = 0 }).SteadyInversion, 10.0 / 11.0),
+			"without light, with a dark state: e = (W/R)/(1 + (W/R)·φ·τ_d/τ) (10/61), d = φ·τ_d/τ·e (50/61), the ground the rest; no dark state without a yield");
+		foreach (bool three in new[] { false, true })
+		{
+			GainMaterial piling = Pumped(0.004, 500, three) with { Noise = 0, BleachYield = 0.3, DarkLifetime = 2000 };
+			float[] c = piling.StepConstants(2.0, 1, 1.0);
+			float[] g = new float[1], gp = new float[1], band = new float[1], bandPrev = new float[1], spont = new float[1], spontPrev = new float[1], darkCell = new float[1], n = [three ? -1f : 0f];
+			for (int s = 0; s < 60_000; s++)
+			{
+				WaveSimulator.GainStep(g, gp, band, bandPrev, spont, spontPrev, n, darkCell, c, 1, 0, 0f, 0U, 0U);
+			}
+			Check(Math.Abs(darkCell[0] - piling.SteadyDark) < 1e-3 && Math.Abs(n[0] - piling.SteadyInversion) < 1e-3,
+				$"{(three ? "three" : "four")}-level, W 0.004, τ 500, φ 0.3, τ_d 2000, from an empty medium: after 60000 steps the dark share {darkCell[0]:0.#####} ({piling.SteadyDark:0.#####}), the inversion {n[0]:0.#####} ({piling.SteadyInversion:0.#####})");
+		}
+		double nine = GainMaterial.GridSpeed(false);
+		Check(GainMaterial.GridSpeed(true) == 1.0 && Math.Abs(nine - 0.56213877) < 1e-7 && Math.Abs(medium.Coupling(2.0, nine) - kappa * nine) < 1e-15
+			&& Math.Abs(medium.GainPerPixel(2.0, nine) - Math.Log(2.0) / 100.0) < 1e-15,
+			"on the 9-point stencil, whose waves are slower (0.562 px a step in vacuum), κ is smaller by that, so the gain a pixel is the same");
+		float[] k = medium.StepConstants(2.0, 1, 1.0);
+		double h = gamma / 2.0;
+		Check(k.Length == GainMaterial.ConstantCount && k[0] == (float)(2.0 / (1.0 + h)) && k[1] == (float)((1.0 - h) / (1.0 + h)) && k[2] == (float)(omega * omega / (1.0 + h))
+			&& k[3] == (float)(1.0 / (1.0 + h)) && k[4] == (float)kappa && k[5] == (float)Math.Exp(-medium.RecoveryRate) && k[6] == (float)(medium.Drain(2.0) / 2.0)
+			&& k[7] == (float)(GainMaterial.NoiseUnit / kappa / 2.0) && k[8] == (float)medium.SteadyInversion && k[9] == 0f && k[10] == 1f
+			&& k[15] == 0f && k[16] == 0f && k[17] == 1f && k[18] == (float)(0.01 / medium.RecoveryRate) && k[19] == (float)Math.Exp(-1.0 / 10000) && k[20] == 0f && k[21] == 0f
+			&& Pumped(0.01, 1000, true).StepConstants(2.0, 1, 1.0) is { } three3 && three3[9] == -1f && three3[10] == 1f && three3[17] == 0.5f
+			&& three3[6] == (float)(Pumped(0.01, 1000, true).Drain(2.0) / 4.0),
+			"the step's constants: A, B, CW, C of the line's central differences, κ, the relaxation e^(−R), the drain β/(2(1 − N_low)), the noise, N₀, N_low, η; no band: κ_a and D_a 0, G₁ = 1/(1 − N_low), W/R, e^(−1/τ_d); no dark state: F and d₀ 0");
+		float[] k3 = medium.StepConstants(2.0, 3, 1.0);
+		Check(k3[5] == (float)Math.Exp(-medium.RecoveryRate / 3.0) && Math.Abs(k3[3] - 1.0 / 9.0 / (1.0 + gamma / 6.0)) < 1e-8 && k3[6] == k[6] && k3[8] == k[8],
+			"a sub-step of three takes a third of the time, the drain per u·Δg and the inversion without light are the same");
+		var wide = new GainMaterial(1.0, 5, 100, 100, 0.01, 0.01, 0, 1000, false);
+		Check(Math.Abs(wide.Coupling(2.0, 1.0) - GainMaterial.MaxCouplingShare * Math.Pow(5 / 255.0, 2)) < 1e-15 && wide.Width(2.0) == wide.Centre(2.0),
+			"a low wide line is held: κ at half ω_a², γ at ω_a, so a fully inverted cell's static permittivity stays at a half or more");
+		Check((medium with { FullGain = 1.0 }).Coupling(2.0, 1.0) == 0.0 && (medium with { Noise = 0 }).StepConstants(2.0, 1, 1.0)[7] == 0f,
+			"a gain of 1 couples nothing, a noise of 0 drives nothing");
+		bool exact = true;
+		float least = 1f, most = -1f;
+		uint tick = GainMaterial.Hash(17U ^ 0xDEADBEEFU);
+		for (uint cell = 0; cell < 100_000; cell++)
+		{
+			float xi = GainMaterial.Noise32(cell, tick);
+			least = Math.Min(least, xi);
+			most = Math.Max(most, xi);
+			exact &= (double)xi == (GainMaterial.Hash(cell ^ tick) >> 8) / 8388608.0 - 1.0;
+		}
+		Check(exact && least >= -1f && most < 1f && least < -0.999f && most > 0.999f,
+			$"the noise: lowbias32 as every engine has it, its 24 top bits exact in single precision, in [−1, 1) ({least:0.#####} … {most:0.#####})");
+
+		// the model: the defaults, the clamp, the flag, the attributes
+		var project = new Project();
+		const int W = 200, H = 120;
+		project.Scene.Width = W;
+		project.Scene.Height = H;
+		var box = project.AddPart<RectanglePart>();
+		box.X = 100;
+		box.Y = 60;
+		box.Length = 100;
+		box.Width = 60;
+		Check(box.Gain == new GainMaterial(1.5, GainSettings.DefaultCentre, GainSettings.DefaultBandwidth, GainSettings.DefaultSmallSignalGain,
+			GainSettings.DefaultSaturation, GainSettings.DefaultPumpRate, GainSettings.DefaultNoise, GainSettings.DefaultLifetime, false) && !box.IsActiveMedium
+			&& Math.Abs(box.SteadyInversion - 10.0 / 11.0) < 1e-12, "a new part's medium has the defaults (four-level, pump 0.01 against a lifetime of 1000: an inversion of 0.909 without light) and is off");
+		box.EmissionCentre = 0;
+		box.EmissionBandwidth = 1e9;
+		box.EmissionGain = 0.5;
+		box.SaturationIntensity = double.NaN;
+		box.PumpRate = 7;
+		box.Lifetime = 0;
+		box.LevelScheme = (LevelScheme)7;
+		box.SpontaneousEmission = -3;
+		box.BleachYield = 3;
+		box.DarkLifetime = double.NaN;
+		box.Normalize();
+		Check(box.EmissionCentre == GainSettings.MinCentre && box.EmissionBandwidth == GainSettings.MaxBandwidth && box.EmissionGain == GainSettings.MinSmallSignalGain
+			&& box.SaturationIntensity == GainSettings.DefaultSaturation && box.PumpRate == GainSettings.MaxPumpRate && box.Lifetime == GainSettings.MinLifetime
+			&& box.LevelScheme == LevelScheme.FourLevel && box.SpontaneousEmission == GainSettings.MinNoise && box.BleachYield == 1.0 && box.DarkLifetime == GainSettings.DefaultDarkLifetime,
+			"Normalize holds every setting to its range, a non-finite one at its default, an unknown scheme four-level");
+		box.EmissionCentre = GainSettings.DefaultCentre;
+		box.EmissionBandwidth = GainSettings.DefaultBandwidth;
+		box.EmissionGain = GainSettings.DefaultSmallSignalGain;
+		box.PumpRate = GainSettings.DefaultPumpRate;
+		box.Lifetime = GainSettings.DefaultLifetime;
+		box.SpontaneousEmission = GainSettings.DefaultNoise;
+		box.BleachYield = GainSettings.DefaultBleachYield;
+		box.DarkLifetime = GainSettings.DefaultDarkLifetime;
+		Check(PartPainter.Paint(null, W, H, 1.0, project.Parts)!.Gain == null, "a part without an active medium paints no map");
+		box.ActiveMedium = true;
+		box.Mirror = true;
+		Check(!box.IsActiveMedium && PartPainter.Paint(null, W, H, 1.0, project.Parts)!.Gain == null, "a mirror ignores its active medium");
+		box.Mirror = false;
+		string xml;
+		using (var stream = new MemoryStream())
+		{
+			project.Save(stream);
+			xml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+		}
+		string boxElement = xml[xml.IndexOf("<Rectangle ", StringComparison.Ordinal)..];
+		boxElement = boxElement[..(boxElement.IndexOf("/>", StringComparison.Ordinal) + 2)];
+		Check(boxElement.Contains("ActiveMedium=\"true\"") && !boxElement.Contains("EmissionCentre=") && !boxElement.Contains("PumpRate=") && !boxElement.Contains("Lifetime=")
+			&& !boxElement.Contains("LevelScheme=") && !boxElement.Contains("SpontaneousEmission="), $"the flag is written, the defaults are not ({boxElement})");
+		Project loaded = Project.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)));
+		Check(loaded.Parts.OfType<RectanglePart>().Single() is { ActiveMedium: true, IsActiveMedium: true } read && read.Gain == box.Gain, "and read back");
+		// the presets (stage 4, 2026-12-02): a new part is the gain medium; each preset, set on a part of another emission centre,
+		// keeps that centre, places the band relative to it and reads back as itself; an edit makes it Custom, and Custom changes nothing
+		var presetted = new RectanglePart();
+		bool presetsHold = presetted.Preset == ActiveMediumPreset.GainMedium;
+		presetted.EmissionCentre = 120;
+		foreach (ActiveMediumPreset preset in Enum.GetValues<ActiveMediumPreset>().Where(p => p != ActiveMediumPreset.Custom))
+		{
+			presetted.Preset = preset;
+			presetsHold &= presetted.Preset == preset && presetted.EmissionCentre == 120
+				&& presetted.AbsorptionCentre == 120 + MediumPreset.Of(preset)!.AbsorptionOffset;
+		}
+		presetted.Preset = ActiveMediumPreset.Fluorescent;
+		Check(presetsHold && presetted is { PumpRate: 0.0, Lifetime: 150.0, AbsorptionCentre: 140, AbsorptionDepth: 4.0, BleachYield: 0.0 },
+			"a new part's medium is the Gain medium preset; each preset keeps the emission centre, places the band relative to it and reads back as itself");
+		GainMaterial before = presetted.Gain;
+		presetted.Preset = ActiveMediumPreset.Custom;
+		bool customSame = presetted.Gain == before && presetted.Preset == ActiveMediumPreset.Fluorescent;
+		presetted.Lifetime = 151;
+		Check(customSame && presetted.Preset == ActiveMediumPreset.Custom, "choosing Custom changes nothing; an edited setting makes the medium Custom");
+		var raised = new List<string?>();
+		presetted.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+		presetted.AbsorptionBandwidth = 12;
+		presetted.QuantumEfficiency = 0.5;
+		Check(raised.Count(n => n == nameof(ShapePart.Preset)) == 2, "every active-medium setting tells a form that the preset may have changed");
+		presetted.EmissionCentre = 250;
+		presetted.Preset = ActiveMediumPreset.Fluorescent;
+		Check(presetted.AbsorptionCentre == GainSettings.MaxCentre && presetted.Preset == ActiveMediumPreset.Fluorescent,
+			"a preset's band beyond the top level is held at level 255, and the medium still reads as the preset");
+		// a file before version 5 (2026-12-02, converted on load, Jeroen's choice): the gain medium's attributes renamed, a gain part given
+		// the longest lifetime in the four-level scheme, so it stays the fully inverted medium recovering at its pump rate it was
+		Project converted = Project.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+			"<Project Version=\"4\" Seed=\"1\"><Rectangle Name=\"R\" X=\"10\" Y=\"10\" GainMedium=\"true\" GainCentre=\"60\" GainBandwidth=\"12\" SmallSignalGain=\"3\" PumpRate=\"0.02\" GainNoise=\"0.5\" />"
+			+ "<Ellipse Name=\"E\" X=\"20\" Y=\"20\" GainCentre=\"70\" /></Project>")));
+		Check(converted.Parts[0] is RectanglePart { ActiveMedium: true, EmissionCentre: 60, EmissionBandwidth: 12.0, EmissionGain: 3.0, PumpRate: 0.02, SpontaneousEmission: 0.5,
+			Lifetime: GainSettings.MaxLifetime, LevelScheme: LevelScheme.FourLevel } old && old.SteadyInversion > 1.0 - 1e-6 && Math.Abs(old.Gain.RecoveryRate - 0.02) < 1e-8
+			&& converted.Parts[1] is EllipsePart { ActiveMedium: false, EmissionCentre: 70, Lifetime: GainSettings.DefaultLifetime } && converted.Version == Project.CurrentVersion,
+			"a version-4 file's gain medium loads as an active medium: its settings under their new names, the longest lifetime, four-level, fully inverted, recovering at its pump rate; a part that was no gain medium keeps the default lifetime");
+		// the conversion rewrites the document, which must keep an embedded scene image readable (XDocument's own reader cannot read base64)
+		Project imaged = Project.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+			"<Project Version=\"4\" Seed=\"1\"><Scene Mode=\"Image\"><ImageData>AAEC</ImageData></Scene><Rectangle Name=\"R\" X=\"10\" Y=\"10\" GainMedium=\"true\" /></Project>")));
+		Check(imaged.Scene.ImageData is { Length: 3 } && imaged.Parts[0] is RectanglePart { ActiveMedium: true },
+			"an old file with an embedded scene image and a gain part converts, its image intact");
+		// a second medium of other settings; only the geometric shapes can be one (2026-12-02, Jeroen's choice)
+		var lens = project.AddPart<TrianglePart>();
+		lens.X = 40;
+		lens.Y = 60;
+		lens.ActiveMedium = true;
+		lens.EmissionGain = 3;
+		ShapePart[] others = [new DiffuserPart(), new MultiSlitPart(), new InterferenceFilterPart(), new SimpleGratingPart(), new FacettedGratingPart(), new MetaLensPart(), new MetaPrismPart(), new MetaAxiconPart()];
+		foreach (ShapePart other in others)
+		{
+			other.ActiveMedium = true;
+			other.Normalize();
+		}
+		ShapePart[] shapes = [new PolygonPart(), new RectanglePart(), new EllipsePart(), new TrianglePart(), new OutlinePart()];
+		Check(!typeof(IGainMedium).IsAssignableFrom(typeof(LensPart)) && !typeof(IGainMedium).IsAssignableFrom(typeof(FresnelLensPart))
+			&& others.All(other => !other.CanBeActiveMedium && !other.ActiveMedium && !other.IsActiveMedium) && shapes.All(shape => shape.CanBeActiveMedium),
+			"only the five geometric shapes can be an active medium: a lens or mirror has none, and every other kind's flag is cleared");
+		var cover = project.AddPart<RectanglePart>();
+		cover.X = 140;
+		cover.Y = 60;
+		cover.Length = 20;
+		cover.Width = 20;
+		ScenePixels painted = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(painted.Gain is { } map && map[60 * W + 100] == 1 && map[60 * W + 40] == 2 && map[60 * W + 140] == 0 && map[5 * W + 5] == 0 && painted.GainMedia!.Length == 2,
+			"the map marks the box with medium 1 and the triangle with medium 2, a later plain part and the outside with 0");
+		RunSpec spec = RunSpec.Create(project, painted, preferGpu: false);
+		SceneData scene = spec.BuildScene();
+		// the grid has the default project's rim around the canvas
+		int GridCell(int x, int y) => (y + scene.Rim) * scene.Width + x + scene.Rim;
+		Check(scene.IsGain && scene.GainCode![GridCell(100, 60)] == 1 && scene.GainCode[GridCell(140, 60)] == 0 && scene.GainSeed == RunSpec.GainSeed(project.Seed)
+			&& RunSpec.GainSeed(project.Seed) != RunSpec.GainSeed(project.Seed + 1), "the scene's cells and the noise's seed, which follows the project's");
+		lens.EmissionGain = 1;
+		box.EmissionGain = 1;
+		ScenePixels flat = PartPainter.Paint(null, W, H, 1.0, project.Parts)!;
+		Check(!RunSpec.Create(project, flat, preferGpu: false).BuildScene().IsGain, "media of gain 1 leave no gain cells");
+		box.EmissionGain = 2;
+		lens.EmissionGain = 3;
+
+		// a channel of glass (n 1.5) 40 rows high between the canvas's walls (a wall holds the field at 0, so the channel is a
+		// waveguide): a column of emitters shaped as its lowest mode sends a wave along it on the 4th-order stencil, the default; a
+		// gain slab from x 150 to 350; what passes x 420 is the energy through the whole column there, over the steps, against
+		// the same channel without gain, so the modes' beating does not count
+		const int AW = 1000, AH = 40, X0 = 150, X1 = 350, ReadX = 420;
+		int aStride = AW + 2;
+		SceneData Channel(GainMaterial? m, int w = AW, int x0 = X0, int x1 = X1, byte blue = 0, uint seed = 7)
+		{
+			byte[] bgra = new byte[w * AH * 4];
+			byte[] code = new byte[w * AH];
+			for (int y = 0; y < AH; y++)
+			{
+				for (int x = 0; x < w; x++)
+				{
+					int i = y * w + x;
+					bgra[i * 4] = blue;
+					bgra[i * 4 + 2] = 150;
+					bgra[i * 4 + 3] = 255;
+					code[i] = (byte)(x >= x0 && x < x1 ? 1 : 0);
+				}
+			}
+			return m == null ? SceneData.FromBgra(bgra, w, AH, w * 4, false, 0, false)
+				: SceneData.FromBgra(bgra, w, AH, w * 4, false, 0, false, null, null, null, null, 2.0, code, [m], seed);
+		}
+		var plainOptions = new EngineOptions(2.0, 1.0, false, true, 10.0, 1.0);
+		// the emitters of the column, each driven with the channel's lowest mode, sin(π(y + 1)/(AH + 1))
+		double Mode(int y) => Math.Sin(Math.PI * (y + 1) / (AH + 1));
+		List<Emitter> Pulse(int level) => [.. Enumerable.Range(0, AH).Select(y => Make(4, y, level, 0.1 * Mode(y), SourceMode.Pulsed, PulseShape.Gaussian, onWidth: 20, offWidth: 1,
+			detach: (int)(21.5 * 2.0 * Math.PI * 255.0 / level)))];
+		List<Emitter> Wave(double amplitude) => [.. Enumerable.Range(0, AH).Select(y => Make(4, y, 50, amplitude * Mode(y)))];
+		// the energy Σ u² of the column at x over the steps from..to; and at (inner, the middle row) the mean u² and the mean
+		// inversion over the last span steps
+		(double Energy, double MeanSquare, double Inversion) Watch(WaveSimulator engine, int x, int from, int to, int inner = 0, int span = 0)
+		{
+			double energy = 0.0, sum = 0.0, inversion = 0.0;
+			int cell = (AH / 2 + 1) * aStride + inner + 1;
+			for (int s = 0; s < to; s++)
+			{
+				engine.AdvanceOneStep();
+				if (s >= from)
+				{
+					for (int y = 0; y < AH; y++)
+					{
+						float v = engine.FieldData[(y + 1) * aStride + x + 1];
+						energy += v * v;
+					}
+				}
+				if (s >= to - span)
+				{
+					float u = engine.FieldData[cell];
+					sum += u * u;
+					inversion += engine.GainInversion?[cell] ?? 0f;
+				}
+			}
+			return (energy, span > 0 ? sum / span : 0.0, span > 0 ? inversion / span : 0.0);
+		}
+		var amplifier = new GainMaterial(1.5, 50, 10, 2.0, GainSettings.MaxSaturation, 0.01, 0, GainSettings.MaxLifetime, false);
+		var amplified = new Dictionary<int, double>();
+		foreach (int level in new[] { 50, 120 })
+		{
+			double gained = Watch(new WaveSimulator(Channel(amplifier), plainOptions, Pulse(level)), ReadX, 0, 1500).Energy;
+			double bare = Watch(new WaveSimulator(Channel(null), plainOptions, Pulse(level)), ReadX, 0, 1500).Energy;
+			amplified[level] = Math.Sqrt(gained / bare);
+		}
+		// the guided wave's wavenumber is a little below n·ω, which raises the gain a pixel by n·ω/k (1.03 at level 50)
+		Check(amplified[50] > 3.6 && amplified[50] < 4.6, $"a pulse at the band's centre (level 50, 20 cycles) grows {amplified[50]:0.###}× over 200 px of a small-signal gain of 2 a 100 px (4 expected)");
+		Check(amplified[120] > 0.97 && amplified[120] < 1.06, $"one at level 120, far outside the band of 10 levels, {amplified[120]:0.###}× (1.014 expected from the line's wing)");
+
+		// saturation: a strong continuous wave gains less than a weak one, and drains the inversion to 1/(1 + I/I_s)
+		var saturable = new GainMaterial(1.5, 50, 10, 2.0, 0.01, 0.01, 0, GainSettings.MaxLifetime, false);
+		double bareWave = Watch(new WaveSimulator(Channel(null), plainOptions, Wave(1.0)), ReadX, 1200, 1500).Energy;
+		double weak = Math.Sqrt(Watch(new WaveSimulator(Channel(saturable), plainOptions, Wave(0.001)), ReadX, 1200, 1500).Energy / (bareWave * 1e-6));
+		(double strongEnergy, double meanSquare, double inversion) = Watch(new WaveSimulator(Channel(saturable), plainOptions, Wave(1.0)), ReadX, 1200, 1500, 250, 320);
+		double strong = Math.Sqrt(strongEnergy / bareWave);
+		Check(weak > 3.6 && strong < 0.75 * weak, $"a weak continuous wave gains {weak:0.###}× over the slab, a strong one (source amplitude 1) {strong:0.###}×");
+		double expected = 1.0 / (1.0 + meanSquare / saturable.Saturation);
+		Check(Math.Abs(inversion - expected) < 0.1 * expected + 0.02,
+			$"in the slab's middle the strong wave's mean square field {meanSquare:0.#####} holds the inversion at {inversion:0.###} (1/(1 + I/I_s) = {expected:0.###})");
+
+		// stage 2 (2026-12-02): the absorption band. A four-level medium without pump or gain whose band at level 70 halves a weak
+		// wave's amplitude every 100 px, its emitters' energy turned to heat (η 0)
+		List<Emitter> WaveAt(int level, double amplitude) => [.. Enumerable.Range(0, AH).Select(y => Make(4, y, level, amplitude * Mode(y)))];
+		var absorber = new GainMaterial(1.5, 50, 10, 1.0, 0.01, 0.0, 0, 1000, false, AbsorptionLevel: 70, AbsorptionBandwidth: 10, AbsorptionDepth: 2.0,
+			AbsorptionSaturation: 0.01, QuantumEfficiency: 0);
+		double bareBand = Watch(new WaveSimulator(Channel(null), plainOptions, WaveAt(70, 1.0)), ReadX, 1200, 1500).Energy;
+		double weakThrough = Math.Sqrt(Watch(new WaveSimulator(Channel(absorber), plainOptions, WaveAt(70, 0.001)), ReadX, 1200, 1500).Energy / (bareBand * 1e-6));
+		(double strongBand, _, double pumped) = Watch(new WaveSimulator(Channel(absorber), plainOptions, WaveAt(70, 1.0)), ReadX, 1200, 1500, 160, 300);
+		double strongThrough = Math.Sqrt(strongBand / bareBand);
+		double offBand = Math.Sqrt(Watch(new WaveSimulator(Channel(absorber), plainOptions, WaveAt(30, 0.001)), ReadX, 1200, 1500).Energy
+			/ (Watch(new WaveSimulator(Channel(null), plainOptions, WaveAt(30, 0.001)), ReadX, 1200, 1500).Energy));
+		Check(weakThrough > 0.18 && weakThrough < 0.32 && offBand > 0.93,
+			$"a weak wave at the band's centre passes the 200 px slab at {weakThrough:0.###} of its amplitude (a quarter expected, 2 a 100 px), one at level 30, far off the band, at {offBand:0.###}");
+		Check(strongThrough > 2.0 * weakThrough && pumped > 0.3,
+			$"a strong one bleaches the band and passes at {strongThrough:0.###}, its energy raising the emitters near the slab's front to an inversion of {pumped:0.###} (none without light): optical pumping");
+
+		// fluorescence: a dye (four-level, no pump, lifetime 150 steps, a weak emission line at level 50, band at 70) in a channel
+		// that damps every wave a little, so what is seen is what is emitted now; a flash in the band lights it. The glow is the
+		// field of a run of efficiency 1 less that of the same run of efficiency 0, the flash's own field the same in both
+		const int FluorescenceLifetime = 150;
+		GainMaterial Dye(double efficiency) => new(1.5, 50, 10, 1.2, 0.01, 0.0, 1.0, FluorescenceLifetime, false, AbsorptionLevel: 70, AbsorptionBandwidth: 10,
+			AbsorptionDepth: 4.0, AbsorptionSaturation: 0.01, QuantumEfficiency: efficiency);
+		List<Emitter> Flash() => [.. Enumerable.Range(0, AH).Select(y => Make(4, y, 70, 1.0 * Mode(y), SourceMode.Pulsed, PulseShape.Gaussian, onWidth: 6, offWidth: 1,
+			detach: (int)(7.5 * 2.0 * Math.PI * 255.0 / 70)))];
+		// the slab's field after every step, and the inversion near its front
+		(float[][] Fields, float[] Front) Glow(GainMaterial dye, bool flash, int steps)
+		{
+			var engine = new WaveSimulator(Channel(dye, blue: 2), plainOptions, flash ? Flash() : []);
+			var fields = new float[steps][];
+			var front = new float[steps];
+			for (int s = 0; s < steps; s++)
+			{
+				engine.AdvanceOneStep();
+				fields[s] = (float[])engine.FieldData.Clone();
+				front[s] = engine.GainInversion![(AH / 2 + 1) * aStride + X0 + 5 + 1];
+			}
+			return (fields, front);
+		}
+		const int GlowSteps = 1400;
+		(float[][] lit, float[] litFront) = Glow(Dye(1.0), true, GlowSteps);
+		(float[][] cold, _) = Glow(Dye(0.0), true, GlowSteps);
+		(float[][] unlit, _) = Glow(Dye(1.0), false, GlowSteps);
+		double GlowEnergy(int from, int to)
+		{
+			double sum = 0.0;
+			for (int s = from; s < to; s++)
+			{
+				for (int y = 0; y < AH; y++)
+				{
+					for (int x = X0; x < X1; x++)
+					{
+						int i = (y + 1) * aStride + x + 1;
+						double d = lit[s][i] - cold[s][i];
+						sum += d * d;
+					}
+				}
+			}
+			return sum / (to - from);
+		}
+		double early = GlowEnergy(700, 800), late = GlowEnergy(1300, 1400);
+		double decayed = (litFront[1000] - 0.0) / litFront[700], expectedDecay = Math.Exp(-300.0 / FluorescenceLifetime);
+		Check(unlit.All(f => f.All(v => v == 0f)), "an unlit dye does not glow: without pump or light its upper level is empty, and so is its spontaneous emission");
+		Check(early > 0.0 && early > 5.0 * late,
+			$"a flash in the band makes the dye glow, the glow fading with its lifetime: its energy in the slab {early:0.##E0} 100 steps after the flash has left, {late:0.##E0} 600 steps later");
+		Check(litFront[700] > 0.01 && Math.Abs(decayed - expectedDecay) < 0.2 * expectedDecay,
+			$"the flash raised the dye near the slab's front to {litFront[700]:0.###}, which falls by {decayed:0.###} over 300 steps (e^(−300/τ) = {expectedDecay:0.###})");
+		(float[][] silent, _) = Glow(Dye(1.0) with { Noise = 0 }, true, GlowSteps);
+		Check(cold.Select((f, s) => f.SequenceEqual(silent[s])).All(same => same),
+			"a dye of efficiency 0 does not glow: lit, it steps bit for bit as one without spontaneous emission");
+		// the spontaneous emission costs the upper level what the lifetime says and nothing more (2026-12-02): at the most noise
+		// the dye's upper level still falls with τ after the flash, where its noise in the line's polarisation had exchanged
+		// energy at random with the field and the clamp at 0 had kept the upward swings, filling the upper level a tenth and more
+		{
+			(_, float[] loudFront) = Glow(Dye(1.0) with { Noise = GainSettings.MaxNoise }, true, GlowSteps);
+			double loudDecay = loudFront[1000] / loudFront[700];
+			double loudLate = loudFront.Skip(1000).Max(), expectedLate = loudFront[700] * Math.Exp(-300.0 / FluorescenceLifetime);
+			Check(loudFront[700] > 0.01 && Math.Abs(loudDecay - expectedDecay) < 0.2 * expectedDecay && loudLate < 1.2 * expectedLate,
+				$"at the most spontaneous emission ({GainSettings.MaxNoise:0}) the flashed dye's upper level falls with its lifetime as well: {loudFront[700]:0.###} → {loudFront[1000]:0.####} over 300 steps ({loudDecay:0.###}, e^(−300/τ) = {expectedDecay:0.###}), at most {loudLate:0.####} after");
+		}
+
+		// stage 3 (2026-12-02): reversible bleaching. A dye whose upper level decays to a dark state half the time (φ 0.5, τ_d 3000)
+		// under a strong continuous wave in its band: the emitters pile up in the dark state, the band fades and lets more through
+		// than the same dye without a dark state; a yield of 0 steps bit for bit the same whatever the dark lifetime
+		GainMaterial Bleacher(double yield, double darkLifetime = 3000) => Dye(1.0) with { Noise = 0, BleachYield = yield, DarkLifetime = darkLifetime };
+		(double Through, double Dark) Lit(GainMaterial dye, double amplitude)
+		{
+			var engine = new WaveSimulator(Channel(dye), plainOptions, WaveAt(70, amplitude));
+			double energy = 0.0, dark = 0.0;
+			int middle = (AH / 2 + 1) * aStride + X0 + 20 + 1;
+			for (int s = 0; s < 4000; s++)
+			{
+				engine.AdvanceOneStep();
+				if (s >= 3700)
+				{
+					for (int y = 0; y < AH; y++)
+					{
+						float v = engine.FieldData[(y + 1) * aStride + ReadX + 1];
+						energy += v * v;
+					}
+					dark += engine.GainDark![middle];
+				}
+			}
+			return (energy, dark / 300);
+		}
+		(double plainThrough, double plainDark) = Lit(Bleacher(0.0), 0.3);
+		(double bleachedThrough, double bleachedDark) = Lit(Bleacher(0.5), 0.3);
+		Check(plainDark == 0.0 && bleachedDark > 0.2 && bleachedThrough > 1.5 * plainThrough,
+			$"a wave of amplitude 0.3 in the band of a dye with a bleaching yield of 0.5 piles {bleachedDark:0.###} of its emitters near the slab's front into the dark state, and {Math.Sqrt(bleachedThrough / plainThrough):0.###}× the amplitude passes, against the same dye without one");
+		var noYield = new WaveSimulator(Channel(Bleacher(0.0, 10)), plainOptions, WaveAt(70, 0.3));
+		var noYieldLong = new WaveSimulator(Channel(Bleacher(0.0, GainSettings.MaxLifetime)), plainOptions, WaveAt(70, 0.3));
+		Run(noYield, 1500);
+		Run(noYieldLong, 1500);
+		Check(MaxDiff(noYield.FieldData, noYieldLong.FieldData) == 0f && MaxDiff(noYield.GainInversion!, noYieldLong.GainInversion!) == 0f && noYield.GainDark!.All(v => v == 0f),
+			"a bleaching yield of 0 leaves the dark state empty and steps bit for bit the same at any dark lifetime");
+		// the recovery: a flash bleaches the dye, which returns from the dark state with τ_d once its upper level has emptied
+		{
+			var engine = new WaveSimulator(Channel(Bleacher(0.5, 1000), blue: 2), plainOptions, Flash());
+			int front = (AH / 2 + 1) * aStride + X0 + 5 + 1;
+			var darkened = new float[3000];
+			for (int s = 0; s < darkened.Length; s++)
+			{
+				engine.AdvanceOneStep();
+				darkened[s] = engine.GainDark![front];
+			}
+			double fall = darkened[2500] / darkened[1500], expectedFall = Math.Exp(-1000.0 / 1000);
+			Check(darkened[1500] > 1e-3 && darkened.Max() == darkened.Take(1500).Max() && Math.Abs(fall - expectedFall) < 0.1 * expectedFall,
+				$"a flash leaves {darkened[1500]:0.####} of the dye near the front dark 1500 steps on, which falls by {fall:0.###} over 1000 steps (e^(−1000/τ_d) = {expectedFall:0.###})");
+		}
+
+		// lasing: a default gain part between two mirror parts in a canvas with open edges and a rim, from its noise alone
+		(SceneData Cavity, int Cell, int Stride) Laser(double noise, int seed = 1, int absorption = 0, LevelScheme scheme = LevelScheme.FourLevel, double pump = GainSettings.DefaultPumpRate)
+		{
+			var laser = new Project { Seed = seed };
+			laser.Scene.Width = LaserWidth;
+			laser.Scene.Height = LaserHeight;
+			laser.Scene.DampingEdge = -32;
+			laser.Scene.Edges = EdgeMode.Open;
+			foreach (int mx in new[] { 40, LaserWidth - 40 })
+			{
+				var mirror = laser.AddPart<RectanglePart>();
+				mirror.Mirror = true;
+				mirror.X = mx;
+				mirror.Y = LaserHeight / 2;
+				mirror.Length = 6;
+				mirror.Width = LaserHeight - 40;
+			}
+			var rod = laser.AddPart<RectanglePart>();
+			rod.X = LaserWidth / 2;
+			rod.Y = LaserHeight / 2;
+			rod.Length = LaserWidth - 120;
+			rod.Width = RodWidth;
+			rod.ActiveMedium = true;
+			rod.SpontaneousEmission = noise;
+			rod.LevelScheme = scheme;
+			rod.PumpRate = pump;
+			rod.Absorption = absorption;
+			rod.AbsorptionRamp = 1;
+			ScenePixels pixels = PartPainter.Paint(null, LaserWidth, LaserHeight, 1.0, laser.Parts)!;
+			SceneData built = RunSpec.Create(laser, pixels, preferGpu: false).BuildScene();
+			return (built, (built.Rim + LaserHeight / 2 + 1) * (built.Width + 2) + built.Rim + LaserWidth / 2 + 1, built.Width + 2);
+		}
+		// the mean u² over the rod by windows of 250 steps (sampled every 10 steps), and the level the field at the cavity's
+		// centre oscillates at over the last 1000 steps: a level L is L/255 rad/step at the default frequency scale, so the
+		// downward zero crossings over 1000 steps are its cycles
+		const int Window = 250;
+		(List<double> Windows, double Level) Lase(SceneData cavity, int centreCell, int steps)
+		{
+			var engine = new WaveSimulator(cavity, plainOptions);
+			int stride = cavity.Width + 2;
+			var windows = new List<double>();
+			double sum = 0.0;
+			int crossings = 0;
+			float previous = 0f;
+			for (int s = 1; s <= steps; s++)
+			{
+				engine.AdvanceOneStep();
+				if (s % 10 == 0)
+				{
+					for (int y = LaserHeight / 2 - RodWidth / 2; y < LaserHeight / 2 + RodWidth / 2; y++)
+					{
+						int row = (cavity.Rim + y + 1) * stride + cavity.Rim + 1;
+						for (int x = 60; x < LaserWidth - 60; x++)
+						{
+							float v = engine.FieldData[row + x];
+							sum += v * v;
+						}
+					}
+				}
+				if (s % Window == 0)
+				{
+					windows.Add(sum / (Window / 10) / ((LaserWidth - 120) * RodWidth));
+					sum = 0.0;
+				}
+				float u = engine.FieldData[centreCell];
+				crossings += s > steps - 1000 && previous > 0f && u <= 0f ? 1 : 0;
+				previous = u;
+			}
+			return (windows, crossings * 2.0 * Math.PI / 1000.0 * 255.0);
+		}
+		string Series(List<double> windows) => string.Join(" ", windows.Select(w => w.ToString("0.##E0", CultureInfo.InvariantCulture)));
+		(SceneData cavity, int centre, _) = Laser(GainSettings.DefaultNoise);
+		(List<double> lossless, double lasingLevel) = Lase(cavity, centre, 5000);
+		Console.WriteLine("  the default part between two mirrors, the rod's mean u² by " + Window + " steps: " + Series(lossless));
+		int buildUp = (lossless.FindIndex(w => w >= 0.1 * GainSettings.DefaultSaturation) + 1) * Window;
+		Check(lossless[0] < 1e-7 && lossless[^1] > 0.1 * GainSettings.DefaultSaturation && buildUp is > 0 and <= 4000 && lossless.All(double.IsFinite),
+			$"a default gain part between two mirrors lases from its noise: the rod's mean u² grows from {lossless[0]:0.##E0} to {lossless[^1]:0.####}, a tenth of the saturation level after {buildUp} steps");
+		Check(Math.Abs(lasingLevel - GainSettings.DefaultCentre) <= GainSettings.DefaultBandwidth / 2,
+			$"at a level in its band: {lasingLevel:0.#} (the band {GainSettings.DefaultCentre} ± {GainSettings.DefaultBandwidth / 2})");
+		// the threshold (2026-12-02): a three-level rod lases with the pump at ten times what the lifetime asks for (W·τ = 10, an
+		// inversion of 0.82 without light) and stays dark just below the threshold (W·τ = 0.8, an absorbing −0.11)
+		(SceneData above, int aboveCentre, _) = Laser(GainSettings.DefaultNoise, scheme: LevelScheme.ThreeLevel, pump: 0.01);
+		(SceneData below, int belowCentre, _) = Laser(GainSettings.DefaultNoise, scheme: LevelScheme.ThreeLevel, pump: 0.0008);
+		List<double> lasing = Lase(above, aboveCentre, 5000).Windows, dark = Lase(below, belowCentre, 5000).Windows;
+		Console.WriteLine("  three-level, W·τ = 10: " + Series(lasing));
+		Console.WriteLine("  three-level, W·τ = 0.8: " + Series(dark));
+		Check(lasing[^1] > 0.1 * GainSettings.DefaultSaturation && dark[^1] < 1e-4 * lasing[^1] && dark.All(double.IsFinite),
+			$"a three-level rod lases above its pump threshold (the rod's mean u² {lasing[^1]:0.####}) and stays dark below it ({dark[^1]:0.##E0})");
+		(SceneData lossy, int lossyCentre, _) = Laser(GainSettings.DefaultNoise, absorption: 1);
+		(List<double> settled, double settledLevel) = Lase(lossy, lossyCentre, LaserSteps);
+		Console.WriteLine("  with an absorption of 1 in the rod: " + Series(settled));
+		List<double> lastWindows = settled.Skip(settled.Count - 2000 / Window).ToList();
+		double spread = (lastWindows.Max() - lastWindows.Min()) / lastWindows.Average();
+		Check(settled[0] < 1e-7 && lastWindows.Average() > 1e-3 && spread < 0.2 && Math.Abs(settledLevel - GainSettings.DefaultCentre) <= GainSettings.DefaultBandwidth / 2,
+			$"with a loss in the cavity (an absorption of 1) it settles: the last 2000 steps at {lastWindows.Average():0.####} ± {spread / 2:0.###}, level {settledLevel:0.#}");
+		var quiet = new WaveSimulator(Laser(0.0).Cavity, plainOptions);
+		Run(quiet, 2000);
+		Check(MaxAbs(quiet.FieldData) == 0f, "without noise and without a source nothing grows");
+		var again = new WaveSimulator(cavity, plainOptions);
+		var twice = new WaveSimulator(cavity, plainOptions);
+		Run(again, 1500);
+		Run(twice, 1500);
+		var otherSeed = new WaveSimulator(Laser(GainSettings.DefaultNoise, seed: 2).Cavity, plainOptions);
+		Run(otherSeed, 1500);
+		Check(MaxDiff(again.FieldData, twice.FieldData) == 0f && MaxDiff(again.GainInversion!, twice.GainInversion!) == 0f && MaxDiff(again.FieldData, otherSeed.FieldData) > 0f,
+			"two runs are equal bit for bit, a run of another project seed is not");
+		again.Reset();
+		Run(again, 1500);
+		Check(MaxDiff(again.FieldData, twice.FieldData) == 0f, "a reset engine runs as a fresh one, the noise from its first sub-step");
+
+		// no NaN at the highest gain, a saturation that drains at once, the fastest pump and the most noise, both stencils
+		var fierce = new GainMaterial(1.5, 50, GainSettings.MaxBandwidth, GainSettings.MaxSmallSignalGain, GainSettings.MinSaturation, GainSettings.MaxPumpRate, GainSettings.MaxNoise,
+			GainSettings.MaxLifetime, false);
+		foreach (bool fourth in new[] { false, true })
+		{
+			var engine = new WaveSimulator(Channel(fierce, 300, 50, 250), plainOptions with { FourthOrderLaplacian = fourth, TrackIntensity = true }, Wave(1.0));
+			Run(engine, 5000);
+			float peak = MaxAbs(engine.FieldData);
+			bool finite = engine.FieldData.All(float.IsFinite) && engine.IntensityData!.All(float.IsFinite) && engine.GainInversion!.All(float.IsFinite);
+			Check(finite && peak < 100f, $"{(fourth ? "4th-order" : "9-point")} stencil, the fiercest medium, 5000 steps: no NaN, the field bounded ({peak:0.###})");
+		}
+
+		// every corner of the pump, the lifetime, the scheme and the saturation at the highest gain and noise, both stencils (2026-12-02)
+		int corners = 0, sound = 0;
+		double worst = 0.0;
+		foreach (double pump in new[] { GainSettings.MinPumpRate, GainSettings.MaxPumpRate })
+		{
+			foreach (double lifetime in new[] { GainSettings.MinLifetime, GainSettings.MaxLifetime })
+			{
+				foreach (bool three in new[] { false, true })
+				{
+					foreach (double saturation in new[] { GainSettings.MinSaturation, GainSettings.MaxSaturation })
+					{
+						foreach (bool fourth in new[] { false, true })
+						{
+							var corner = fierce with { PumpRate = pump, Lifetime = lifetime, ThreeLevel = three, Saturation = saturation };
+							var engine = new WaveSimulator(Channel(corner, 300, 50, 250), plainOptions with { FourthOrderLaplacian = fourth }, Wave(1.0));
+							Run(engine, 1000);
+							float peak = MaxAbs(engine.FieldData);
+							corners++;
+							worst = Math.Max(worst, float.IsFinite(peak) ? peak : double.PositiveInfinity);
+							sound += engine.FieldData.All(float.IsFinite) && engine.GainInversion!.All(v => v >= (three ? -1f : 0f) && v <= 1f) && peak < 100f ? 1 : 0;
+						}
+					}
+				}
+			}
+		}
+		Check(sound == corners, $"every corner of pump, lifetime, scheme and saturation at the highest gain and noise, both stencils, 1000 steps: {sound} of {corners} finite, the inversion within its scheme's range, the field bounded (at most {worst:0.##})");
+		// the absorption band at its strongest, its centre at the top level, at the default frequency scale and at one that puts both
+		// lines at the highest resonance the engines allow: the coupling held, the stencil stays stable (2026-12-02)
+		int bandCorners = 0, bandSound = 0;
+		double bandWorst = 0.0;
+		foreach (double scale in new[] { 2.0, 6.0 })
+		{
+			foreach (bool fourth in new[] { false, true })
+			{
+				foreach (bool three in new[] { false, true })
+				{
+					var banded = fierce with { ThreeLevel = three, Level = 255, AbsorptionLevel = 255, AbsorptionBandwidth = GainSettings.MaxBandwidth,
+						AbsorptionDepth = GainSettings.MaxAbsorptionDepth, AbsorptionSaturation = GainSettings.MinSaturation, Lifetime = GainSettings.MinLifetime };
+					var options = plainOptions with { SourceFrequencyScale = scale, FourthOrderLaplacian = fourth };
+					var engine = new WaveSimulator(Channel(banded, 300, 50, 250), options, [.. Enumerable.Range(0, AH).Select(y => Make(4, y, 255, Mode(y)))]);
+					Run(engine, 1000);
+					float peak = MaxAbs(engine.FieldData);
+					bandCorners++;
+					bandWorst = Math.Max(bandWorst, float.IsFinite(peak) ? peak : double.PositiveInfinity);
+					bandSound += engine.FieldData.All(float.IsFinite) && peak < 100f ? 1 : 0;
+				}
+			}
+		}
+		Check(bandSound == bandCorners, $"the strongest band and line at the top level, frequency scales 2 and 6, both stencils and schemes, 1000 steps: {bandSound} of {bandCorners} finite and bounded (at most {bandWorst:0.##})");
+		// the dark state's corners (stage 3): no yield and all of it, the shortest and the longest dark lifetime, both schemes and
+		// the shortest and longest lifetime, the strongest band: the shares stay in their room, e + d ≤ 1
+		int darkCorners = 0, darkSound = 0;
+		foreach (double yield in new[] { 0.0, 1.0 })
+		{
+			foreach (double darkLifetime in new[] { GainSettings.MinLifetime, GainSettings.MaxLifetime })
+			{
+				foreach (double lifetime in new[] { GainSettings.MinLifetime, GainSettings.MaxLifetime })
+				{
+					foreach (bool three in new[] { false, true })
+					{
+						var cornered = fierce with { ThreeLevel = three, Lifetime = lifetime, BleachYield = yield, DarkLifetime = darkLifetime, AbsorptionLevel = 50,
+							AbsorptionDepth = GainSettings.MaxAbsorptionDepth, AbsorptionSaturation = GainSettings.MinSaturation };
+						var engine = new WaveSimulator(Channel(cornered, 300, 50, 250), plainOptions, Wave(1.0));
+						Run(engine, 1000);
+						float low = three ? -1f : 0f;
+						bool inRoom = true;
+						for (int i = 0; i < engine.GainDark!.Length; i++)
+						{
+							float d = engine.GainDark[i], e = (engine.GainInversion![i] - low * (1f - d)) / (1f - low);
+							inRoom &= float.IsFinite(d) && d >= 0f && d <= 1f && e >= -1e-5f && e + d <= 1f + 1e-5f;
+						}
+						darkCorners++;
+						darkSound += inRoom && engine.FieldData.All(float.IsFinite) && MaxAbs(engine.FieldData) < 100f ? 1 : 0;
+					}
+				}
+			}
+		}
+		Check(darkSound == darkCorners, $"every corner of the bleaching yield, the dark lifetime, the lifetime and the scheme at the fiercest line and band, 1000 steps: {darkSound} of {darkCorners} with the shares in their room and the field bounded");
+
+		// CPU = GPU: the amplifier with the intensity on both stencils, the lasing cavity, a scene replaced
+		foreach (bool fourth in new[] { false, true })
+		{
+			var gpuOptions = plainOptions with { FourthOrderLaplacian = fourth, TrackIntensity = true };
+			SceneData channel = Channel(saturable with { Noise = 1.0 });
+			var cpu = new WaveSimulator(channel, gpuOptions, Wave(1.0));
+			Run(cpu, 1200);
+			using GpuWaveSimulator? gpu = GpuWaveSimulator.TryCreate(channel, gpuOptions, Wave(1.0), out string problems);
+			if (gpu == null)
+			{
+				Console.WriteLine("  skip GPU: " + problems);
+				return;
+			}
+			Run(gpu, 1200);
+			float diff = MaxDiff(cpu.FieldData, gpu.FieldData), intensityDiff = MaxDiff(cpu.IntensityData!, gpu.IntensityData!);
+			Check(diff < 1e-3f * MaxAbs(cpu.FieldData) && intensityDiff < 1e-3f * MaxAbs(cpu.IntensityData!),
+				$"GPU agrees with the CPU through a saturated gain slab with noise, {(fourth ? "4th order" : "9-point")} (max diff {diff:0.###E0} of {MaxAbs(cpu.FieldData):0.###}, intensity {intensityDiff:0.###E0})");
+		}
+		// and through a slab with an absorption band that a strong wave bleaches and pumps, a glowing dye's noise with it (stage 2)
+		foreach (bool fourth in new[] { false, true })
+		{
+			var gpuOptions = plainOptions with { FourthOrderLaplacian = fourth };
+			SceneData banded = Channel(Dye(1.0) with { FullGain = 2.0 });
+			var cpu = new WaveSimulator(banded, gpuOptions, WaveAt(70, 1.0));
+			Run(cpu, 1200);
+			using GpuWaveSimulator? gpu = GpuWaveSimulator.TryCreate(banded, gpuOptions, WaveAt(70, 1.0), out _);
+			if (gpu != null)
+			{
+				Run(gpu, 1200);
+				float diff = MaxDiff(cpu.FieldData, gpu.FieldData);
+				Check(diff < 1e-3f * MaxAbs(cpu.FieldData),
+					$"GPU agrees with the CPU through an absorption band a strong wave bleaches and pumps, {(fourth ? "4th order" : "9-point")} (max diff {diff:0.###E0} of {MaxAbs(cpu.FieldData):0.###})");
+			}
+			// and with a dark state filling up (stage 3), a three-level dye with noise
+			SceneData darkening = Channel(Dye(1.0) with { BleachYield = 0.5, DarkLifetime = 3000, ThreeLevel = true, PumpRate = 0.002 });
+			var cpuDark = new WaveSimulator(darkening, gpuOptions, WaveAt(70, 0.3));
+			Run(cpuDark, 2500);
+			using GpuWaveSimulator? gpuDark = GpuWaveSimulator.TryCreate(darkening, gpuOptions, WaveAt(70, 0.3), out _);
+			if (gpuDark != null)
+			{
+				Run(gpuDark, 2500);
+				float diff = MaxDiff(cpuDark.FieldData, gpuDark.FieldData);
+				Check(diff < 1e-3f * MaxAbs(cpuDark.FieldData) && cpuDark.GainDark!.Max() > 0.05f,
+					$"GPU agrees with the CPU through a three-level dye bleaching into its dark state ({cpuDark.GainDark!.Max():0.###} at most), {(fourth ? "4th order" : "9-point")} (max diff {diff:0.###E0} of {MaxAbs(cpuDark.FieldData):0.###})");
+			}
+		}
+		var cpuLaser = new WaveSimulator(cavity, plainOptions);
+		Run(cpuLaser, 3000);
+		using (GpuWaveSimulator? gpuLaser = GpuWaveSimulator.TryCreate(cavity, plainOptions, null, out _))
+		{
+			Run(gpuLaser!, 3000);
+			float diff = MaxDiff(cpuLaser.FieldData, gpuLaser!.FieldData);
+			Check(diff < 1e-3f * MaxAbs(cpuLaser.FieldData), $"and in the lasing cavity after 3000 steps, its noise the same numbers (max diff {diff:0.###E0} of {MaxAbs(cpuLaser.FieldData):0.###E0})");
+			SceneData plainCavity = SceneData.Empty(LaserWidth, LaserHeight, -32, 1.0, true);
+			Check(!gpuLaser.TryReplaceScene(plainCavity) && !cpuLaser.TryReplaceScene(plainCavity), "a scene without gain is not swapped into a gain engine");
+			SceneData reseeded = Laser(GainSettings.DefaultNoise, seed: 2).Cavity;
+			Check(gpuLaser.TryReplaceScene(reseeded) && cpuLaser.TryReplaceScene(reseeded), "another gain scene of the grid is");
+			Run(cpuLaser, 1500);
+			Run(gpuLaser, 1500);
+			Check(MaxDiff(cpuLaser.FieldData, otherSeed.FieldData) == 0f && MaxDiff(cpuLaser.FieldData, gpuLaser.FieldData) < 1e-3f * MaxAbs(cpuLaser.FieldData),
+				"a replaced engine steps as a fresh one with the new seed, on both engines");
+		}
+	}
+
+	/// <summary>The lasing check's canvas (<see cref="CheckGain"/>).</summary>
+	// 12000 steps since 2026-12-02: the default medium's inversion without light is 0.91 (full before), its gain a little lower, and
+	// the lossy cavity takes longer to build up
+	private const int LaserWidth = 360, LaserHeight = 140, RodWidth = 60, LaserSteps = 12000;
 
 	private static void CheckBrightnessFit()
 	{

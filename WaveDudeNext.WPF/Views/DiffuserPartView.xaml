@@ -32,37 +32,41 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
-			<views:ShapeMaterialView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Length}" />
+						<controls:NumberBox Text="{Binding Length}" Minimum="1" Increment="10" ToolTip="{meta:Hint model:DiffuserPart.Length}" AutomationProperties.AutomationId="PartLength" />
 
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Length}" />
-				<controls:NumberBox Text="{Binding Length}" Minimum="1" Increment="10" ToolTip="{meta:Hint model:DiffuserPart.Length}" AutomationProperties.AutomationId="PartLength" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Width}" />
-				<controls:NumberBox Text="{Binding Width}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:DiffuserPart.Width}" AutomationProperties.AutomationId="PartWidth" />
-			</controls:FormPanel>
+						<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Width}" />
+						<controls:NumberBox Text="{Binding Width}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:DiffuserPart.Width}" AutomationProperties.AutomationId="PartWidth" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
 
 			<!-- the roughness of the front face: a spectrum of ripples about a centre wavelength, their sum the face -->
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionRoughness}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.CenterWavelength}" />
-				<controls:NumberBox Text="{Binding CenterWavelength}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.CenterWavelength}" AutomationProperties.AutomationId="PartCenterWavelength" />
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionRoughness}" controls:FormSection.Key="SectionRoughness" AutomationProperties.AutomationId="Section:SectionRoughness" />
+			<StackPanel controls:FormSection.Key="SectionRoughness">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.CenterWavelength}" />
+					<controls:NumberBox Text="{Binding CenterWavelength}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.CenterWavelength}" AutomationProperties.AutomationId="PartCenterWavelength" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Amplitude}" />
-				<controls:NumberBox Text="{Binding Amplitude}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Amplitude}" />
+					<controls:NumberBox Text="{Binding Amplitude}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Sigma}" />
-				<controls:NumberBox Text="{Binding Sigma}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.Sigma}" AutomationProperties.AutomationId="PartSigma" />
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:DiffuserPart.Sigma}" />
+					<controls:NumberBox Text="{Binding Sigma}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip="{meta:Hint model:DiffuserPart.Sigma}" AutomationProperties.AutomationId="PartSigma" />
 
-				<!-- read-only: what the ripples add up to, and how many there are -->
-				<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelProfileHeight}" />
-				<TextBlock Style="{StaticResource FormReadout}" Text="{Binding ProfileHeight, Converter={StaticResource Pixels}}" ToolTip="{DynamicResource TipProfileHeight}" AutomationProperties.AutomationId="PartProfileHeight" />
+					<!-- read-only: what the ripples add up to, and how many there are -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelProfileHeight}" />
+					<TextBlock Style="{StaticResource FormReadout}" Text="{Binding ProfileHeight, Converter={StaticResource Pixels}}" ToolTip="{DynamicResource TipProfileHeight}" AutomationProperties.AutomationId="PartProfileHeight" />
 
-				<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelComponentCount}" />
-				<TextBlock Style="{StaticResource FormReadout}" Text="{Binding ComponentCount}" ToolTip="{DynamicResource TipComponentCount}" AutomationProperties.AutomationId="PartComponentCount" />
-			</controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelComponentCount}" />
+					<TextBlock Style="{StaticResource FormReadout}" Text="{Binding ComponentCount}" ToolTip="{DynamicResource TipComponentCount}" AutomationProperties.AutomationId="PartComponentCount" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<views:ShapeMaterialView />
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

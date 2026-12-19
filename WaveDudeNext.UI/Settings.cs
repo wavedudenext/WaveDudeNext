@@ -279,6 +279,29 @@ public sealed class Settings : INotifyPropertyChanged
 		set => Set(ref _exportFilterIndex, value);
 	}
 
+	private bool _partPlacementExpanded;
+
+	/// <summary>
+	/// Whether the Size and position section at the top of a part's form is open (2026-12-01, Jeroen's request): one state for
+	/// every kind, so a section opened on one part stays open on the next one selected, and closed at every start (not kept).
+	/// </summary>
+	[XmlIgnore]
+	public bool PartPlacementExpanded
+	{
+		get => _partPlacementExpanded;
+		set => Set(ref _partPlacementExpanded, value);
+	}
+
+	private bool _probePositionExpanded;
+
+	/// <summary>Whether the Position section of a probe's form is open (2026-12-01, Jeroen's request, as <see cref="PartPlacementExpanded"/>): one state for every probe, closed at every start (not kept).</summary>
+	[XmlIgnore]
+	public bool ProbePositionExpanded
+	{
+		get => _probePositionExpanded;
+		set => Set(ref _probePositionExpanded, value);
+	}
+
 	private bool _partDescriptionExpanded = true;
 
 	/// <summary>Whether the description at the top of a part's form is open (2026-10-29, the user's choice: one state for every kind, kept between sessions).</summary>

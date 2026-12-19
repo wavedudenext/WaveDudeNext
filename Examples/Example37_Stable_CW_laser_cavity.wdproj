@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="981366249">
+	<Description>This is a long simulation. Spontaneous start-up of a laser containing a low-power pumped gain medium. Exchanging the partial reflector with the interference mirror will change the internal intensity in the cavity.</Description>
+	<Scene Width="1500" Height="500" />
+	<Simulation Steps="20000" VisualizeEvery="5" TimeDecay="100" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="7.85" BlackLevel="-0.05" Preview="false" />
+		<Intensity ColorScheme="Simply red" Brightness="2.14" />
+	</Display>
+	<Rectangle Name="Gain medium" X="1077" Y="181" Coating="5" RefractiveIndex="1.4" ActiveMedium="true" EmissionBandwidth="4" EmissionGain="1.5" PumpRate="0.05" LevelScheme="ThreeLevel" SpontaneousEmission="10" AbsorptionCentre="100" DarkLifetime="100" Length="108" Width="190" />
+	<Lens Name="Back reflector" X="1262" Y="181" Mirror="true" Diameter="250" R1="-4000" R2="0" Thickness="28" />
+	<Rectangle Name="Partial reflector" X="1013" Y="181" FrontCoated="false" BackCoated="false" SidesCoated="false" RefractiveIndex="2.5" Length="9" Width="250" />
+	<InterferenceFilter Name="Interference mirror" Enabled="false" X="968" Y="181" Angle="180" Length="2" Width="250">
+		<Layer Thickness="4" RefractiveIndex="2" />
+		<Layer Thickness="5.3" />
+		<Layer Thickness="4" RefractiveIndex="2" />
+		<Layer Thickness="5.3" />
+		<Layer Thickness="4" RefractiveIndex="2" />
+		<Layer Thickness="5.3" />
+		<Layer Thickness="4" RefractiveIndex="2" />
+		<Layer Thickness="5.4" />
+		<Layer Thickness="4" RefractiveIndex="2" />
+		<Layer Thickness="5.4" />
+		<Layer Thickness="4" RefractiveIndex="2" />
+	</InterferenceFilter>
+	<Lens Name="Lens 1" X="546" Y="184" Coating="8" Diameter="300" R1="322.32" R2="-545.46" Thickness="72" />
+	<Probe Name="Probe 1" Graph="Spectrum" TimeConstant="200" AX="172" AY="269" BoxSize="Custom" BoxX="172" BoxY="387" BoxWidth="511" BoxHeight="212" />
+	<Probe Name="Probe 2" Layer="Intensity" Measurement="Value" AX="253" AY="184" BoxSize="Custom" BoxX="77" BoxY="270" BoxWidth="358" BoxHeight="181" Window="10000" />
+</Project>

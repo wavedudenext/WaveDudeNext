@@ -145,6 +145,7 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		_canvasWidth = scene.CanvasWidth;
 		_canvasHeight = scene.CanvasHeight;
 		_openEdges = scene.OpenEdges;
+		_perfectlyMatched = scene.PerfectlyMatched;
 		_stride = _width + 2;
 		_cells = _stride * (_height + 2);
 		_track = options.TrackIntensity;
@@ -220,6 +221,28 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 			{
 				Upload(buffer, zeros, _track || buffer == _field[0] || buffer == _field[1] ? _cells : 1);
 			}
+		}
+		if (_dispersive)
+		{
+			Upload(_polarBuffer, zeros, _cells);
+			Upload(_polarPrevBuffer, zeros, _cells);
+		}
+		if (_gain)
+		{
+			Upload(_gainBuffer, zeros, _cells);
+			Upload(_gainPrevBuffer, zeros, _cells);
+			Upload(_gainBandBuffer, zeros, _cells);
+			Upload(_gainBandPrevBuffer, zeros, _cells);
+			Upload(_gainLightBuffer, zeros, _cells);
+			Upload(_gainLightPrevBuffer, zeros, _cells);
+			Upload(_gainInversionBuffer, _gainStart, _cells);
+			Upload(_gainDarkBuffer, _gainDarkStart, _cells);
+			_gainTick = 0U;
+		}
+		if (_layer != null)
+		{
+			Upload(_psiXBuffer, zeros, _cells);
+			Upload(_psiYBuffer, zeros, _cells);
 		}
 		_current = 0;
 		_time = 0.0;
@@ -401,7 +424,9 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 	/// <inheritdoc/>
 	public bool TryReplaceScene(SceneData scene)
 	{
-		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.SourceCount != _sourceCount)
+		// a scene with a nonlinear part needs the program compiled with the nonlinear step, and one without it the plain one
+		if (scene.Width != _width || scene.Height != _height || scene.Rim != _rim || scene.OpenEdges != _openEdges || scene.PerfectlyMatched != _perfectlyMatched
+			|| scene.SourceCount != _sourceCount || scene.IsNonlinear != _nonlinear || scene.IsDispersive != _dispersive || scene.IsGain != _gain)
 		{
 			return false;
 		}
@@ -417,12 +442,46 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		UploadShorts(_dIndexBuffer, maps.DIndex);
 		Upload(_c2TableBuffer, maps.C2Table, maps.C2Table.Length);
 		Upload(_dTableBuffer, maps.DTable, maps.DTable.Length);
+		if (GpuTables.Nonlinear(scene) is var (chi2, chi3))
+		{
+			Upload(_chi2Buffer, chi2, _cells);
+			Upload(_chi3Buffer, chi3, _cells);
+		}
+		if (GpuTables.Dispersion(scene, maps.SubSteps) is var (lorentz, lineCode, lineConstants))
+		{
+			// the constants follow the sub-steps, which may have changed with the scene
+			Upload(_lorentzBuffer, lorentz, _cells);
+			UploadBytes(_lineCodeBuffer, lineCode);
+			Upload(_lineConstantBuffer, lineConstants, lineConstants.Length);
+			_dispersionText = DispersiveMaterial.Text(scene.DispersionLines);
+		}
+		if (GpuTables.Gain(scene, _sourceFrequencyScale, _subSteps, _fourthOrder) is var (gainCode, gainInversion, gainConstants))
+		{
+			// the constants follow the sub-steps, which may have changed with the scene; Reset below starts the inversion anew
+			UploadBytes(_gainCodeBuffer, gainCode);
+			Upload(_gainConstantBuffer, gainConstants, gainConstants.Length);
+			_gainStart = gainInversion;
+			_gainDarkStart = [.. gainCode.Select(medium => WaveSimulator.StartDark(gainConstants, medium))];
+			_gainSeed = scene.GainSeed;
+		}
 		for (int k = 0; k <= 1; k++)
 		{
 			SetFloat(_stepKernel[k], 11U, maps.C2Mult);
 			if (_openEdges)
 			{
 				SetFloat(_edgeKernel[k], 7U, maps.C2Mult);
+			}
+		}
+		if (_layer != null)
+		{
+			// the layer's coefficients are a sub-step's, which may have changed with the scene
+			_layer = new PerfectlyMatchedLayer(_width, _height, _rim, _subSteps, _fourthOrder);
+			float[] table = _layer.Packed();
+			Upload(_layerTableBuffer, table, table.Length);
+			for (int k = 0; k <= 1; k++)
+			{
+				SetFloat(_layerMemoryKernel[k], 10U, _layer.Scale);
+				SetFloat(_layerNextKernel[k], 12U, _layer.Mult);
 			}
 		}
 		(int[] indices, int[] levels) = GpuTables.ImageSources(scene, _levelUsed);
@@ -494,11 +553,49 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		OpenClApi.Check(err, "clCreateCommandQueue");
 		_transferQueue = OpenClApi.clCreateCommandQueue(_context, _device.DeviceId, 0UL, ref err);
 		OpenClApi.Check(err, "clCreateCommandQueue (transfer)");
-		_scene.Program = BuildProgram(KernelSource(use4thOrderLaplacian), "the program for the GPU");
+		_nonlinear = scene.IsNonlinear;
+		_dispersive = scene.IsDispersive;
+		_gain = scene.IsGain;
+		_scene.Program = BuildProgram(KernelSource(use4thOrderLaplacian, _nonlinear, _dispersive, _gain), "the program for the GPU");
 
 		GpuTables.SceneTables maps = GpuTables.Scene(scene, _fourthOrder);
+		if (GpuTables.Nonlinear(scene) is var (chi2, chi3))
+		{
+			_chi2Buffer = CreateBuffer(chi2, _scene);
+			_chi3Buffer = CreateBuffer(chi3, _scene);
+		}
+		if (GpuTables.Dispersion(scene, maps.SubSteps) is var (lorentz, lineCode, lineConstants))
+		{
+			_lorentzBuffer = CreateBuffer(lorentz, _scene);
+			_polarBuffer = CreateBuffer(new float[_cells], _scene);
+			_polarPrevBuffer = CreateBuffer(new float[_cells], _scene);
+			_lineCodeBuffer = CreateBuffer(lineCode, _scene);
+			// room for every line a byte code can name, so a scene swapped in later (TryReplaceScene) with more lines fits
+			float[] constants = new float[255 * DispersiveMaterial.ConstantCount];
+			lineConstants.CopyTo(constants, 0);
+			_lineConstantBuffer = CreateBuffer(constants, _scene);
+			_dispersionText = DispersiveMaterial.Text(scene.DispersionLines);
+		}
 		_subSteps = maps.SubSteps;
 		float c2Mult = maps.C2Mult;
+		if (GpuTables.Gain(scene, sourceFrequencyScale, _subSteps, _fourthOrder) is var (gainCode, gainInversion, gainConstants))
+		{
+			_gainCodeBuffer = CreateBuffer(gainCode, _scene);
+			_gainBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainPrevBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainBandBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainBandPrevBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainLightBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainLightPrevBuffer = CreateBuffer(new float[_cells], _scene);
+			_gainInversionBuffer = CreateBuffer(gainInversion, _scene);
+			_gainDarkStart = [.. gainCode.Select(medium => WaveSimulator.StartDark(gainConstants, medium))];
+			_gainDarkBuffer = CreateBuffer(_gainDarkStart, _scene);
+			_gainConstantBuffer = CreateBuffer(gainConstants, _scene);
+			_gainStart = gainInversion;
+			_gainSeed = scene.GainSeed;
+			_gainTick = 0U;
+			_gainText = WaveSimulator.GainText(scene.GainMedia, sourceFrequencyScale, _fourthOrder);
+		}
 		_c2IndexBuffer = CreateBuffer(maps.C2Index, _scene);
 		_dIndexBuffer = CreateBuffer(maps.DIndex, _scene);
 		// the tables with room: 256 c² values at most; damping values as many as the scene has, at least DTableRoom, so a
@@ -549,6 +646,36 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 			SetFloat(step, 11U, c2Mult);
 			SetFloat(step, 12U, intensityAlpha);
 			SetMem(step, 13U, intensityStage1Buffer);
+			if (_nonlinear)
+			{
+				SetMem(step, 14U, _chi2Buffer);
+				SetMem(step, 15U, _chi3Buffer);
+				SetFloat(step, 16U, WaveSimulator.SaturatedLeastSlope);
+			}
+			if (_dispersive)
+			{
+				uint first = _nonlinear ? 17U : 14U;
+				SetMem(step, first, _lorentzBuffer);
+				SetMem(step, first + 1U, _polarBuffer);
+				SetMem(step, first + 2U, _polarPrevBuffer);
+				SetMem(step, first + 3U, _lineCodeBuffer);
+				SetMem(step, first + 4U, _lineConstantBuffer);
+			}
+			if (_gain)
+			{
+				uint first = GainArgument;
+				SetMem(step, first, _gainCodeBuffer);
+				SetMem(step, first + 1U, _gainBuffer);
+				SetMem(step, first + 2U, _gainPrevBuffer);
+				SetMem(step, first + 3U, _gainInversionBuffer);
+				SetMem(step, first + 4U, _gainConstantBuffer);
+				SetMem(step, first + 5U, _gainBandBuffer);
+				SetMem(step, first + 6U, _gainBandPrevBuffer);
+				SetMem(step, first + 7U, _gainDarkBuffer);
+				SetMem(step, first + 8U, _gainLightBuffer);
+				SetMem(step, first + 9U, _gainLightPrevBuffer);
+				SetInt(step, first + 10U, 0);
+			}
 			if (_openEdges)
 			{
 				// the ring after the step, reading the field the step read and writing the one it wrote
@@ -563,13 +690,18 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 				SetFloat(edges, 7U, c2Mult);
 			}
 		}
+		if (_perfectlyMatched)
+		{
+			BuildPerfectlyMatchedLayer();
+		}
 		_stepLocal = WorkGroup2D(_stepKernel[0], _stepKernel[1]);
 		_grid2D = RoundUp([_width, _height], _stepLocal);
 		_edgeLocal = _openEdges ? WorkGroup1D(_edgeKernel[0], _edgeKernel[1]) : null;
 		_edgeGrid1D = RoundUp([_width + 2 + _height], _edgeLocal);
 		// what a report needs to say (2026-10-27, after a log that could not show the grid): the grid the kernels run over, and how
-		Logger.Debug("OpenCL kernels built on {Device}: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, work groups {Groups}, {Stencil}",
-			_device.Name, _width, _height, _canvasWidth, _canvasHeight, _rim, _openEdges ? "open" : "reflective", _stride, GroupText(_stepLocal), WaveSimulator.StencilText(use4thOrderLaplacian, _subSteps));
+		Logger.Debug("OpenCL kernels built on {Device}: grid {Width} × {Height} (canvas {CanvasWidth} × {CanvasHeight}, rim {Rim}, {Edges}), stride {Stride}, work groups {Groups}, {Stencil}{Nonlinear}",
+			_device.Name, _width, _height, _canvasWidth, _canvasHeight, _rim, WaveSimulator.EdgesText(_openEdges, _perfectlyMatched), _stride, GroupText(_stepLocal), WaveSimulator.StencilText(use4thOrderLaplacian, _subSteps),
+			(_nonlinear ? ", nonlinear cells" : "") + _dispersionText + _gainText);
 		if (_sourceCount > 0)
 		{
 			IntPtr indexBuffer = _sourceIndexBuffer = CreateBuffer(indices, _scene);
@@ -585,6 +717,62 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 				SetInt(kernel, 6U, _sourceCount);
 			}
 		}
+	}
+
+	/// <summary>
+	/// The perfectly matched layer's buffers and kernels (2026-12-06): ψx and ψy over the grid, the coefficient tables
+	/// (<see cref="PerfectlyMatchedLayer.Packed"/>), the rim's next field, and a pair of each kernel, kernel k reading field k and
+	/// writing field 1 − k as <c>wave_step</c>'s pair does.
+	/// </summary>
+	private void BuildPerfectlyMatchedLayer()
+	{
+		PerfectlyMatchedLayer layer = _layer = new PerfectlyMatchedLayer(_width, _height, _rim, _subSteps, _fourthOrder);
+		float[] zeros = new float[_cells];
+		_psiXBuffer = CreateBuffer(zeros, _scene);
+		_psiYBuffer = CreateBuffer(zeros, _scene);
+		_layerTableBuffer = CreateBuffer(layer.Packed(), _scene);
+		_layerNextBuffer = CreateBuffer((long)layer.CellCount * 4L, _scene);
+		for (int k = 0; k <= 1; k++)
+		{
+			IntPtr memory = _layerMemoryKernel[k] = CreateKernel(_scene, "pml_memory");
+			SetMem(memory, 0U, _field[k]);
+			SetMem(memory, 1U, _c2IndexBuffer);
+			SetMem(memory, 2U, _c2TableBuffer);
+			SetMem(memory, 3U, _psiXBuffer);
+			SetMem(memory, 4U, _psiYBuffer);
+			SetMem(memory, 5U, _layerTableBuffer);
+			SetInt(memory, 6U, _width);
+			SetInt(memory, 7U, _height);
+			SetInt(memory, 8U, _stride);
+			SetInt(memory, 9U, _rim);
+			SetFloat(memory, 10U, layer.Scale);
+			SetInt(memory, 11U, layer.CellCount);
+			IntPtr next = _layerNextKernel[k] = CreateKernel(_scene, "pml_next");
+			SetMem(next, 0U, _field[k]);
+			SetMem(next, 1U, _field[1 - k]);
+			SetMem(next, 2U, _c2IndexBuffer);
+			SetMem(next, 3U, _c2TableBuffer);
+			SetMem(next, 4U, _psiXBuffer);
+			SetMem(next, 5U, _psiYBuffer);
+			SetMem(next, 6U, _layerTableBuffer);
+			SetMem(next, 7U, _layerNextBuffer);
+			SetInt(next, 8U, _width);
+			SetInt(next, 9U, _height);
+			SetInt(next, 10U, _stride);
+			SetInt(next, 11U, _rim);
+			SetFloat(next, 12U, layer.Mult);
+			SetInt(next, 13U, layer.CellCount);
+			IntPtr scatter = _layerScatterKernel[k] = CreateKernel(_scene, "pml_scatter");
+			SetMem(scatter, 0U, _layerNextBuffer);
+			SetMem(scatter, 1U, _field[1 - k]);
+			SetInt(scatter, 2U, _width);
+			SetInt(scatter, 3U, _height);
+			SetInt(scatter, 4U, _stride);
+			SetInt(scatter, 5U, _rim);
+			SetInt(scatter, 6U, layer.CellCount);
+		}
+		_layerLocal = WorkGroup1D(_layerMemoryKernel[0], _layerMemoryKernel[1], _layerNextKernel[0], _layerNextKernel[1], _layerScatterKernel[0], _layerScatterKernel[1]);
+		_layerGrid = RoundUp([layer.CellCount], _layerLocal);
 	}
 
 	/// <summary>
@@ -658,10 +846,139 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 	/// here. The only value spliced into the text is <see cref="Emitter.DetachRampSteps"/>, an integer,
 	/// which formats the same in every locale; floats are deliberately never spliced.
 	/// </summary>
-	private static string KernelSource(bool use4thOrderLaplacian)
+	private static string KernelSource(bool use4thOrderLaplacian, bool nonlinear, bool dispersive, bool gain)
 	{
 		StringBuilder source = new StringBuilder();
 		source.AppendLine("#define USE_4TH_ORDER " + (use4thOrderLaplacian ? "1" : "0"));
+		source.AppendLine("#define NONLINEAR " + (nonlinear ? "1" : "0"));
+		source.AppendLine("#define DISPERSIVE " + (dispersive ? "1" : "0"));
+		source.AppendLine("#define GAIN " + (gain ? "1" : "0"));
+		source.AppendLine();
+		// lorentz_push (2026-11-30, compiled only for a scene with a dispersive part; each part's own line since 2026-12-03):
+		// WaveSimulator.LorentzStep, operation for operation and without contraction; the push less the polarisation's second
+		// difference, the cell's P advanced in place
+		source.AppendLine("#if DISPERSIVE");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT OFF");
+		source.AppendLine("inline float lorentz_push(__global float* polar, __global float* polarPrev, int i, float strength, int line, __global const float* lk, float uc, float lap, float c2Scale)");
+		source.AppendLine("{");
+		source.AppendLine("    float push = lap * c2Scale;");
+		source.AppendLine("    if (strength != 0.0f && line != 0) {");
+		source.AppendLine("        int m = (line - 1) * " + DispersiveMaterial.ConstantCount.ToString(CultureInfo.InvariantCulture) + ";");
+		source.AppendLine("        float p = polar[i];");
+		source.AppendLine("        float before = polarPrev[i];");
+		source.AppendLine("        float next = (lk[m] * p - lk[m + 1] * before) + lk[m + 2] * (strength * uc - p);");
+		source.AppendLine("        polar[i] = next;");
+		source.AppendLine("        polarPrev[i] = p;");
+		source.AppendLine("        push -= (next - p) - (p - before);");
+		source.AppendLine("    }");
+		source.AppendLine("    return push;");
+		source.AppendLine("}");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT ON");
+		source.AppendLine("#endif");
+		// the field's update of a material cell, without contraction (the gain cells' too, 2026-11-30)
+		source.AppendLine("#if DISPERSIVE || GAIN");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT OFF");
+		source.AppendLine("inline float dispersive_next(float uc, float prev, float damping, float push, float c2)");
+		source.AppendLine("{");
+		source.AppendLine("    return uc + (uc - prev) * damping + push * c2;");
+		source.AppendLine("}");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT ON");
+		source.AppendLine("#endif");
+		source.AppendLine();
+		// gain_step (2026-11-30, compiled only for a scene with a gain medium): WaveSimulator.GainStep with GainMaterial.Hash and
+		// Noise32, operation for operation and without contraction; the cell's g and N advanced in place, G's second difference returned
+		source.AppendLine("#if GAIN");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT OFF");
+		source.AppendLine("inline uint gain_hash(uint x)");
+		source.AppendLine("{");
+		source.AppendLine("    x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;");
+		source.AppendLine("    return x;");
+		source.AppendLine("}");
+		source.AppendLine("inline float gain_step(__global float* g, __global float* gp, __global float* ga, __global float* gap, __global float* gs, __global float* gsp, __global float* inv, __global float* dk, __global const float* k, int medium, int i, float uc, uint cell, uint tickHash)");
+		source.AppendLine("{");
+		source.AppendLine("    int m = (medium - 1) * " + GainMaterial.ConstantCount.ToString(CultureInfo.InvariantCulture) + ";");
+		source.AppendLine("    float noise = k[m + 7];");
+		source.AppendLine("    float xi = 0.0f;");
+		source.AppendLine("    if (noise != 0.0f) xi = (float)(gain_hash(cell ^ tickHash) >> 8) * (1.0f / 8388608.0f) - 1.0f;");
+		source.AppendLine("    float now = g[i];");
+		source.AppendLine("    float before = gp[i];");
+		source.AppendLine("    float n = inv[i];");
+		source.AppendLine("    float d = dk[i];");
+		source.AppendLine("    float low = k[m + 9];");
+		source.AppendLine("    float upper = (n - low * (1.0f - d)) * k[m + 17];");
+		source.AppendLine("    float drive = k[m + 2] * now + k[m + 3] * (n * uc);");
+		source.AppendLine("    float next = (k[m] * now - k[m + 1] * before) - drive;");
+		source.AppendLine("    g[i] = next;");
+		source.AppendLine("    gp[i] = now;");
+		source.AppendLine("    float target = k[m + 18] * (1.0f - d);");
+		source.AppendLine("    float raised = (target + (upper - target) * k[m + 5]) + k[m + 6] * uc * (next - before);");
+		source.AppendLine("    float push = k[m + 4] * ((next - now) - (now - before));");
+		// the spontaneous emission's own oscillator (2026-12-02), neither driven by the field nor booked to the levels
+		source.AppendLine("    if (noise != 0.0f) {");
+		source.AppendLine("        float weight = 2.0f * sqrt(fmax(0.0f, upper * k[m + 10]));");
+		source.AppendLine("        float light = gs[i];");
+		source.AppendLine("        float lightBefore = gsp[i];");
+		source.AppendLine("        float lightNext = ((k[m] * light - k[m + 1] * lightBefore) - k[m + 2] * light) + (noise * xi) * weight;");
+		source.AppendLine("        gs[i] = lightNext;");
+		source.AppendLine("        gsp[i] = light;");
+		source.AppendLine("        push = push + k[m + 4] * ((lightNext - light) - (light - lightBefore));");
+		source.AppendLine("    }");
+		source.AppendLine("    float bandCoupling = k[m + 15];");
+		source.AppendLine("    if (bandCoupling != 0.0f) {");
+		source.AppendLine("        float bandNow = ga[i];");
+		source.AppendLine("        float bandBefore = gap[i];");
+		source.AppendLine("        float ground = (1.0f - upper) - d;");
+		source.AppendLine("        float bandDrive = k[m + 13] * bandNow - k[m + 14] * (ground * uc);");
+		source.AppendLine("        float bandNext = (k[m + 11] * bandNow - k[m + 12] * bandBefore) - bandDrive;");
+		source.AppendLine("        ga[i] = bandNext;");
+		source.AppendLine("        gap[i] = bandNow;");
+		source.AppendLine("        raised = raised + k[m + 16] * uc * (bandNext - bandBefore);");
+		source.AppendLine("        push = push + bandCoupling * ((bandNext - bandNow) - (bandNow - bandBefore));");
+		source.AppendLine("    }");
+		source.AppendLine("    float filled = k[m + 20] * upper;");
+		source.AppendLine("    float darkNext = filled + (d - filled) * k[m + 19];");
+		source.AppendLine("    darkNext = darkNext < 0.0f ? 0.0f : (darkNext > 1.0f ? 1.0f : darkNext);");
+		source.AppendLine("    float room = 1.0f - darkNext;");
+		source.AppendLine("    float upperNext = raised < 0.0f ? 0.0f : (raised > room ? room : raised);");
+		source.AppendLine("    dk[i] = darkNext;");
+		source.AppendLine("    inv[i] = upperNext + low * ((1.0f - upperNext) - darkNext);");
+		source.AppendLine("    return push;");
+		source.AppendLine("}");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT ON");
+		source.AppendLine("#endif");
+		source.AppendLine();
+		// nonlinear_next (2026-11-18, compiled only for a scene with a nonlinear part): WaveSimulator.NonlinearNext, operation for
+		// operation and without contraction into fused multiply-adds, so the CPU and the GPU compute the same floats; the
+		// saturation constant is passed as an argument, since floats are never spliced into this text
+		source.AppendLine("#if NONLINEAR");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT OFF");
+		source.AppendLine("inline float displacement(float v, float n2, float k2, float k3, float inv)");
+		source.AppendLine("{");
+		source.AppendLine("    float v2 = v * v;");
+		source.AppendLine("    return n2 * v + k2 * v2 / (1.0f + v2 * inv) + k3 * v2 * v;");
+		source.AppendLine("}");
+		source.AppendLine("inline float nonlinear_next(float uc, float prev, float n2, float damping, float k2, float k3, float push, float leastSlope)");
+		source.AppendLine("{");
+		source.AppendLine("    float inv = 0.0f;");
+		source.AppendLine("    if (n2 > 1.0f && k2 > 0.0f) {");
+		source.AppendLine("        float s = 0.9f * (n2 - 1.0f) / (leastSlope * k2);");
+		source.AppendLine("        inv = 1.0f / (s * s);");
+		source.AppendLine("    } else {");
+		source.AppendLine("        k2 = 0.0f;");
+		source.AppendLine("    }");
+		source.AppendLine("    float here = displacement(uc, n2, k2, k3, inv);");
+		source.AppendLine("    float target = here + (here - displacement(prev, n2, k2, k3, inv)) * damping + push;");
+		source.AppendLine("    float g = uc;");
+		source.AppendLine("    for (int it = 0; it < 6; it++) {");
+		source.AppendLine("        float v2 = g * g;");
+		source.AppendLine("        float rise = 1.0f + v2 * inv;");
+		source.AppendLine("        float slope = fmax(n2 + 2.0f * k2 * g / (rise * rise) + 3.0f * k3 * v2, 1.0f);");
+		source.AppendLine("        g -= (displacement(g, n2, k2, k3, inv) - target) / slope;");
+		source.AppendLine("    }");
+		source.AppendLine("    return g;");
+		source.AppendLine("}");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT ON");
+		source.AppendLine("#endif");
 		source.AppendLine();
 		// wave_step: one leapfrog sub-step, one work item per interior cell (x, y in 0..w-1 / 0..h-1).
 		//   u      current field, padded, stride floats per row; the cell is i = (y + 1) * stride + x + 1
@@ -677,7 +994,25 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		source.AppendLine("__kernel void wave_step(__global const float* u, __global float* up, __global const uchar* c2i,");
 		source.AppendLine("                        __global const ushort* di, __global const float* c2t, __global const float* dt, __global float* inten,");
 		source.AppendLine("                        const int w, const int h, const int stride, const int track, const float c2Scale,");
-		source.AppendLine("                        const float intensityAlpha, __global float* inten1)");
+		source.AppendLine("                        const float intensityAlpha, __global float* inten1");
+		source.AppendLine("#if NONLINEAR");
+		// 14, 15: χ⁽²⁾ and χ⁽³⁾ per cell, same layout; 16: WaveSimulator.SaturatedLeastSlope
+		source.AppendLine("                        , __global const float* chi2, __global const float* chi3, const float leastSlope");
+		source.AppendLine("#endif");
+		source.AppendLine("#if DISPERSIVE");
+		// next (14 for a linear scene, 17 for a nonlinear one): Δε per cell, P and P a sub-step ago per cell, the cell's line
+		// (0 none) and the lines' constants of a sub-step (DispersiveMaterial.StepConstants)
+		source.AppendLine("                        , __global const float* lorentz, __global float* polar, __global float* polarPrev, __global const uchar* lcode, __global const float* lk");
+		source.AppendLine("#endif");
+		source.AppendLine("#if GAIN");
+		// next (14 plus 3 for a nonlinear scene plus 5 for a dispersive one): the medium per cell, g, g a sub-step ago and N per
+		// cell, the media's constants, the absorption band's a and a a sub-step ago per cell (stage 2, 2026-12-02), the dark share, the
+		// spontaneous emission's s and s a sub-step ago (2026-12-02), and the sub-step's
+		// noise hash (GainMaterial.Hash(tick ^ seed)), set per launch
+		source.AppendLine("                        , __global const uchar* gcode, __global float* gnow, __global float* gprev, __global float* ginv, __global const float* gk,");
+		source.AppendLine("                        __global float* gband, __global float* gbandPrev, __global float* gdark, __global float* glight, __global float* glightPrev, const uint tickHash");
+		source.AppendLine("#endif");
+		source.AppendLine("                        )");
 		source.AppendLine("{");
 		source.AppendLine("    int x = get_global_id(0);");
 		source.AppendLine("    int y = get_global_id(1);");
@@ -701,7 +1036,54 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		source.AppendLine("    lap = 0.066f * (u[i - stride - 1] + u[i - stride + 1] + u[i + stride - 1] + u[i + stride + 1])");
 		source.AppendLine("        + 0.184f * (u[i - 1] + u[i + 1] + u[i - stride] + u[i + stride]) - uc;");
 		source.AppendLine("#endif");
+		// a cell of a nonlinear or dispersive scene without either takes the plain update, as on the CPU (FinishMaterial)
+		source.AppendLine("#if NONLINEAR || DISPERSIVE || GAIN");
+		source.AppendLine("    float nv;");
+		source.AppendLine("#if NONLINEAR");
+		source.AppendLine("    float k2 = chi2[i], k3 = chi3[i];");
+		source.AppendLine("#else");
+		source.AppendLine("    float k2 = 0.0f, k3 = 0.0f;");
+		source.AppendLine("#endif");
+		source.AppendLine("#if DISPERSIVE");
+		source.AppendLine("    float strength = lorentz[i];");
+		source.AppendLine("#else");
+		source.AppendLine("    float strength = 0.0f;");
+		source.AppendLine("#endif");
+		source.AppendLine("#if GAIN");
+		source.AppendLine("    int medium = gcode[i];");
+		source.AppendLine("#else");
+		source.AppendLine("    int medium = 0;");
+		source.AppendLine("#endif");
+		source.AppendLine("    if (k2 == 0.0f && k3 == 0.0f && strength == 0.0f && medium == 0) {");
+		source.AppendLine("        nv = uc + (uc - up[i]) * dt[di[i]] + lap * c2t[c2i[i]] * c2Scale;");
+		source.AppendLine("    } else {");
+		source.AppendLine("#if DISPERSIVE");
+		source.AppendLine("        float push = lorentz_push(polar, polarPrev, i, strength, lcode[i], lk, uc, lap, c2Scale);");
+		source.AppendLine("#else");
+		source.AppendLine("        float push = lap * c2Scale;");
+		source.AppendLine("#endif");
+		source.AppendLine("#if GAIN");
+		source.AppendLine("        if (medium != 0) {");
+		source.AppendLine("            float gainPush = gain_step(gnow, gprev, gband, gbandPrev, glight, glightPrev, ginv, gdark, gk, medium, i, uc, (uint)(y * w + x), tickHash);");
+		source.AppendLine("            push = push - gainPush;");
+		source.AppendLine("        }");
+		source.AppendLine("#endif");
+		source.AppendLine("#if NONLINEAR");
+		source.AppendLine("        if (k2 != 0.0f || k3 != 0.0f) {");
+		source.AppendLine("            nv = nonlinear_next(uc, up[i], 1.0f / c2t[c2i[i]], dt[di[i]], k2, k3, push, leastSlope);");
+		source.AppendLine("        } else");
+		source.AppendLine("#endif");
+		source.AppendLine("        {");
+		source.AppendLine("#if DISPERSIVE || GAIN");
+		source.AppendLine("            nv = dispersive_next(uc, up[i], dt[di[i]], push, c2t[c2i[i]]);");
+		source.AppendLine("#else");
+		source.AppendLine("            nv = uc + (uc - up[i]) * dt[di[i]] + push * c2t[c2i[i]];");
+		source.AppendLine("#endif");
+		source.AppendLine("        }");
+		source.AppendLine("    }");
+		source.AppendLine("#else");
 		source.AppendLine("    float nv = uc + (uc - up[i]) * dt[di[i]] + lap * c2t[c2i[i]] * c2Scale;");
+		source.AppendLine("#endif");
 		source.AppendLine("    up[i] = nv;");
 		// two cascaded one-pole stages; what is read back or probed is their blend (0.5f - see WaveSimulator.IntensityBlend,
 		// CPU engine) instead of the full 2-stage cascade outright - see the class summary
@@ -971,7 +1353,92 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 		source.AppendLine("        absorb(u, up, c2i, c2t, c2Scale, y * stride + w + 1, y * stride + w);");
 		source.AppendLine("    }");
 		source.AppendLine("}");
+		source.AppendLine();
+		AppendPerfectlyMatchedKernels(source);
 		return source.ToString();
+	}
+
+	/// <summary>
+	/// The perfectly matched layer's three kernels (2026-12-06), <see cref="PerfectlyMatchedLayer.UpdateMemory"/>,
+	/// <see cref="PerfectlyMatchedLayer.ComputeNext"/> and <see cref="PerfectlyMatchedLayer.Scatter"/> operation for operation and
+	/// without contraction, one work item per rim cell k &lt; n, numbered as <see cref="PerfectlyMatchedLayer.Cell"/> numbers them.
+	/// <c>tab</c> is <see cref="PerfectlyMatchedLayer.Packed"/>: the column tables (z, z at the half point, e, g; w floats each),
+	/// then the row tables (h floats each).
+	/// </summary>
+	private static void AppendPerfectlyMatchedKernels(StringBuilder source)
+	{
+		source.AppendLine("#pragma OPENCL FP_CONTRACT OFF");
+		source.AppendLine("inline void pml_cell(int k, int w, int h, int t, int* x, int* y)");
+		source.AppendLine("{");
+		source.AppendLine("    int band = t * w;");
+		source.AppendLine("    if (k < band) { *y = k / w; *x = k - *y * w; return; }");
+		source.AppendLine("    k -= band;");
+		source.AppendLine("    if (k < band) { int row = k / w; *y = h - t + row; *x = k - row * w; return; }");
+		source.AppendLine("    k -= band;");
+		source.AppendLine("    int across = 2 * t;");
+		source.AppendLine("    int side = k / across;");
+		source.AppendLine("    int c = k - side * across;");
+		source.AppendLine("    *y = t + side;");
+		source.AppendLine("    *x = c < t ? c : w - across + c;");
+		source.AppendLine("}");
+		source.AppendLine();
+		source.AppendLine("__kernel void pml_memory(__global const float* u, __global const uchar* c2i, __global const float* c2t, __global float* psx, __global float* psy,");
+		source.AppendLine("                         __global const float* tab, const int w, const int h, const int stride, const int t, const float scale, const int n)");
+		source.AppendLine("{");
+		source.AppendLine("    int k = get_global_id(0);");
+		source.AppendLine("    if (k >= n) return;");
+		source.AppendLine("    int x, y;");
+		source.AppendLine("    pml_cell(k, w, h, t, &x, &y);");
+		source.AppendLine("    int i = (y + 1) * stride + x + 1;");
+		source.AppendLine("    float uc = u[i];");
+		source.AppendLine("    float cc = c2t[c2i[i]];");
+		source.AppendLine("    float kx = scale * cc * (tab[4 * w + y] - tab[w + x]) * tab[3 * w + x];");
+		source.AppendLine("    float ky = scale * cc * (tab[x] - tab[4 * w + h + y]) * tab[4 * w + 3 * h + y];");
+		source.AppendLine("    psx[i] = tab[2 * w + x] * psx[i] + kx * (u[i + 1] - uc);");
+		source.AppendLine("    psy[i] = tab[4 * w + 2 * h + y] * psy[i] + ky * (u[i + stride] - uc);");
+		source.AppendLine("}");
+		source.AppendLine();
+		source.AppendLine("__kernel void pml_next(__global const float* u, __global const float* up, __global const uchar* c2i, __global const float* c2t,");
+		source.AppendLine("                       __global const float* psx, __global const float* psy, __global const float* tab, __global float* next,");
+		source.AppendLine("                       const int w, const int h, const int stride, const int t, const float mult, const int n)");
+		source.AppendLine("{");
+		source.AppendLine("    int k = get_global_id(0);");
+		source.AppendLine("    if (k >= n) return;");
+		source.AppendLine("    int x, y;");
+		source.AppendLine("    pml_cell(k, w, h, t, &x, &y);");
+		source.AppendLine("    int i = (y + 1) * stride + x + 1;");
+		source.AppendLine("    float uc = u[i];");
+		source.AppendLine("    float lap;");
+		source.AppendLine("#if USE_4TH_ORDER");
+		// the 4th-order stencil where it has room, else the 5-point one (PerfectlyMatchedLayer's remarks)
+		source.AppendLine("    if (x >= 1 && x <= w - 2 && y >= 1 && y <= h - 2) {");
+		source.AppendLine("        lap = (-1.0f / 12.0f) * (u[i - 2] + u[i + 2] + u[i - 2 * stride] + u[i + 2 * stride])");
+		source.AppendLine("            + (4.0f / 3.0f) * (u[i - 1] + u[i + 1] + u[i - stride] + u[i + stride])");
+		source.AppendLine("            - 5.0f * uc;");
+		source.AppendLine("    } else {");
+		source.AppendLine("        lap = (u[i - 1] + u[i + 1] + u[i - stride] + u[i + stride]) - 4.0f * uc;");
+		source.AppendLine("    }");
+		source.AppendLine("#else");
+		source.AppendLine("    lap = 0.066f * (u[i - stride - 1] + u[i - stride + 1] + u[i + stride - 1] + u[i + stride + 1])");
+		source.AppendLine("        + 0.184f * (u[i - 1] + u[i + 1] + u[i - stride] + u[i + stride]) - uc;");
+		source.AppendLine("#endif");
+		source.AppendLine("    float zx = tab[x];");
+		source.AppendLine("    float zy = tab[4 * w + y];");
+		source.AppendLine("    float a = (zx + zy) * 0.5f;");
+		source.AppendLine("    float b = zx * zy;");
+		source.AppendLine("    float div = (psx[i] - psx[i - 1]) + (psy[i] - psy[i - stride]);");
+		source.AppendLine("    next[k] = ((2.0f * uc - (1.0f - a) * up[i]) + lap * c2t[c2i[i]] * mult - b * uc + div) / (1.0f + a);");
+		source.AppendLine("}");
+		source.AppendLine();
+		source.AppendLine("__kernel void pml_scatter(__global const float* next, __global float* field, const int w, const int h, const int stride, const int t, const int n)");
+		source.AppendLine("{");
+		source.AppendLine("    int k = get_global_id(0);");
+		source.AppendLine("    if (k >= n) return;");
+		source.AppendLine("    int x, y;");
+		source.AppendLine("    pml_cell(k, w, h, t, &x, &y);");
+		source.AppendLine("    field[(y + 1) * stride + x + 1] = next[k];");
+		source.AppendLine("}");
+		source.AppendLine("#pragma OPENCL FP_CONTRACT ON");
 	}
 
 	/// <summary>Compiles <paramref name="source"/> for <see cref="_device"/>; <paramref name="what"/> names the program in the error message.</summary>
@@ -1262,7 +1729,23 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 			{
 				SetInt(_stepKernel[current], 10U, subStep == _subSteps && _track ? 1 : 0);
 			}
+			if (_gain)
+			{
+				// the sub-step's noise, as the CPU engine draws it: the hash of the sub-steps since the reset and the seed
+				SetInt(_stepKernel[current], GainArgument + 10U, unchecked((int)GainMaterial.Hash(_gainTick ^ _gainSeed)));
+				_gainTick++;
+			}
+			if (_layer != null)
+			{
+				// the rim from the present and previous field, before the step overwrites the previous one (PerfectlyMatchedLayer)
+				Enqueue(_layerMemoryKernel[current], _layerGrid, _layerLocal, "layer memory");
+				Enqueue(_layerNextKernel[current], _layerGrid, _layerLocal, "layer");
+			}
 			Enqueue(_stepKernel[current], _grid2D, _stepLocal, "step");
+			if (_layer != null)
+			{
+				Enqueue(_layerScatterKernel[current], _layerGrid, _layerLocal, "layer scatter");
+			}
 			if (_openEdges)
 			{
 				Enqueue(_edgeKernel[current], _edgeGrid1D, _edgeLocal, "edges");
@@ -1791,6 +2274,39 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 	private readonly int _canvasWidth;
 	private readonly int _canvasHeight;
 	private readonly bool _openEdges;
+
+	/// <summary>Whether the rim is a perfectly matched layer (<see cref="SceneData.PerfectlyMatched"/>).</summary>
+	private readonly bool _perfectlyMatched;
+
+	/// <summary>The perfectly matched layer's coefficients for the present sub-steps, or null without one.</summary>
+	private PerfectlyMatchedLayer? _layer;
+
+	/// <summary>The layer's ψx per cell (padded); 0 without one.</summary>
+	private IntPtr _psiXBuffer;
+
+	/// <summary>The layer's ψy per cell (padded); 0 without one.</summary>
+	private IntPtr _psiYBuffer;
+
+	/// <summary>The layer's coefficient tables (<see cref="PerfectlyMatchedLayer.Packed"/>); 0 without one.</summary>
+	private IntPtr _layerTableBuffer;
+
+	/// <summary>The rim's next field of the sub-step in progress, one float per rim cell; 0 without one.</summary>
+	private IntPtr _layerNextBuffer;
+
+	/// <summary><c>pml_memory</c> reading field 0 and field 1.</summary>
+	private readonly IntPtr[] _layerMemoryKernel = new IntPtr[2];
+
+	/// <summary><c>pml_next</c> reading field k and k's previous field.</summary>
+	private readonly IntPtr[] _layerNextKernel = new IntPtr[2];
+
+	/// <summary><c>pml_scatter</c> writing field 1 and field 0.</summary>
+	private readonly IntPtr[] _layerScatterKernel = new IntPtr[2];
+
+	/// <summary>The work-group size of the layer's kernels (<see cref="WorkGroup1D"/>).</summary>
+	private IntPtr[]? _layerLocal;
+
+	/// <summary>The layer's global work size, its cells rounded up to whole groups.</summary>
+	private IntPtr[] _layerGrid = [];
 	private readonly IntPtr[] _edgeKernel = new IntPtr[2];
 	private IntPtr[] _edgeGrid1D = [new IntPtr(1)];
 
@@ -1839,6 +2355,67 @@ public sealed class GpuWaveSimulator : IWaveEngine, IDisposable
 	/// <summary>Per-cell indices (a byte, a ushort) into the tables of the scene's distinct c² and pre-scaled damping values, bound to the step and edge kernels (<see cref="GpuTables.Scene"/>); refilled by <see cref="TryReplaceScene"/>.</summary>
 	private IntPtr _c2IndexBuffer;
 	private IntPtr _dIndexBuffer;
+
+	/// <summary>Whether the program was compiled with the nonlinear step (<c>NONLINEAR</c>), for a scene with a nonlinear part; a replaced scene must agree (<see cref="TryReplaceScene"/>).</summary>
+	private bool _nonlinear;
+
+	/// <summary>χ⁽²⁾ and χ⁽³⁾ per cell in the padded layout (<see cref="GpuTables.Nonlinear"/>), bound to the step kernels when <see cref="_nonlinear"/>; refilled by <see cref="TryReplaceScene"/>.</summary>
+	private IntPtr _chi2Buffer;
+	private IntPtr _chi3Buffer;
+
+	/// <summary>Whether the program was compiled with the dispersive step (<c>DISPERSIVE</c>, 2026-11-30), for a scene with a dispersive part; a replaced scene must agree.</summary>
+	private bool _dispersive;
+
+	/// <summary>The log's mention of the scene's dispersive lines (<see cref="DispersiveMaterial.Text"/>), empty without them.</summary>
+	private string _dispersionText = "";
+
+	/// <summary>Δε per cell in the padded layout (<see cref="GpuTables.Dispersion"/>), bound to the step kernels when <see cref="_dispersive"/>; refilled by <see cref="TryReplaceScene"/>.</summary>
+	private IntPtr _lorentzBuffer;
+
+	/// <summary>Each cell's line (a byte, padded, 0 none) and the lines' constants of a sub-step, room for 255 lines (<see cref="GpuTables.Dispersion"/>, 2026-12-03); refilled by <see cref="TryReplaceScene"/>.</summary>
+	private IntPtr _lineCodeBuffer;
+	private IntPtr _lineConstantBuffer;
+
+	/// <summary>The polarisation P per cell and P a sub-step ago, both kernels' (each work item updates its own cell's in place); zeroed by <see cref="Reset"/>.</summary>
+	private IntPtr _polarBuffer;
+	private IntPtr _polarPrevBuffer;
+
+	/// <summary>Whether the program was compiled with the gain step (<c>GAIN</c>, 2026-11-30), for a scene with a gain medium; a replaced scene must agree.</summary>
+	private bool _gain;
+
+	/// <summary>The step kernel's first gain argument: after the 14 plain ones, the nonlinear ones (3) and the dispersive ones (5) where compiled.</summary>
+	private uint GainArgument => 14U + (_nonlinear ? 3U : 0U) + (_dispersive ? 5U : 0U);
+
+	/// <summary>The gain medium per cell (a byte, padded) and the media's constants (<see cref="GpuTables.Gain"/>); refilled by <see cref="TryReplaceScene"/>.</summary>
+	private IntPtr _gainCodeBuffer;
+	private IntPtr _gainConstantBuffer;
+
+	/// <summary>The gain polarisation g, g a sub-step ago and the inversion N per cell, both kernels' (each work item updates its own cell's in place); set back by <see cref="Reset"/>.</summary>
+	private IntPtr _gainBuffer;
+	private IntPtr _gainPrevBuffer;
+
+	/// <summary>The absorption band's polarisation a and a a sub-step ago per cell (stage 2, 2026-12-02); zeroed by <see cref="Reset"/>.</summary>
+	private IntPtr _gainBandBuffer;
+	private IntPtr _gainBandPrevBuffer;
+
+	/// <summary>The spontaneous emission's polarisation s and s a sub-step ago per cell (2026-12-02); zeroed by <see cref="Reset"/>.</summary>
+	private IntPtr _gainLightBuffer;
+	private IntPtr _gainLightPrevBuffer;
+
+	/// <summary>The dark state's share per cell (stage 3, 2026-12-02), and the shares a run starts with, uploaded by <see cref="Reset"/>.</summary>
+	private IntPtr _gainDarkBuffer;
+	private float[] _gainDarkStart = [];
+	private IntPtr _gainInversionBuffer;
+
+	/// <summary>The inversion a run starts with (each gain cell's medium's inversion without light, <see cref="WaveSimulator.StartInversion"/>), uploaded by <see cref="Reset"/>.</summary>
+	private float[] _gainStart = [];
+
+	/// <summary>The seed of the gain media's noise (<see cref="SceneData.GainSeed"/>) and the sub-steps since the reset, which pick a sub-step's noise as on the CPU.</summary>
+	private uint _gainSeed;
+	private uint _gainTick;
+
+	/// <summary>The log's mention of the gain cells (<see cref="WaveSimulator.GainText"/>), empty without them.</summary>
+	private string _gainText = "";
 
 	/// <summary>The tables the indices address: 256 floats for c², <see cref="_dTableCapacity"/> for the damping.</summary>
 	private IntPtr _c2TableBuffer;

@@ -318,6 +318,23 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   of two sources on one pixel with a point probe beside them, the probe's CSV of 200 steps against the CPU engine's
   series: 37.9 % of the series' largest value apart before, 0.0005 % after (twice); an ordinary project (four emitters
   on four cells, one pass) 0.0003 %.
+- **Perfectly matched edges** (2026-12-06, Jeroen's request; his choices: a third `EdgeMode`, `PerfectlyMatched`, on all
+  three engines; Open and Reflective unchanged, a new project still Open): `Engine/PerfectlyMatchedLayer`, the unsplit
+  second-order PML of Grote & Sim (2010) on the engine's own stencil, the rim being the layer, |DampingEdge| thick whatever
+  the sign (`RimOf`; 0 is the wall), the ring beyond it a wall (Mur gave nothing on top), the rim's damping ramp not
+  applied. ζ = ζmax·depth³, ζmax = 4·√K·ln(10⁶)/(2T), K the stencil's ψ scale (0.316 for 9-point, 1 for 4th order), the
+  depth 0 at the canvas/rim half point. Each sub-step: the memory ψ from u, the rim's next field into a compact buffer,
+  the ordinary step, then the rim's values written over it (CPU; OpenCL kernels `pml_memory`, `pml_next`, `pml_scatter`
+  without contraction; WebGPU the same three pipelines, `setLayer`). In 4th-order mode the rim's outer cells take the
+  5-point stencil (the 9-point fallback made it unstable). Mine, not asked: a part continued into the rim is overwritten
+  there by the layer. Measured by `library_check -- pml` against a reference canvas too wide to reflect, a Gaussian pulse,
+  canvas 240 × 160, 32 px: from the centre 0.12 % (9-point) and 0.25 % (4th order) of the edge amplitude back against the
+  rim's 4.7 and 10.8 %; from 40 px off a corner 0.55 and 0.37 % against 3.4 and 4.6 %, the largest at the far end of the
+  top edge, about 11° grazing. CPU = OpenCL within 2e-7; 6000 steps at index 1.5 bounded on both stencils. WebGPU = CPU
+  within 5e-6 of the peak after 400 steps on both stencils, fresh and after a reset (a headless Edge on an RTX "lovelace",
+  `webgpu-engine.js` imported from the Debug head's host and driven with the CPU's tables: a 96 × 64 canvas, a 16 px layer,
+  an image source and a glass band reaching into the layer, |u| up to 0.08 in the layer); the C# side's `SetLayer` and a
+  PML project opened in the head itself were not run.
 - **Frames vs steps**: frame k is the state after step `k × VisualizeEvery`.
 - **The engine choice is a user setting** (Simulation > Use the GPU, default on, CPU fallback logged).
 - **Frame store**: budget = the lesser of free physical memory and available commit (2026-10-19: Windows refuses an
@@ -898,9 +915,26 @@ FrameStore: native memory up to the budget, the rest in a temp file (%LOCALAPPDA
   `RunSpec.StoreBytesAt`, proven by `library_check`.
 - File types `.wdproj` / `.wdscheme` are registered per user at start-up; unsaved edits ask on close.
 - **Examples** (2026-10-29, the user's request): File > Examples lists the project files of the repository's `Examples`
-  folder, embedded in `WaveDudeNext.UI` (`EmbeddedResource` there, `Examples.cs`), in file order with the two-digit
+  folder, embedded in `WaveDudeNext.UI` (`EmbeddedResource` there, `Examples.cs`), under seven subjects since 2026-12-03
+  (Jeroen's names; `ExampleCategory`; submenus `MenuExamples<Category>`), in file order with the two-digit
   number leading each name; one opens as an unsaved project named after its file in the title (`SuggestedFileName`, which
-  Save As proposes; an import is named the same way). The set is 33 files: 24
+  Save As proposes; an import is named the same way). **Renumbered in the menu's order the same day** (Jeroen's request,
+  with eleven new ones of his): Sources & coherence 1–10, Lenses & imaging 11–18, Gratings & filters 19–22, Meta surfaces &
+  diffusers 23–24, Guides & logic 25–30, Detectors & statistics 31–36, Lasers & active media 37–45; `Examples.Categories`
+  holds each subject's first number, so a new example takes the number after its subject's last and the later files and
+  the table move up. **Every example number elsewhere in this file, in the code's comments and in git history before that
+  day is the old one**: old 1–9 are 1–9, 10 → 11, 11 → 12, 12 → 13, 13 → 19, 14 → 25, 15 → 26, 16 → 27, 17 → 10, 18 → 28,
+  19 → 14, 20 → 15, 21 → 16, 22 → 17, 23 → 29, 24 → 30, 25 → 18, 26 → 23, 27 → 20, 28 → 21, 29 → 22, 30 → 24, 31–33 the
+  same, 34 (the actively Q-switched laser) removed the same day on Jeroen's word, 35 → 43; new are 34–42, 44 and 45 (the
+  two G2(t) correlations, the spectral bandwidth of CW and short pulses, the stable CW laser cavity, the passive Q-switch,
+  the saturable absorber, the non-linear crystal, the two dispersion examples, time-resolved fluorescence and the
+  fluorescence spectrum), version 6, prepared as the older ones were (no DTD, names unique, spelling). **The menu numbers
+  by subject since 2026-12-06** (Jeroen's request): a submenu reads "2. Lenses and imaging" (its digit the access key,
+  `ExampleGroup.HeaderOf`; the subjects' names in the four tables lost their own mnemonics and spell out "and"), an entry
+  "2.1 Beam expansion" (`ExampleEntry.GroupNumber`, `Index`); the files keep their numbers, which still order them and name
+  the entries' automation ids. Example 43 (fluorescence and bleaching) is left out of the embedded set
+  (`WaveDudeNext.UI.csproj`'s `Exclude`), its file kept in the folder. The set was 33
+  files before then: 24
   curated from Jeroen's examples (the Classic ones through the importer, open edges with a rim, his drawn scenes rebuilt
   from parts: the ball lens, the spherical mirror, the test glass, the fibres), and nine he made for the kinds and the
   detectors of his sessions of 2026-11-07/08 (25 to 33, integrated 2026-11-10 on the user's word: the Fresnel lens, the
@@ -1129,7 +1163,7 @@ waiting for the lifetime's main window before it touches the dispatcher, the pro
 **Manual figures** (2026-10-27): `Screenshots.ps1` on `Common.ps1` writes `Assets/*.svg` (the PNG inlined, numbered
 badges at UI Automation rectangles), `Assets/Legend.md` (what each number marks) and `Assets/main-window.png` (the
 window without badges, the README's picture, 2026-10-30): the window, the menus, the tree,
-the preview and the timeline from `Examples/Example16_Wave_in_2_boxes.wdproj` (a relative path, 2026-11-02) at a scratch frame, the
+the preview and the timeline from `Examples/Example27_Wave_in_2_boxes.wdproj` (Example 16 until 2026-12-03; a relative path, 2026-11-02) at a scratch frame, the
 properties form of every object kind from `figures.wdproj` beside the harnesses (one of each kind, made with the
 library's adders), plus two crops of the rectangle's form for the manual's sections on the settings several forms share
 (`Properties-Figure` takes a row range, a section heading and the first badge's number, so the crops keep the whole

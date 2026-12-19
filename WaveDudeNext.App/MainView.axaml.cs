@@ -87,6 +87,8 @@ public partial class MainView : UserControl
 		SceneComposer = new SceneComposer(Document, decoder, new AvaloniaSynchronizationContext(DispatcherPriority.Background));
 		_exportPaths = new ExportPaths(Document);
 		_items = new ProjectItems(Document, Selection);
+		// a member released from editing within its group is fixed to the group again (2026-12-10)
+		Selection.Released += (_, member) => _items.FixToGroup(member);
 		_systemClipboard = new AvaloniaClipboard(this);
 		// a read behind a question found the clipboard changed: Paste is asked again
 		_systemClipboard.Changed += (_, _) => Commands.Requery();

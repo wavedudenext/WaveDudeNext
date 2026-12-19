@@ -41,6 +41,7 @@ public sealed class TreeNameConverter : IMultiValueConverter
 		}
 		return values[0] switch
 		{
+			TextLabelPart label => label.Caption,
 			INamed named => values.Count > 1 && values[1] is string name ? name : named.Name,
 			NamedCollection folder => folder.Label,
 			Project => Text("TreeProject"),

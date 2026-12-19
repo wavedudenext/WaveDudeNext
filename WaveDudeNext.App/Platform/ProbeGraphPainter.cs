@@ -18,6 +18,8 @@
 
 using System.Collections.Immutable;
 using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
 using SkiaSharp;
 using WaveDudeNext.Export;
 using WaveDudeNext.Model;
@@ -52,10 +54,11 @@ public sealed class ProbeGraphPainter
 	private readonly bool _graphs;
 	private readonly bool _markers;
 	private readonly int _every;
+	private readonly double _frequencyScale;
 	private readonly int _totalSteps;
 	private readonly int _width;
 	private readonly int _height;
-	private readonly ProbeGraphStyle _style = ProbeGraphSkia.MakeStyle(1f);
+	private readonly ProbeGraphStyle _style;
 
 	/// <param name="project">The project whose active probes are drawn.</param>
 	/// <param name="spec">The run exported: its size is the frame size, its steps and frame interval place the data.</param>
@@ -68,6 +71,11 @@ public sealed class ProbeGraphPainter
 		_markers = markers;
 		_items = [.. project.Probes.Where(probe => probe.Active).Select((probe, i) => (probe.Clone(), TraceOf(spec.Probes, traces, probe), i + 1))];
 		_every = spec.VisualizeEvery;
+		_frequencyScale = spec.Engine.SourceFrequencyScale;
+		// the axis titles in the UI's language now, taken where the painter is built: the export's thread asks no resources
+		Dictionary<ProbeAxisTitle, string> titles = Enum.GetValues<ProbeAxisTitle>().ToDictionary(title => title,
+			title => Application.Current?.TryFindResource("ProbeAxis." + title, out object? text) == true && text is string found ? found : ProbeGraphStyle.EnglishAxisTitle(title));
+		_style = ProbeGraphSkia.MakeStyle(1f, title => titles[title]);
 		_totalSteps = Math.Max(1, spec.Steps);
 		_width = spec.Width;
 		_height = spec.Height;
@@ -96,10 +104,10 @@ public sealed class ProbeGraphPainter
 					continue;
 				}
 				bool line = probe.Kind == ProbeKind.Line;
-				DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: false), probe.AX, probe.AY);
+				DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: false), probe.AX, probe.AY, probe);
 				if (line)
 				{
-					DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: true), probe.BX, probe.BY);
+					DrawLabel(pixels.Span, ProbeMarkers.Label(number, line, endB: true), probe.BX, probe.BY, probe);
 				}
 			}
 		}
@@ -118,7 +126,7 @@ public sealed class ProbeGraphPainter
 			{
 				continue;
 			}
-			ProbeGraphData data = trace != null ? ProbeGraphData.At(trace, frame * _every, frame) : default;
+			ProbeGraphData data = trace != null ? ProbeGraphData.At(trace, frame * _every, frame, _frequencyScale) : default;
 			ProbeGraphLayout layout = ProbeGraph.Layout(probe, data, _totalSteps, box.Width, box.Height, _style, CultureInfo.CurrentCulture);
 			if (!layout.IsVisible)
 			{
@@ -135,7 +143,7 @@ public sealed class ProbeGraphPainter
 	}
 
 	/// <summary>A marker's label above and to the right of the cross at (<paramref name="x"/>, <paramref name="y"/>): bold, white over a shadow one pixel further in, like the author's.</summary>
-	private void DrawLabel(Span<int> frame, string text, int x, int y)
+	private void DrawLabel(Span<int> frame, string text, int x, int y, Probe probe)
 	{
 		float fontPx = ProbeMarkers.FontSize(_height);
 		using var font = new SKFont(LabelTypeface, fontPx) { Embolden = !LabelTypeface.IsBold };
@@ -152,7 +160,7 @@ public sealed class ProbeGraphPainter
 			paint.Color = SKColors.White;
 			canvas.DrawText(text, 2f, 2f - ascent, SKTextAlign.Left, font, paint);
 		}
-		(int left, int top) = ProbeMarkers.LabelOrigin(x, y, _height);
+		(int left, int top) = ProbeMarkers.LabelOrigin(x, y, _height, probe);
 		Blend(bitmap, new BoxRect(left, top, boxWidth, boxHeight), frame, _width, _height);
 	}
 

@@ -47,11 +47,25 @@ public static class ProbeGraphDrawing
 	private static readonly Brush TitleBrush = Freeze(new SolidColorBrush(Color.FromArgb(240, 240, 240, 245)));
 	private static readonly Brush CurveBrush = Freeze(new SolidColorBrush(Color.FromArgb(255, 255, 208, 64)));
 
-	/// <summary>The text metrics of the graph font at a DPI: the line height and a measure of label widths, for <see cref="ProbeGraph.Layout"/>.</summary>
-	public static ProbeGraphStyle MakeStyle(double pixelsPerDip)
+	/// <summary>A detector's bars (<see cref="ProbeGraphLayout.Filled"/>), in <see cref="ProbeGraphLayout.BarColour"/>.</summary>
+	private static readonly Brush BarBrush = Freeze(new SolidColorBrush(Color.FromRgb(ProbeGraphLayout.BarColour.R, ProbeGraphLayout.BarColour.G, ProbeGraphLayout.BarColour.B)));
+
+	/// <summary>The text metrics of the graph font at a DPI: the line height and a measure of label widths, for <see cref="ProbeGraph.Layout"/>; the axis titles from <paramref name="axisTitle"/>, the UI's language as it is now by default (UI thread).</summary>
+	public static ProbeGraphStyle MakeStyle(double pixelsPerDip, Func<ProbeAxisTitle, string>? axisTitle = null)
 	{
 		float lineHeight = (float)Text("0", FontSize, LabelBrush, pixelsPerDip).Height;
-		return new ProbeGraphStyle((float)FontSize, lineHeight, text => (float)Text(text, FontSize, LabelBrush, pixelsPerDip).Width);
+		return new ProbeGraphStyle((float)FontSize, lineHeight, text => (float)Text(text, FontSize, LabelBrush, pixelsPerDip).Width, axisTitle ?? AxisTitleText);
+	}
+
+	/// <summary>An axis title in the UI's language as it is at the call, the <c>ProbeAxis.&lt;Member&gt;</c> string; UI thread.</summary>
+	public static string AxisTitleText(ProbeAxisTitle title) =>
+		Application.Current?.TryFindResource("ProbeAxis." + title) as string ?? ProbeGraphStyle.EnglishAxisTitle(title);
+
+	/// <summary>Every axis title in the UI's language as it is now, for a thread without the resources (an export's); call on the UI thread.</summary>
+	public static Func<ProbeAxisTitle, string> AxisTitlesNow()
+	{
+		Dictionary<ProbeAxisTitle, string> titles = Enum.GetValues<ProbeAxisTitle>().ToDictionary(title => title, AxisTitleText);
+		return title => titles[title];
 	}
 
 	/// <summary>Draws one box from its layout, with the origin at the box's top-left corner.</summary>
@@ -130,6 +144,21 @@ public static class ProbeGraphDrawing
 			}
 			dc.DrawRectangle(null, PenOf(FrameBrush, t), new Rect(plotLeft + half, plotTop + half, layout.PlotWidth, layout.PlotHeight));
 			DrawCurve(dc, layout);
+			// the axis titles (2026-11-19): the horizontal one centred under the step labels, the vertical one on its side, reading
+			// upwards, centred on the plot in its column at the left edge; whole pixels, so the text sits on the pixel grid
+			if (layout.XTitle.Length > 0)
+			{
+				FormattedText xTitle = Text(layout.XTitle, fontPx, LabelBrush, pixelsPerDip);
+				dc.DrawText(xTitle, new Point(Math.Round(plotLeft + (layout.PlotWidth - xTitle.Width) / 2), Math.Round(layout.XTitleTop)));
+			}
+			if (layout.YTitle.Length > 0)
+			{
+				FormattedText yTitle = Text(layout.YTitle, fontPx, LabelBrush, pixelsPerDip);
+				double centre = Math.Round(plotTop + (layout.PlotHeight + yTitle.Width) / 2);
+				dc.PushTransform(new RotateTransform(-90, ProbeGraph.EdgePad, centre));
+				dc.DrawText(yTitle, new Point(ProbeGraph.EdgePad, centre));
+				dc.Pop();
+			}
 		}
 		// the title strip: the readout right-aligned in its own colour, the title in the remaining width
 		double readoutWidth = 0;
@@ -160,7 +189,7 @@ public static class ProbeGraphDrawing
 		}
 	}
 
-	/// <summary>Strokes the curve clipped to the plot area; a single point is a small dot.</summary>
+	/// <summary>Strokes the curve clipped to the plot area, or fills a filled one (a detector's bars); a single point is a small dot.</summary>
 	private static void DrawCurve(DrawingContext dc, ProbeGraphLayout layout)
 	{
 		if (layout.Curve.Length == 0)
@@ -175,7 +204,8 @@ public static class ProbeGraphDrawing
 		var geometry = new StreamGeometry();
 		using (StreamGeometryContext context = geometry.Open())
 		{
-			context.BeginFigure(new Point(layout.Curve[0].X, layout.Curve[0].Y), false, false);
+			// a filled curve's ends lie on the zero line, so the figure closes along it
+			context.BeginFigure(new Point(layout.Curve[0].X, layout.Curve[0].Y), layout.Filled, false);
 			for (int i = 1; i < layout.Curve.Length; i++)
 			{
 				context.LineTo(new Point(layout.Curve[i].X, layout.Curve[i].Y), true, false);
@@ -183,7 +213,8 @@ public static class ProbeGraphDrawing
 		}
 		geometry.Freeze();
 		dc.PushClip(new RectangleGeometry(new Rect(layout.PlotX, layout.PlotY, layout.PlotWidth, layout.PlotHeight)));
-		dc.DrawGeometry(null, CurvePen(layout.LineWidth), geometry);
+		// a detector's bars are filled and not stroked: a stroke would run along the zero line between them
+		dc.DrawGeometry(layout.Filled ? BarBrush : null, layout.Filled ? null : CurvePen(layout.LineWidth), geometry);
 		dc.Pop();
 	}
 

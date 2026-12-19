@@ -39,12 +39,25 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	<converters:ZoomTransformConverter x:Key="ZoomTransform" />
 	<converters:ZoomTextFormattingConverter x:Key="ZoomTextFormatting" />
 
+	<!-- a source's, part's or probe's Group box (2026-12-08): "no group" then the project's groups, each by its name -->
+	<converters:GroupChoicesConverter x:Key="GroupChoices" />
+	<DataTemplate x:Key="GroupChoiceTemplate">
+		<TextBlock x:Name="name" Text="{Binding Name}" />
+		<DataTemplate.Triggers>
+			<DataTrigger Binding="{Binding Name}" Value="">
+				<Setter TargetName="name" Property="Text" Value="{DynamicResource GroupNone}" />
+			</DataTrigger>
+		</DataTemplate.Triggers>
+	</DataTemplate>
+
 	<!-- over the pictures (2026-10-26, Jeroen's tester: the selected item's accent blue was duller than the rest, lost on a blue
 	     scheme and to colour-blind eyes): the handles, labels, lines, outlines and graph boxes in a light grey, the selected
 	     item's in a bright yellow, both over the dark halo, so luminance tells them apart; the same in both themes, the
 	     pictures being data, not chrome. The keyboard focus keeps the accent, as everywhere -->
 	<SolidColorBrush x:Key="PictureHandle" Color="#FFC8C8C8" />
 	<SolidColorBrush x:Key="PictureSelection" Color="#FFFFE000" />
+	<!-- a group member being edited on its own, its group left where it is (2026-12-10, Jeroen's choice of cyan) -->
+	<SolidColorBrush x:Key="PictureEditing" Color="#FF00E5FF" />
 
 	<DrawingBrush x:Key="DockGripInactiveBrush" TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute" Viewbox="0,0,4,4" ViewboxUnits="Absolute">
 		<DrawingBrush.Drawing>

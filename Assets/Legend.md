@@ -219,78 +219,28 @@ The File > Export submenu.
 
 ![menu-file-examples](menu-file-examples.svg)
 
-The File > Examples submenu: the shipped example projects.
+The File > Examples submenu: the shipped example projects by subject.
 
-1. **1. Source Mirror Probe**  
+1. **1.1 Source Mirror Probe**  
    Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
-2. **2. Coherent source gaussian beam**  
-   Featuring a 21 x 7 composite source that emits a continuous gaussian beam
-3. **3. Directional pulsed source**  
-   Featuring a coherent pulsed assembly of sources that emits a directional stream of wave pulses.
-4. **4. 3 sources 3 frequencies**  
-   Geometric wave pattern resulting from 3 sources with different frequencies
-5. **5. Small incoherent source**  
-   Simulation features a small (5x5 composite) source using randomized "off"-time and source frequency.
-6. **6. Large incoherent source**  
-   Featuring a large (450+ composite) source that creates both spatially- as well as temporally incoherent wave emission. The probes show that even though the intensity variations are large for an incoherent source, they eventually average out over time. Probe 2 shows the 1/r relationship. where r= distance to the source.
-7. **7. Random emitter lattice**  
-   Collection of 800+ sources distributed over the full animation space and emitting short random wave pulses with a varying frequency.
-8. **8. Resonant wave in cavity**  
-   Wave energy released at the center of a cavity at almost the resonance frequency.
-9. **9. Laplacian dispersion**  
-   Visualization of dispersion (wavelength-dependent propagation speed) when using a third order Laplacian. To remove the dispersion, check the 4th order Laplacian checkbox under "Simulation".
-10. **10. Beam expansion**  
-   A beam expander using a GRIN lens and a large confocal lens.
-11. **11. Zone plate**  
-   One source and a zone plate
-12. **12. Pulse splitter**  
-   Short coherent pulse divided by a beam splitter
-13. **13. Bragg reflector**  
-   Demo of a Bragg reflector. The layer thickness of each layer should be 1/4 lambda divided by the refractive index of the specific layer. However, reflectivity is strongly angle dependent.
-14. **14. Resonant roundabout**  
-   Resonant roundabout with two sources and two exits. If you change the phase of one of the sources by 180 degrees, waves will take the other exit.
-15. **15. Top up the tank**  
-   Filling a tank with radiative energy
-16. **16. Wave in 2 boxes**  
-   Two boxes connected by a small pipe that allows for wave energy to flow from left to right (and back).
-17. **17. Hanbury Brown Twiss**  
-   Switch on the small source and the two telescopes will see highly correlated signals. Switch on the large source and the correlation disappears. This is a demonstration of the area of coherence as can be measured in the HBT experiment to measure the ratio between the diameter and the distance of a star.
-18. **18. XOR AND OR logic**  
-   3 logical wave gates chained together
-19. **19. Sources with spherical mirror**  
-   Wave pulse emitted from the center of the curvature of a mirror, reflecting and then returning to the point of emission. Featuring timed probes. Notice that this simulation runs extremely fast on the GPU, when no video export is selected.
-20. **20. Test glass**  
-   The simulation shows the interference pattern created between two high-refractive index surfaces in close proximity of each other under a small angle.
-21. **21. Ball lens**  
-   Continuous point source and high refractive index ball lens. Probe 2A-B features 1/r intensity decay from the source with some interference of some reflections superimposed on it.
-22. **22. Coherence and ball lens**  
-   A coherent and directional source directing its waves at a ball lens with a high refractive index. It demonstrates Gaussian beam and Airy disk profiles
-23. **23. Fibres**  
-   Simulation of 3 different fibres:
-- Top: single mode fibre
-- Middle: narrow multi-mode fibre
-- Bottom: wide multi-mode fibre
-Includes the use of two probes, an A-B (line) field probe and a single point intensity probe.
-24. **24. Fibre cross over**  
-   Two single-mode fibres side by side, their cores a dozen pixels apart: the evanescent field of one reaches into the other, so light launched into fibre A crosses over into fibre B and back along the length, a directional coupler. The probe along A shows the beating, the cross-fibre probe the field across both cores. Switch source A off and B on to launch from the other fibre.
-25. **25. Lens vs Fresnel lens**  
-   The example shows the difference between a Fresnel lens and a standard lens. Both lenses have a short focal distance. The Fresnel lens is much thinner and thus much lighter; however, its beam is not as clean as that of a standard lens.
-26. **26. Three diffusers in a row**  
-   The example shows a beam passing through 3 diffusers, each with a different characteristic spatial wavelength of its roughness (1: shortest, 3: longest). You can see the effects of the individual diffusers by switching them on or off individually.
-27. **27. Interference filter**  
-   A quarter-wavelength stack interference filter reflects most of the energy in a pulse of frequency 100 (wavelength 16 px) but transmits frequency 50 (wavelength 32 px) almost completely.
-28. **28. Blazed grating spectrometer**  
-   Spectrometer containing a blazed (or "echelette") grating, which diffracts the waves from a source that emits 2 wavelengths under 2 slightly different angles. The lens performs a Fourier transform by separating the 2 wavelengths into two spatially separated focal points. You can switch on either source (or rotate the grating) to see the effect of either wavelength.
-29. **29. Diffraction on a crystal lattice**  
-   A high-frequency source irradiates a diffractive lattice. The lattice diffracts the radiation preferentially in specific directions, similar to a crystal structure in an X-ray beam. By rotating the "crystal" lattice, the diffraction angles change. By measuring the angles of the diffracted beams, the lattice structure can in principle be solved.
-30. **30. Meta prism**  
-   A directional source is irradiating a meta surface prism. In the Field image you can clearly see the direction of the wavefront change; however, because the number of diffractive elements is small, the intensity distribution is somewhat messy.
-31. **31. Meta lens with photomultiplier**  
-   The intensity of a weak pulsing source is detected with a photomultiplier, which is probabilistic and dependent on the intensity. In the focus, the intensity is high during a pulse and this leads to a high probability of detection events for Photomultiplier 2. The other one (Photomultiplier 1) is placed in an area with relatively low intensity and hardly triggers.
-32. **32. Multi Pixel Photon Counter**  
-   2 coherent weak sources create a diffraction pattern that is then detected by a Multi Pixel Photon Counter.
-33. **33. Fibre splitter with 2 PMs**  
-   Pulses travelling through a multi-mode fibre are detected by 2 probabilistic detectors, one at each end of the fibre split.
+2. **1.2 Coherent source gaussian beam**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+3. **1.3 Directional pulsed source**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+4. **1.4 3 sources 3 frequencies**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+5. **1.5 Small incoherent source**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+6. **1.6 Large incoherent source**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+7. **1.7 Random emitter lattice**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+8. **1.8 Resonant wave in cavity**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+9. **1.9 Laplacian dispersion**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
+10. **1.10 Hanbury Brown Twiss**  
+   Simple omnidirectional pulsed source with a smoothed square intensity profile, reflecting of simple mirror surface. A probe measures the intensity profile near the surface.
 
 ## The Add probe menu
 
@@ -301,6 +251,22 @@ The Add probe menu of the project tree: a standard probe, or a probabilistic det
 1. **Standard probe**  
    A standard probe: the field's amplitude, or the intensity's value or its integral, at a point over time or along a line.
 2. **Probabilistic**
+3. **Correlation detector, g(2)**  
+   A correlation detector: the intensities at the line's two ends, A and B, correlated over a delay τ, g(2)(τ) = ⟨I_A(t)·I_B(t+τ)⟩ / (⟨I_A⟩⟨I_B⟩), drawn as a histogram around τ = 0: 1 for uncorrelated or steady light, above 1 where the intensities fluctuate together.
+
+## Add probe > Standard probe
+
+![menu-add-probe-standard](menu-add-probe-standard.svg)
+
+The Standard probe submenu of the Add probe menu: probes set up for what they measure.
+
+1. **Field amplitude – point**
+2. **Field amplitude – point, FFT**
+3. **Field amplitude – line**
+4. **Intensity value – point**
+5. **Intensity value – line**
+6. **Integrated intensity – point**
+7. **Integrated intensity – line**
 
 ## Add probe > Probabilistic
 
@@ -319,35 +285,38 @@ The Probabilistic submenu of the Add probe menu: the detectors.
 
 The Add part menu of the project tree: the kinds of optical parts.
 
-1. **Lens/Mirror**  
+1. **Lens**  
    A lens or a mirror: a strip of the diameter between two spherical surfaces, each bulging outward, flat or hollow by the sign of its radius, the centre thickness apart. As a mirror it reflects everything; as a lens it refracts by its index, with an anti-reflection coating and absorption if wanted.
-2. **Fresnel lens**  
+2. **Mirror**  
+   A lens or a mirror: a strip of the diameter between two spherical surfaces, each bulging outward, flat or hollow by the sign of its radius, the centre thickness apart. As a mirror it reflects everything; as a lens it refracts by its index, with an anti-reflection coating and absorption if wanted.
+3. **Fresnel lens**  
    A Fresnel lens: a lens whose curved surfaces are cut into zones from the axis to the rim, equal in width or in depth, each zone's arc starting again at the vertex plane, so a thin plate bends light as a thick lens would. The settings are the lens's, with the number of zones and their division; a flat surface stays flat.
-3. **Fibre**  
+4. **Fibre**  
    A fibre: a core of higher index inside a cladding, along a smooth path of Bézier segments through its nodes, with flat or round ends. A wave coupled into the core is guided along the path; the cladding can absorb stray light at its rim.
-4. **Bragg reflector**  
+5. **Bragg reflector**  
    A Bragg reflector: pairs of layers of two indices stacked along the axis. It reflects strongly around the wavelength the layer thicknesses are tuned to, a quarter wave each, and passes others.
-5. **GRIN lens**  
+6. **GRIN lens**  
    A gradient-index lens: a rectangle whose index falls from the axis to the edge in a parabolic profile, so it focuses like a lens with flat faces.
-6. **Zone plate**  
+7. **Zone plate**  
    A zone plate: Fresnel zones cut for a design frequency and a focal length, every second zone an absorbing block, the central zone open or, inverted, a block. It focuses by diffraction; an optional mount stops light passing outside the diameter.
-7. **Diffuser**  
+8. **Diffuser**  
    A diffuser: a plate of glass or mirror whose front face is rough, the back flat. The roughness is a spread of ripples about a centre wavelength, their phases random from the project's seed; it scatters what passes or reflects.
-8. **Interference filter**  
+9. **Interference filter**  
    An interference filter: a plate of glass or mirror with a stack of thin layers on its front, each with its own thickness and index. Waves reflected at the layers' boundaries interfere, so the stack reflects some wavelengths and passes others; a new filter is a quarter-wave stack for a wavelength of 16 pixels.
-9. **Diffraction gratings**
-10. **Meta surfaces**
-11. **Polygon**  
-   A regular polygon of glass or mirror, by its number of sides and the side length.
-12. **Rectangle**  
+10. **Text label**  
+   A text label: a line of text in a font, size and colour of your choice, shown over both pictures and, unless switched off, in exported videos and pictures. It is no optical element: the waves pass it as if it were not there.
+11. **Laser gain medium**  
    A rectangle of glass or mirror, by length and width; linked, a square. A flat mirror is a long, narrow one.
-13. **Ellipse**  
-   An ellipse of glass or mirror, by the length and width of its box; linked, a circle.
-14. **Triangle**  
-   A triangle of glass or mirror: the base across the axis, the apex along it, the base angles set by a preset or by hand.
-15. **Outline**  
-   A free outline of glass or mirror: a closed shape through the points you place and drag; fewer than three paint nothing.
-16. **Optical logic**
+12. **Non-linear material**  
+   A rectangle of glass or mirror, by length and width; linked, a square. A flat mirror is a long, narrow one.
+13. **Fluorescent object**  
+   A rectangle of glass or mirror, by length and width; linked, a square. A flat mirror is a long, narrow one.
+14. **Saturable absorber**  
+   A rectangle of glass or mirror, by length and width; linked, a square. A flat mirror is a long, narrow one.
+15. **Diffraction gratings**
+16. **Meta surfaces**
+17. **Geometric shapes**
+18. **Optical logic**
 
 ## Add part > Diffraction gratings
 
@@ -359,6 +328,8 @@ The Diffraction gratings submenu of the Add part menu.
    A simple 2D grating: a lattice of round dots, so many columns along the axis by so many rows across, each direction with its own spacing, nothing between them. The dots are mirror, or glass with an index; a wave passing the lattice is diffracted into the orders the spacings set. One column makes a line grating.
 2. **Facetted grating**  
    A facetted grating: a plate of glass or mirror whose front face carries a periodic relief, a sawtooth, a square wave or a sinusoid repeated every pitch, the back flat. A diffuser of one wavelength: the pitch and the wavelength set the angles the orders leave at.
+3. **Multi-slit**  
+   A multi-slit: a plate cut through by a row of slits of one width, their centres evenly spaced, centred on the part's position. A new one is a double slit in a plate that absorbs, index 1, the absorption rising over 8 pixels from each face so that the plate reflects little; the plate can also be a mirror or glass. A wave passing it shows the slits' interference pattern.
 
 ## menu-add-part-metasurfaces
 
@@ -372,6 +343,23 @@ The Meta surfaces submenu of the Add part menu.
    A meta prism: a carrier plate with a sub-wavelength pattern on its front whose cells delay the wave in a line across the face, so a wave arriving along the axis leaves turned by a set angle, as a blazed grating's first order. Cut for a target frequency; the pattern's tops and the plate's back can carry an anti-reflection coating.
 3. **Meta axicon**  
    A meta axicon: a carrier plate with a sub-wavelength pattern on its front whose cells delay the wave in proportion to the distance from the axis, so the two halves of a wave arriving along the axis are turned toward it by a set angle and cross along a line behind the surface rather than at a point. Cut for a target frequency; the pattern's tops and the plate's back can carry an anti-reflection coating.
+
+## Add part > Geometric shapes
+
+![menu-add-part-shapes](menu-add-part-shapes.svg)
+
+The Geometric shapes submenu of the Add part menu.
+
+1. **Polygon**  
+   A regular polygon of glass or mirror, by its number of sides and the side length.
+2. **Rectangle**  
+   A rectangle of glass or mirror, by length and width; linked, a square. A flat mirror is a long, narrow one.
+3. **Ellipse**  
+   An ellipse of glass or mirror, by the length and width of its box; linked, a circle.
+4. **Triangle**  
+   A triangle of glass or mirror: the base across the axis, the apex along it, the base angles set by a preset or by hand.
+5. **Outline**  
+   A free outline of glass or mirror: a closed shape through the points you place and drag; fewer than three paint nothing.
 
 ## Add part > Optical logic
 
@@ -418,18 +406,14 @@ The Scene form (an image scene).
 6. **Height**  
    Height of a blank canvas in pixels.
 7. **Edges**  
-   Open lets a wave leave the grid, as if the canvas sat in open space; Reflective is a hard wall, as in Wave Dude 2D.
+   Open lets a wave leave the grid, as if the canvas sat in open space; Reflective is a hard wall, as in Wave Dude 2D; Perfectly matched (PML) surrounds the canvas with an absorbing layer as many pixels thick as the damping edge's size, which sends back far less than the damping rim, at grazing angles too.
 8. **Damping edge**  
    Thickness in pixels of the absorbing frame: positive inside the canvas, where it shows as a dark margin; negative outside it, simulated but never shown. 0 turns it off.
 9. **Refractive index**  
    Refractive index of a blank canvas, 1.0 to 2.55. The wave speed is 1/n cells per step.
-10. **Image sources**  
-   Let the green channel of the scene image emit waves; the pixel value is the frequency level.
-11. **Image source amplitude**  
+10. **Image source amplitude**  
    Peak amplitude of the image sources.
-12. **Object sources**  
-   Use the sources defined in the project.
-13. **The image buttons: the dots pick an image file, the save glyph writes the embedded image out, the X drops it**  
+11. **The image buttons: the dots pick an image file, the save glyph writes the embedded image out, the X drops it**  
    Pick an image file; it is embedded in the project
 
 ## Simulation
@@ -442,15 +426,13 @@ The Simulation form.
    Total number of simulation steps.
 2. **Visualize every**  
    Render a frame, export it and sample the probes every this many steps.
-3. **4th-order Laplacian**  
-   Use the 4th-order stencil with sub-stepping instead of the 9-point stencil. More accurate, slower.
-4. **Wave speed**  
+3. **Wave speed**  
    Nominal wave speed in pixels per step; only used to estimate wavelengths in the editor.
-5. **Intensity time decay**  
+4. **Intensity time decay**  
    Averaging window factor of the intensity: the engine averages over this × 100 / lowest source level steps.
-6. **Source frequency scale**  
+5. **Source frequency scale**  
    Multiplier of the level-to-frequency mapping: ω = level / 255 × 0.5 × scale, in radians per step.
-7. **Intensity scale**  
+6. **Intensity scale**  
    Multiplier applied to the intensity values the engine produces.
 
 ## Display
@@ -465,151 +447,93 @@ The Display form.
    Gain applied to the values before the colour lookup.
 3. **Black level**  
    Offset applied before the colour lookup; values at or below it map to the first colour.
-4. **Preview**  
-   Show this output in the live preview.
-5. **Outline in the preview**  
-   Lay the scene image's glowing-edges outline over this output in the preview.
-6. **Outline brightness**  
+4. **Outline brightness**  
    Multiplier of the outline: 1 as computed, higher lifts faint edges, 0 hides it.
-7. **Outline in the export**  
-   Bake the outline into exported frames and videos of this output.
-8. **Colour scheme**  
+5. **Colour scheme**  
    Name of the colour scheme mapped onto the values.
-9. **Brightness**  
+6. **Brightness**  
    Gain applied to the values before the colour lookup.
-10. **Black level**  
+7. **Black level**  
    Offset applied before the colour lookup; values at or below it map to the first colour.
-11. **Preview**  
-   Show this output in the live preview.
-12. **Outline in the preview**  
-   Lay the scene image's glowing-edges outline over this output in the preview.
-13. **Outline brightness**  
+8. **Outline brightness**  
    Multiplier of the outline: 1 as computed, higher lifts faint edges, 0 hides it.
-14. **Outline in the export**  
-   Bake the outline into exported frames and videos of this output.
-15. **Handles in the preview**  
-   Show the handles, lines, emitter dots and levers of every source, part and probe over the preview pictures. A selected object shows its own either way.
-16. **Labels in the preview**  
-   Show the names beside the handles over the preview pictures. A selected object shows its own either way.
-17. **From step**  
+9. **From step**  
    First simulation step of the exported range; 0 is the start of the run.
-18. **To step**  
+10. **To step**  
    Last simulation step of the exported range; 0 means the end of the run.
-19. **Probe graphs in the export**  
-   Draw the probes' graph boxes over exported frames and videos.
-20. **Probe markers in the export**  
-   Draw the probes' positions (crosses, the line of a line probe, the number) over exported frames and videos.
-21. **Source markers in the export**  
-   Draw the enabled sources (the marker, a composite source's emitter dots, the name) over exported frames and videos.
-22. **Frame rate**  
+11. **Frame rate**  
    Frames per second of the exported video.
-23. **Quality**  
+12. **Quality**  
    Encoder quality, 1 to 100.
 
 ## Source
 
 ![properties-source](properties-source.svg)
 
-A point source.
+A point source: the General, Position, Wave and Beam sections.
 
 1. **Name**  
    Name shown in the project tree and on the canvas.
-2. **Enabled**  
-   Include the source in simulation runs.
+2. **Group**  
+   The group the source belongs to: it moves and turns with the group. (none) for no group.
 3. **X**  
    X of the emitter, or of the array centre, in canvas pixels.
 4. **Y**  
    Y of the emitter, or of the array centre, in canvas pixels.
-5. **Frequency**  
+5. **Rotation**  
+   Rotation in degrees, counter-clockwise on the screen: the direction a Gaussian beam or a plane wave travels, 0 to the right, or the turn of a composite source's grid about its position, 0 keeping the rows horizontal. A single point source has none.
+6. **Frequency**  
    Frequency as a level up to 255, decimals allowed, the same scale as the green channel of image sources. Above 255 the grid cannot sample the wave.
-6. **Amplitude**  
+7. **Amplitude**  
    Amplitude in percent, 0 to 100, decimals allowed.
-7. **Phase**  
+8. **Phase**  
    Phase offset in degrees, -180 to 180.
-8. **Wavelength**  
+9. **Wavelength**  
    Estimated from the wave speed and the frequency (λ = c / f): emitters one wavelength apart radiate in phase along that direction. Holds for the 4th-order Laplacian; the 9-point stencil's speed varies with the frequency
-9. **Mode**  
-   Emit continuously or in bursts.
-10. **Pulse shape**  
-   Envelope of each burst; pulsed mode only.
-11. **Pulse width**  
-   Length of each burst in cycles of the source frequency; pulsed mode only.
-12. **Off width**  
-   Length of the gap between bursts in cycles; pulsed mode only.
-13. **Detach after step**  
-   Simulation step at which the source fades out; -1 keeps it on for the whole run.
-14. **Composite source**  
-   Emit from an array of emitters instead of a single point.
-15. **Columns**  
-   Number of emitters across. Odd counts keep the centre emitter on the source position.
-16. **Rows**  
-   Number of emitters down.
-17. **Horizontal spacing**  
-   Distance between neighbouring columns in canvas pixels.
-18. **Vertical spacing**  
-   Distance between neighbouring rows in canvas pixels.
-19. **Rotation**  
-   Rotation of the grid about the source position in degrees, counter-clockwise on the screen. 0 keeps the rows horizontal.
-20. **Frequency**  
-   Each emitter's level is offset by up to ± this amount. 0 turns it off.
-21. **Phase**  
-   Each emitter's phase is offset by up to ± this many degrees. 0 turns it off.
-22. **Off width**  
-   Each gap between bursts is offset by up to ± this many cycles, re-drawn every period. 0 turns it off.
-23. **Position**  
-   Each emitter is moved by up to ± this many pixels in X and in Y. 0 turns it off.
+10. **Kind**  
+   A point source, a Gaussian beam or a plane wave. A beam is a line of emitters across its direction, which emits forwards and backwards alike.
+11. **Waist radius**  
+   Radius of the beam at its waist in pixels, where the amplitude has fallen to 1/e and the intensity to 1/e².
+12. **Focus distance**  
+   Distance of the waist ahead of the source in pixels: 0 starts the beam at its waist, a positive distance focuses it, a negative one makes it diverge from a waist behind the source.
+13. **Width**  
+   Full width of the plane wave in pixels, the softened ends included.
+14. **Soft edge**  
+   Length over which the amplitude falls off at each end of the plane wave, in pixels. 0 gives hard ends, which diffract strongly.
+15. **Medium index**  
+   Refractive index of the medium the beam starts in, which sets the wavelength its phases are reckoned with.
 
 ## Composite source
 
 ![properties-composite-source](properties-composite-source.svg)
 
-A composite (array) source, pulsed.
+A composite (array) source, pulsed: the Timing and Array sections.
 
-1. **Name**  
-   Name shown in the project tree and on the canvas.
-2. **Enabled**  
-   Include the source in simulation runs.
-3. **X**  
-   X of the emitter, or of the array centre, in canvas pixels.
-4. **Y**  
-   Y of the emitter, or of the array centre, in canvas pixels.
-5. **Frequency**  
-   Frequency as a level up to 255, decimals allowed, the same scale as the green channel of image sources. Above 255 the grid cannot sample the wave.
-6. **Amplitude**  
-   Amplitude in percent, 0 to 100, decimals allowed.
-7. **Phase**  
-   Phase offset in degrees, -180 to 180.
-8. **Wavelength**  
-   Estimated from the wave speed and the frequency (λ = c / f): emitters one wavelength apart radiate in phase along that direction. Holds for the 4th-order Laplacian; the 9-point stencil's speed varies with the frequency
-9. **Mode**  
+1. **Mode**  
    Emit continuously or in bursts.
-10. **Pulse shape**  
+2. **Pulse shape**  
    Envelope of each burst; pulsed mode only.
-11. **Pulse width**  
+3. **Pulse width**  
    Length of each burst in cycles of the source frequency; pulsed mode only.
-12. **Off width**  
+4. **Off width**  
    Length of the gap between bursts in cycles; pulsed mode only.
-13. **Detach after step**  
+5. **Detach after step**  
    Simulation step at which the source fades out; -1 keeps it on for the whole run.
-14. **Composite source**  
-   Emit from an array of emitters instead of a single point.
-15. **Columns**  
+6. **Columns**  
    Number of emitters across. Odd counts keep the centre emitter on the source position.
-16. **Rows**  
+7. **Rows**  
    Number of emitters down.
-17. **Horizontal spacing**  
+8. **Horizontal spacing**  
    Distance between neighbouring columns in canvas pixels.
-18. **Vertical spacing**  
+9. **Vertical spacing**  
    Distance between neighbouring rows in canvas pixels.
-19. **Rotation**  
-   Rotation of the grid about the source position in degrees, counter-clockwise on the screen. 0 keeps the rows horizontal.
-20. **Frequency**  
+10. **Frequency**  
    Each emitter's level is offset by up to ± this amount. 0 turns it off.
-21. **Phase**  
+11. **Phase**  
    Each emitter's phase is offset by up to ± this many degrees. 0 turns it off.
-22. **Off width**  
+12. **Off width**  
    Each gap between bursts is offset by up to ± this many cycles, re-drawn every period. 0 turns it off.
-23. **Position**  
+13. **Position**  
    Each emitter is moved by up to ± this many pixels in X and in Y. 0 turns it off.
 
 ## Lens
@@ -622,43 +546,27 @@ A lens or a mirror: a strip of the diameter between two spherical surfaces, each
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of a lens. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Diameter**  
+7. **Diameter**  
    Extent across the axis in pixels.
-17. **Concave (diverging)**  
-   Whether the lens diverges, its surfaces curving inward. Ticking it turns the lens around by flipping the sign of both radii; a flat surface stays flat.
-18. **R1**  
-   Radius of the first surface in pixels: positive bulges outward, negative is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
-19. **R2**  
-   Radius of the second surface in pixels: negative bulges outward, positive is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
-20. **Centre thickness**  
+8. **Centre thickness**  
    Distance between the two surfaces on the axis in pixels.
-21. **Edge thickness**  
+9. **R1**  
+   Radius of the first surface in pixels: positive bulges outward, negative is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
+10. **Conic R1**  
+   The conic constant of the first surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R1 is its curvature at the vertex; a flat surface stays flat.
+11. **R2**  
+   Radius of the second surface in pixels: negative bulges outward, positive is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
+12. **Conic R2**  
+   The conic constant of the second surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R2 is its curvature at the vertex; a flat surface stays flat.
+13. **Edge thickness**  
    Thickness at the rim: the centre thickness less what the convex surfaces take, plus what the concave ones add; 0 when the surfaces meet at the rim
 
 ## Fresnel lens
@@ -671,45 +579,31 @@ A Fresnel lens: a lens whose curved surfaces are cut into zones from the axis to
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of a lens. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Diameter**  
+7. **Diameter**  
    Extent across the axis in pixels.
-17. **R1**  
-   Radius of the first surface in pixels: positive bulges outward, negative is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
-18. **R2**  
-   Radius of the second surface in pixels: negative bulges outward, positive is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
-19. **Centre thickness**  
+8. **Centre thickness**  
    Distance between the two surfaces on the axis in pixels.
-20. **Zones**  
+9. **R1**  
+   Radius of the first surface in pixels: positive bulges outward, negative is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
+10. **Conic R1**  
+   The conic constant of the first surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R1 is its curvature at the vertex; a flat surface stays flat.
+11. **R2**  
+   Radius of the second surface in pixels: negative bulges outward, positive is concave, 0 is flat. A radius too curved for the diameter and the centre thickness is raised to the smallest that fits.
+12. **Conic R2**  
+   The conic constant of the second surface: 0 a sphere, −1 a parabola, below −1 a hyperbola, between −1 and 0 a prolate ellipse, above 0 an oblate ellipse. R2 is its curvature at the vertex; a flat surface stays flat.
+13. **Zones**  
    Number of zones each curved surface is cut into, from the axis to the rim, equal in width or in depth as the zone division says. At each zone's inner edge the arc starts again at the vertex plane, so the plate stays thin; 1 is a plain lens.
-21. **Zone division**  
+14. **Zone division**  
    How the zones are divided from the axis to the rim: equal in width, the outer zone the deepest; or equal in depth, each zone cut to the same depth and the zones narrowing outward, as the elements of a lighthouse lens are.
-22. **Edge thickness**  
+15. **Edge thickness**  
    Thickness at the rim: the centre thickness less what the convex surfaces take, plus what the concave ones add; 0 when the surfaces meet at the rim
 
 ## Polygon
@@ -722,36 +616,18 @@ A regular polygon of glass or mirror, by its number of sides and the side length
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Number of sides**  
-   Number of sides, 3 to 64.
-17. **Side length**  
+7. **Side length**  
    Length of each side in pixels.
+8. **Number of sides**  
+   Number of sides, 3 to 64.
 
 ## Rectangle
 
@@ -763,37 +639,19 @@ A rectangle of glass or mirror, by length and width; linked, a square. A flat mi
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Length**  
+7. **Length**  
    Extent along the axis in pixels.
-17. **Width**  
+8. **Width**  
    Extent across the axis in pixels.
-18. **Linked: the chain keeps the width equal to the length**  
+9. **Linked: the chain keeps the width equal to the length**  
    Keep the width equal to the length: a square.
 
 ## Ellipse
@@ -806,37 +664,19 @@ An ellipse of glass or mirror, by the length and width of its box; linked, a cir
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Length**  
+7. **Length**  
    Diameter along the axis in pixels.
-17. **Width**  
+8. **Width**  
    Diameter across the axis in pixels.
-18. **Linked: the chain keeps the width equal to the length**  
+9. **Linked: the chain keeps the width equal to the length**  
    Keep the width equal to the length: a circle.
 
 ## Triangle
@@ -849,41 +689,23 @@ A triangle of glass or mirror: the base across the axis, the apex along it, the 
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Type**  
-   Equilateral, right isosceles (the 45° prism), 30-60-90, isosceles with one typed angle, or custom with both typed.
-17. **Base**  
+7. **Base**  
    Length of the base in pixels; the base lies across the axis, toward a source on the left.
-18. **Angle A**  
+8. **Type**  
+   Equilateral, right isosceles (the 45° prism), 30-60-90, isosceles with one typed angle, or custom with both typed.
+9. **Angle A**  
    Base angle at the first end of the base, in degrees. Typed for the isosceles and custom types; the presets fix it.
-19. **Angle B**  
+10. **Angle B**  
    Base angle at the second end of the base, in degrees. Typed for the custom type; the others fix it.
-20. **Apex angle**  
+11. **Apex angle**  
    The angle at the apex: 180° minus the two base angles
 
 ## Outline
@@ -896,36 +718,17 @@ A free outline of glass or mirror: a closed shape through the points you place a
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **X**
-17. **A point: X, Y, remove**  
+7. **A point: X, Y, remove**  
    Remove this point
-18. **Add a point**  
+8. **Add a point**  
    Append a point after the last one
 
 ## Fibre
@@ -936,55 +739,39 @@ A fibre: a core of higher index inside a cladding, along a smooth path of Bézie
 
 1. **Description of the kind, opened and closed with Space; one setting for every kind**  
    Show or hide what this kind of part is
-2. **Name**  
-   Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
-4. **X**  
-   X of the part's centre in canvas pixels.
-5. **Y**  
-   Y of the part's centre in canvas pixels.
-6. **Angle**  
-   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Core index**  
-   Refractive index of the core, 1.00 to 2.55 in steps of 0.01.
-8. **Core diameter**  
-   Diameter of the core in pixels.
-9. **Cladding index**  
-   Refractive index of the cladding, 1.00 to 2.55 in steps of 0.01. Below the core's index, the fibre guides.
-10. **Cladding thickness**  
-   Thickness of the cladding around the core in pixels; 0 for a bare core.
-11. **Cladding absorption**  
-   Peak absorption of the cladding's absorbing band, 0 (not at all) to 255, as the scene image's blue channel: a hump in the outer part of the cladding, rising over the band width from nothing, peaking, and falling to nothing at the outer edge, so the guided wave's tail stays untouched and stray light is absorbed from either side. Nothing on a bare core.
-12. **Absorption band**  
-   Half the absorbing band's width in pixels: the absorption rises over this many pixels to its peak and falls over as many to the outer edge. A band wider than the cladding is squeezed into it.
-13. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outer boundary and the end faces; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-14. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-15. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-16. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-17. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-18. **Ends**  
+2. **Ends**  
    How the two ends are cut: flat, straight across the path like a cleaved fibre, or rounded with the outer radius. The AR coating follows a flat end face.
-19. **Node**  
+3. **Node**  
    X relative to the part's centre in canvas pixels, before rotation.
-20. **In**  
+4. **In**  
    X of the in-handle relative to the node, in canvas pixels before rotation. It shapes the segment arriving from the previous node; zero makes that segment straight at this end.
-21. **Out**  
+5. **Out**  
    X of the out-handle relative to the node, in canvas pixels before rotation. It shapes the segment leaving to the next node; zero makes that segment straight at this end.
-22. **Node**  
+6. **Node**  
    X relative to the part's centre in canvas pixels, before rotation.
-23. **In**  
+7. **In**  
    X of the in-handle relative to the node, in canvas pixels before rotation. It shapes the segment arriving from the previous node; zero makes that segment straight at this end.
-24. **Out**  
+8. **Out**  
    X of the out-handle relative to the node, in canvas pixels before rotation. It shapes the segment leaving to the next node; zero makes that segment straight at this end.
-25. **Per node: smooth, remove**  
+9. **Core index**  
+   Refractive index of the core, 1.00 to 2.55 in steps of 0.01.
+10. **Core diameter**  
+   Diameter of the core in pixels.
+11. **Cladding index**  
+   Refractive index of the cladding, 1.00 to 2.55 in steps of 0.01. Below the core's index, the fibre guides.
+12. **Cladding thickness**  
+   Thickness of the cladding around the core in pixels; 0 for a bare core.
+13. **Cladding absorption**  
+   Peak absorption of the cladding's absorbing band, 0 (not at all) to 255, as the scene image's blue channel: a hump in the outer part of the cladding, rising over the band width from nothing, peaking, and falling to nothing at the outer edge, so the guided wave's tail stays untouched and stray light is absorbed from either side. Nothing on a bare core.
+14. **Absorption band**  
+   Half the absorbing band's width in pixels: the absorption rises over this many pixels to its peak and falls over as many to the outer edge. A band wider than the cladding is squeezed into it.
+15. **AR coating**  
+   Thickness in pixels of the anti-reflection band just inside the outer boundary and the end faces; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
+16. **Coating profile**  
+   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
+17. **Per node: smooth, remove**  
    Remove this node
-26. **Add a node**  
+18. **Add a node**  
    Append a node beyond the last one, continuing the path
 
 ## Bragg reflector
@@ -997,26 +784,26 @@ A Bragg reflector: pairs of layers of two indices stacked along the axis. It ref
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Layer pairs**  
-   Number of layer pairs, 1 to 200.
-8. **Thickness 1**  
-   Thickness of the first layer of each pair in pixels. A quarter-wave layer is λ / (4 n) pixels thick.
-9. **Index 1**  
-   Refractive index of the first layer of each pair, 1.00 to 2.55 in steps of 0.01.
-10. **Thickness 2**  
-   Thickness of the second layer of each pair in pixels. A quarter-wave layer is λ / (4 n) pixels thick.
-11. **Index 2**  
-   Refractive index of the second layer of each pair, 1.00 to 2.55 in steps of 0.01.
-12. **Width**  
+7. **Width**  
    Extent of the stack across the axis in pixels.
+8. **Layer pairs**  
+   Number of layer pairs, 1 to 200.
+9. **Thickness 1**  
+   Thickness of the first layer of each pair in pixels. A quarter-wave layer is λ / (4 n) pixels thick.
+10. **Index 1**  
+   Refractive index of the first layer of each pair, 1.00 to 2.55 in steps of 0.01.
+11. **Thickness 2**  
+   Thickness of the second layer of each pair in pixels. A quarter-wave layer is λ / (4 n) pixels thick.
+12. **Index 2**  
+   Refractive index of the second layer of each pair, 1.00 to 2.55 in steps of 0.01.
 
 ## GRIN lens
 
@@ -1028,32 +815,26 @@ A gradient-index lens: a rectangle whose index falls from the axis to the edge i
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Centre index**  
-   Refractive index on the axis, 1.00 to 2.55 in steps of 0.01.
-8. **Edge index**  
-   Refractive index at the edge, 1.00 to 2.55 in steps of 0.01. The profile between the axis and the edge is parabolic.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Length**  
+7. **Length**  
    Extent along the axis in pixels.
-15. **Diameter**  
+8. **Diameter**  
    Extent across the axis in pixels.
+9. **Centre index**  
+   Refractive index on the axis, 1.00 to 2.55 in steps of 0.01.
+10. **Edge index**  
+   Refractive index at the edge, 1.00 to 2.55 in steps of 0.01. The profile between the axis and the edge is parabolic.
+11. **AR coating**  
+   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
+12. **Coating profile**  
+   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
 
 ## XOR gate
 
@@ -1063,46 +844,28 @@ An optical XOR gate: two input waveguides, a phase section putting the lower inp
 
 1. **Description of the kind, opened and closed with Space; one setting for every kind**  
    Show or hide what this kind of part is
-2. **Name**  
-   Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
-4. **X**  
-   X of the part's centre in canvas pixels.
-5. **Y**  
-   Y of the part's centre in canvas pixels.
-6. **Angle**  
-   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Design frequency**  
+2. **Design frequency**  
    The source frequency the gate is designed for, on the same scale as a source's frequency: the frequency of the sources that drive it. The wavelength, and from it the core width, the coupler and the phase section, follow from it, so the gate works at this frequency only.
-8. **Wavelength**  
+3. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-9. **Core index**  
+4. **Port spacing**  
+   Distance between the two inputs, and between the two outputs, in pixels. A value below what the design needs to keep the arms apart is raised to it, and the box shows the spacing used.
+5. **Upper output**  
+   Let the upper output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
+6. **Lower output**  
+   Let the lower output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
+7. **Core width**
+8. **Coupler gap**
+9. **Coupler length**
+10. **Total length**
+11. **Core index**  
    Refractive index of the waveguide cores, 1.00 to 2.55 in steps of 0.01. It must be above the cladding's; the larger the difference, the narrower the cores and the tighter the bends.
-10. **Cladding index**  
+12. **Cladding index**  
    Refractive index of the cladding around the cores, 1.00 to 2.55 in steps of 0.01.
-11. **AR coating**  
+13. **AR coating**  
    Thickness in pixels of the anti-reflection band at the ends ticked below, with the index √n of the core and of the cladding; 0 for none. A quarter-wave band, the least reflecting, is λ / (4 √n) pixels thick; the form shows it for the core.
-12. **AR on input side**  
-   Put the anti-reflection band on the input end. Switch it off where the gate takes its light from a gate before it, so the wave passes through the junction.
-13. **AR on output side**  
-   Put the anti-reflection band on the output end. Switch it off where the gate hands its light to a gate after it, so the wave passes through the junction.
 14. **Quarter-wave coating**  
    The thickness of the least reflecting coating on the core, λ / (4 √n)
-15. **Port spacing**  
-   Distance between the two inputs, and between the two outputs, in pixels. A value below what the design needs to keep the arms apart is raised to it, and the box shows the spacing used.
-16. **Upper output**  
-   Let the upper output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-17. **Lower output**  
-   Let the lower output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-18. **Core width**
-19. **Coupler gap**
-20. **Coupler length**
-21. **Total length**
-22. **Input A**
-23. **Input B**
-24. **Upper output**
-25. **Lower output**
 
 ## AND gate
 
@@ -1112,46 +875,32 @@ An optical AND gate: the same coupler with the lower input a quarter period behi
 
 1. **Description of the kind, opened and closed with Space; one setting for every kind**  
    Show or hide what this kind of part is
-2. **Name**  
-   Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
-4. **X**  
-   X of the part's centre in canvas pixels.
-5. **Y**  
-   Y of the part's centre in canvas pixels.
-6. **Angle**  
-   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Design frequency**  
+2. **Design frequency**  
    The source frequency the gate is designed for, on the same scale as a source's frequency: the frequency of the sources that drive it. The wavelength, and from it the core width, the coupler and the phase section, follow from it, so the gate works at this frequency only.
-8. **Wavelength**  
+3. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-9. **Core index**  
-   Refractive index of the waveguide cores, 1.00 to 2.55 in steps of 0.01. It must be above the cladding's; the larger the difference, the narrower the cores and the tighter the bends.
-10. **Cladding index**  
-   Refractive index of the cladding around the cores, 1.00 to 2.55 in steps of 0.01.
-11. **AR coating**  
-   Thickness in pixels of the anti-reflection band at the ends ticked below, with the index √n of the core and of the cladding; 0 for none. A quarter-wave band, the least reflecting, is λ / (4 √n) pixels thick; the form shows it for the core.
-12. **AR on input side**  
-   Put the anti-reflection band on the input end. Switch it off where the gate takes its light from a gate before it, so the wave passes through the junction.
-13. **AR on output side**  
-   Put the anti-reflection band on the output end. Switch it off where the gate hands its light to a gate after it, so the wave passes through the junction.
-14. **Quarter-wave coating**  
-   The thickness of the least reflecting coating on the core, λ / (4 √n)
-15. **Port spacing**  
+4. **Port spacing**  
    Distance between the two inputs, and between the two outputs, in pixels. A value below what the design needs to keep the arms apart is raised to it, and the box shows the spacing used.
-16. **Upper output**  
+5. **Upper output**  
    Let the upper output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-17. **Lower output**  
+6. **Lower output**  
    Let the lower output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-18. **Core width**
-19. **Coupler gap**
-20. **Coupler length**
-21. **Total length**
-22. **Input A**
-23. **Input B**
-24. **Upper output**
-25. **Lower output**
+7. **Core width**
+8. **Coupler gap**
+9. **Coupler length**
+10. **Total length**
+11. **Input A**
+12. **Input B**
+13. **Upper output**
+14. **Lower output**
+15. **Core index**  
+   Refractive index of the waveguide cores, 1.00 to 2.55 in steps of 0.01. It must be above the cladding's; the larger the difference, the narrower the cores and the tighter the bends.
+16. **Cladding index**  
+   Refractive index of the cladding around the cores, 1.00 to 2.55 in steps of 0.01.
+17. **AR coating**  
+   Thickness in pixels of the anti-reflection band at the ends ticked below, with the index √n of the core and of the cladding; 0 for none. A quarter-wave band, the least reflecting, is λ / (4 √n) pixels thick; the form shows it for the core.
+18. **Quarter-wave coating**  
+   The thickness of the least reflecting coating on the core, λ / (4 √n)
 
 ## OR gate
 
@@ -1161,46 +910,32 @@ An optical OR gate: the same coupler with the lower input a twelfth of a period 
 
 1. **Description of the kind, opened and closed with Space; one setting for every kind**  
    Show or hide what this kind of part is
-2. **Name**  
-   Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
-4. **X**  
-   X of the part's centre in canvas pixels.
-5. **Y**  
-   Y of the part's centre in canvas pixels.
-6. **Angle**  
-   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Design frequency**  
+2. **Design frequency**  
    The source frequency the gate is designed for, on the same scale as a source's frequency: the frequency of the sources that drive it. The wavelength, and from it the core width, the coupler and the phase section, follow from it, so the gate works at this frequency only.
-8. **Wavelength**  
+3. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-9. **Core index**  
-   Refractive index of the waveguide cores, 1.00 to 2.55 in steps of 0.01. It must be above the cladding's; the larger the difference, the narrower the cores and the tighter the bends.
-10. **Cladding index**  
-   Refractive index of the cladding around the cores, 1.00 to 2.55 in steps of 0.01.
-11. **AR coating**  
-   Thickness in pixels of the anti-reflection band at the ends ticked below, with the index √n of the core and of the cladding; 0 for none. A quarter-wave band, the least reflecting, is λ / (4 √n) pixels thick; the form shows it for the core.
-12. **AR on input side**  
-   Put the anti-reflection band on the input end. Switch it off where the gate takes its light from a gate before it, so the wave passes through the junction.
-13. **AR on output side**  
-   Put the anti-reflection band on the output end. Switch it off where the gate hands its light to a gate after it, so the wave passes through the junction.
-14. **Quarter-wave coating**  
-   The thickness of the least reflecting coating on the core, λ / (4 √n)
-15. **Port spacing**  
+4. **Port spacing**  
    Distance between the two inputs, and between the two outputs, in pixels. A value below what the design needs to keep the arms apart is raised to it, and the box shows the spacing used.
-16. **Upper output**  
+5. **Upper output**  
    Let the upper output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-17. **Lower output**  
+6. **Lower output**  
    Let the lower output's light leave the gate. Switched off, an absorber with a soft rise takes it in the last stretch of the arm.
-18. **Core width**
-19. **Coupler gap**
-20. **Coupler length**
-21. **Total length**
-22. **Input A**
-23. **Input B**
-24. **Upper output**
-25. **Lower output**
+7. **Core width**
+8. **Coupler gap**
+9. **Coupler length**
+10. **Total length**
+11. **Input A**
+12. **Input B**
+13. **Upper output**
+14. **Lower output**
+15. **Core index**  
+   Refractive index of the waveguide cores, 1.00 to 2.55 in steps of 0.01. It must be above the cladding's; the larger the difference, the narrower the cores and the tighter the bends.
+16. **Cladding index**  
+   Refractive index of the cladding around the cores, 1.00 to 2.55 in steps of 0.01.
+17. **AR coating**  
+   Thickness in pixels of the anti-reflection band at the ends ticked below, with the index √n of the core and of the cladding; 0 for none. A quarter-wave band, the least reflecting, is λ / (4 √n) pixels thick; the form shows it for the core.
+18. **Quarter-wave coating**  
+   The thickness of the least reflecting coating on the core, λ / (4 √n)
 
 ## Zone plate
 
@@ -1212,34 +947,24 @@ A zone plate: Fresnel zones cut for a design frequency and a focal length, every
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Target frequency**  
-   The source frequency the plate is designed for, on the same scale as a source's frequency. The zones follow from the wavelength it gives, so the plate focuses this frequency at the focal length; other frequencies focus elsewhere.
-8. **Wavelength**  
-   The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-9. **Focal length**  
-   Distance in pixels from the plate to its focus, for a plane wave arriving along the axis.
-10. **Inverse**  
-   Exchange the zones: the central zone becomes a block, the first ring open, and so on. The focus stays where it is.
-11. **Diameter**  
+7. **Diameter**  
    Extent across the axis in pixels; the zones fill it.
-12. **Thickness**  
+8. **Thickness**  
    Extent along the axis in pixels: the depth of the blocks. It should leave room for the anti-reflection rise on both faces.
-13. **Anti-reflection**  
+9. **Anti-reflection**  
    Depth in pixels over which a block's absorption rises from nothing at its faces to its full strength, so the blocks reflect little; at most half the thickness takes effect.
-14. **Mount**  
-   Surround the plate with an absorbing mount, so no light passes outside its diameter. Without it, that light meets the focused light on the axis and moves the focus further out, the more so the fewer zones the plate has.
-15. **Mount width**  
+10. **Mount width**  
    Width in pixels of the absorbing mount on either side, beyond the diameter.
-16. **Number of zones**
-17. **Outermost zone**
+11. **Number of zones**
+12. **Outermost zone**
 
 ## Diffuser
 
@@ -1251,45 +976,27 @@ A diffuser: a plate of glass or mirror whose front face is rough, the back flat.
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-16. **Length**  
+7. **Length**  
    Extent along the axis in pixels: the plate's thickness at the mean of its rough face.
-17. **Width**  
+8. **Width**  
    Extent across the axis in pixels: the width of the rough face.
-18. **Centre wavelength**  
+9. **Centre wavelength**  
    The spatial wavelength in pixels at the middle of the roughness's spectrum: the ripple along the face that has the full amplitude. Two pixels at least.
-19. **Amplitude**  
+10. **Amplitude**  
    The amplitude in pixels of the ripple at the centre wavelength. The other wavelengths of the spread get less, by their distance from the centre, and the face carries the sum of them all; 0 makes the face flat.
-20. **Sigma**  
+11. **Sigma**  
    The spread of the roughness's wavelengths about the centre wavelength, in pixels: a wavelength gets the amplitude times the bell e^(−(λ − centre)² / 2σ²). 0 leaves the centre wavelength alone, a single regular ripple; the larger, the more wavelengths join in and the less regular the face.
-21. **Profile height**  
+12. **Profile height**  
    The rough face from its highest point to its lowest: what the ripples add up to
-22. **Ripples**  
+13. **Ripples**  
    How many wavelengths make up the roughness: one at sigma 0, thirteen otherwise, those below two pixels left out
 
 ## Interference filter
@@ -1302,39 +1009,23 @@ An interference filter: a plate of glass or mirror with a stack of thin layers o
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-12. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-13. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-14. **Length**  
+7. **Length**  
    Extent of the plate along the axis in pixels, without the layers, which lie on its front.
-15. **Width**  
+8. **Width**  
    Extent across the axis in pixels, of the plate and the layers alike.
-16. **Stack thickness**  
+9. **Stack thickness**  
    The layers' thicknesses added up: how far the stack stands out of the plate's front
-17. **Per layer: grip, number, thickness, index, up, down, remove**  
-   Remove this layer
-18. **Add a layer**  
+10. **Add a layer**  
    Append a copy of the last layer
-19. **Remove all layers**  
+11. **Remove all layers**  
    Remove every layer, to build another stack from nothing; Undo brings them back
 
 ## Simple 2D grating
@@ -1347,31 +1038,23 @@ A simple 2D grating: a lattice of round dots, so many columns along the axis by 
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-10. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-11. **Columns**  
+7. **Columns**  
    Number of dots along the axis. Odd counts keep the middle dot on the part's position; one column is a line grating across the axis.
-12. **Rows**  
+8. **Rows**  
    Number of dots across the axis. Odd counts keep the middle dot on the part's position.
-13. **Column spacing**  
+9. **Column spacing**  
    Distance between neighbouring columns along the axis in pixels: the grating's period in that direction. The dots can be at most half the smaller spacing across.
-14. **Row spacing**  
+10. **Row spacing**  
    Distance between neighbouring rows across the axis in pixels: the grating's period in that direction. The dots can be at most half the smaller spacing across.
-15. **Dot diameter**  
+11. **Dot diameter**  
    Diameter of each dot in pixels, at most half the smaller spacing. A dot of 2 pixels on a whole-pixel position covers a square of 2 × 2 pixels; a mirror dot under 2 pixels covers no pixel centre and paints nothing.
 
 ## Facetted grating
@@ -1384,37 +1067,23 @@ A facetted grating: a plate of glass or mirror whose front face carries a period
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-12. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-13. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-14. **Length**  
+7. **Length**  
    Extent along the axis in pixels: the plate's thickness at the mean of its facetted face.
-15. **Width**  
+8. **Width**  
    Extent across the axis in pixels: the width of the facetted face.
-16. **Pattern**  
+9. **Pattern**  
    The facets' shape over each pitch: a sawtooth, a ramp then a step; a square wave, a crest and a trough of half a pitch each; or a sinusoid.
-17. **Pitch**  
+10. **Pitch**  
    The period of the facets across the face in pixels: the grating's pitch, which with the wavelength sets the diffraction angles. Two pixels at least.
-18. **Amplitude**  
+11. **Amplitude**  
    The relief's height either side of the mean face in pixels: the facets run from this far out to this far in, twice it from crest to trough. 0 makes the face flat.
 
 ## Meta lens
@@ -1427,51 +1096,35 @@ A meta lens: a carrier plate with a sub-wavelength pattern on its front, a ridge
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-14. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-15. **Length**  
+7. **Length**  
    Thickness of the carrier plate along the axis in pixels; the pattern stands on its front, outside it.
-16. **Width**  
+8. **Width**  
    Width of the plate and its pattern across the axis in pixels.
-17. **Target frequency**  
+9. **Target frequency**  
    The source frequency the surface is designed for, on the same scale as a source's frequency. The cells' fill follows from the wavelength it gives, so the surface does its work at this frequency: a lens focuses it at the focal length, a prism turns it by its angle, an axicon by its cone angle. Another frequency sees another surface.
-18. **Wavelength**  
+10. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-19. **Focal length**  
+11. **Focal length**  
    Distance in pixels from the lens to its focus, for a plane wave arriving along the axis; a diverging lens spreads the wave as if from a focus that far behind it.
-20. **Lens type**  
+12. **Lens type**  
    Converging, the fill greatest at the centre and falling outward within each zone, as a convex lens's glass thins; or diverging, the fill growing outward.
-21. **Zones**  
+13. **Zones**  
    The zones from the centre to the rim, each a full turn of phase, the last one cut by the rim
-22. **Pattern index**  
+14. **Pattern index**  
    Refractive index of the ridges, 1.00 to 2.55 in steps of 0.01, usually above the plate's. The higher, the lower the pattern can be.
-23. **Pitch**  
+15. **Pitch**  
    The width of a cell of the pattern across the face in pixels, one ridge per cell. Well below the wavelength, so the wave sees each cell as a mean index rather than diffracting at it.
-24. **Height**  
+16. **Height**  
    The height of the ridges in front of the plate in pixels. A full turn of phase, which the zones need, takes a height of the wavelength over the pattern index less one; a lower pattern cannot delay enough and its fill saturates.
-25. **Full-turn height**  
+17. **Full-turn height**  
    The pattern height at which a filled cell delays by a whole turn, the wavelength over the pattern index less one; a lower pattern saturates
 
 ## Meta prism
@@ -1484,51 +1137,35 @@ A meta prism: a carrier plate with a sub-wavelength pattern on its front whose c
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-14. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-15. **Length**  
+7. **Length**  
    Thickness of the carrier plate along the axis in pixels; the pattern stands on its front, outside it.
-16. **Width**  
+8. **Width**  
    Width of the plate and its pattern across the axis in pixels.
-17. **Target frequency**  
+9. **Target frequency**  
    The source frequency the surface is designed for, on the same scale as a source's frequency. The cells' fill follows from the wavelength it gives, so the surface does its work at this frequency: a lens focuses it at the focal length, a prism turns it by its angle, an axicon by its cone angle. Another frequency sees another surface.
-18. **Wavelength**  
+10. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-19. **Deflection**  
+11. **Deflection**  
    The angle in degrees by which a wave arriving along the axis is turned, counter-clockwise on the screen for a positive angle; 0 turns nothing. The steeper, the narrower the zones, which must stay a few cells wide.
-20. **Zone width**  
+12. **Zone width**  
    The width of a zone across the face, a full turn of phase: the wavelength over the sine of the deflection
-21. **Zones**  
+13. **Zones**  
    The zones from the centre to the rim, each a full turn of phase, the last one cut by the rim
-22. **Pattern index**  
+14. **Pattern index**  
    Refractive index of the ridges, 1.00 to 2.55 in steps of 0.01, usually above the plate's. The higher, the lower the pattern can be.
-23. **Pitch**  
+15. **Pitch**  
    The width of a cell of the pattern across the face in pixels, one ridge per cell. Well below the wavelength, so the wave sees each cell as a mean index rather than diffracting at it.
-24. **Height**  
+16. **Height**  
    The height of the ridges in front of the plate in pixels. A full turn of phase, which the zones need, takes a height of the wavelength over the pattern index less one; a lower pattern cannot delay enough and its fill saturates.
-25. **Full-turn height**  
+17. **Full-turn height**  
    The pattern height at which a filled cell delays by a whole turn, the wavelength over the pattern index less one; a lower pattern saturates
 
 ## Meta axicon
@@ -1541,54 +1178,115 @@ A meta axicon: a carrier plate with a sub-wavelength pattern on its front whose 
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-14. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
-15. **Length**  
+7. **Length**  
    Thickness of the carrier plate along the axis in pixels; the pattern stands on its front, outside it.
-16. **Width**  
+8. **Width**  
    Width of the plate and its pattern across the axis in pixels.
-17. **Target frequency**  
+9. **Target frequency**  
    The source frequency the surface is designed for, on the same scale as a source's frequency. The cells' fill follows from the wavelength it gives, so the surface does its work at this frequency: a lens focuses it at the focal length, a prism turns it by its angle, an axicon by its cone angle. Another frequency sees another surface.
-18. **Wavelength**  
+10. **Wavelength**  
    The wavelength the design frequency gives in a medium of index 1, with the simulation's source frequency scale
-19. **Cone angle**  
+11. **Cone angle**  
    The angle in degrees by which each half of a wave arriving along the axis is turned toward it. The steeper, the shorter the line of focus behind the surface and the narrower the zones, which must stay a few cells wide.
-20. **Line of focus**  
+12. **Line of focus**  
    How far behind the surface the line of focus reaches: half the width over the tangent of the cone angle, where the rim's rays cross the axis
-21. **Zone width**  
+13. **Zone width**  
    The width of a zone across the face, a full turn of phase: the wavelength over the sine of the deflection
-22. **Zones**  
+14. **Zones**  
    The zones from the centre to the rim, each a full turn of phase, the last one cut by the rim
-23. **Pattern index**  
+15. **Pattern index**  
    Refractive index of the ridges, 1.00 to 2.55 in steps of 0.01, usually above the plate's. The higher, the lower the pattern can be.
-24. **Pitch**  
+16. **Pitch**  
    The width of a cell of the pattern across the face in pixels, one ridge per cell. Well below the wavelength, so the wave sees each cell as a mean index rather than diffracting at it.
-25. **Height**  
+17. **Height**  
    The height of the ridges in front of the plate in pixels. A full turn of phase, which the zones need, takes a height of the wavelength over the pattern index less one; a lower pattern cannot delay enough and its fill saturates.
-26. **Full-turn height**  
+18. **Full-turn height**  
    The pattern height at which a filled cell delays by a whole turn, the wavelength over the pattern index less one; a lower pattern saturates
+
+## Multi-slit
+
+![properties-multi-slit](properties-multi-slit.svg)
+
+A multi-slit: a plate cut through by a row of slits of one width, their centres evenly spaced, centred on the part's position. A new one is a double slit in a plate that absorbs, index 1, the absorption rising over 8 pixels from each face so that the plate reflects little; the plate can also be a mirror or glass. A wave passing it shows the slits' interference pattern.
+
+1. **Description of the kind, opened and closed with Space; one setting for every kind**  
+   Show or hide what this kind of part is
+2. **Name**  
+   Name shown in the project tree and on the canvas.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
+4. **X**  
+   X of the part's centre in canvas pixels.
+5. **Y**  
+   Y of the part's centre in canvas pixels.
+6. **Angle**  
+   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
+7. **Thickness**  
+   The plate's thickness along the axis in pixels.
+8. **Width**  
+   The plate's extent across the axis in pixels. A slit reaching past an edge cuts the plate off there.
+9. **Slits**  
+   Number of slits. Two make a double slit; an odd count keeps the middle slit on the part's position, an even one straddles it.
+10. **Slit width**  
+   Width of each slit across the axis in pixels, at most the spacing less a pixel.
+11. **Slit spacing**  
+   Distance between the centres of neighbouring slits in pixels: the period of the slits, d in d sin θ = m λ.
+
+## Text label
+
+![properties-text-label](properties-text-label.svg)
+
+A text label: a line of text in a font, size and colour of your choice, shown over both pictures and, unless switched off, in exported videos and pictures. It is no optical element: the waves pass it as if it were not there.
+
+1. **Description of the kind, opened and closed with Space; one setting for every kind**  
+   Show or hide what this kind of part is
+2. **Text**  
+   The text shown on the pictures; Enter starts a new line.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
+4. **X**  
+   X of the part's centre in canvas pixels.
+5. **Y**  
+   Y of the part's centre in canvas pixels.
+6. **Angle**  
+   Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
+7. **Font type**  
+   The font family of the text. Where the font is not installed, the program's own font is used.
+8. **Character size**  
+   The size of the characters in canvas pixels, so the text keeps its size relative to the scene in the preview and in an export. The grip at the corner of the text's box changes it with the mouse.
+9. **Font style**  
+   Regular, bold, italic or bold italic.
+10. **Font colour**  
+   The colour of the text, in the preview and in the export alike.
+11. **Effect**  
+   None, a drop shadow behind the text or an outline around its characters, in the effect colour; in the preview and in the export alike.
+12. **Effect colour**  
+   The colour of the drop shadow or the outline.
+
+## Group
+
+![properties-group](properties-group.svg)
+
+A group of a source and a probe.
+
+1. **Name**  
+   The group's name, unique in the project. Its members name it in their Group box.
+2. **Centre x**  
+   X of the group's centre in canvas pixels. Changing it moves every member with it.
+3. **Centre y**  
+   Y of the group's centre in canvas pixels. Changing it moves every member with it.
+4. **Rotation**  
+   The group's rotation in degrees, counter-clockwise on the screen. Changing it turns every member about the centre: the positions, and the parts', beams' and arrays' own angles.
+5. **Re-centre: the centre back at the middle of the members**  
+   Put the centre at the middle of the members' positions
 
 ## Probe
 
@@ -1598,55 +1296,74 @@ A point probe of the field.
 
 1. **Name**  
    Name shown in the project tree and in the graph title.
-2. **Active**  
-   Sample and draw this probe.
+2. **Group**  
+   The group the probe belongs to: it moves and turns with the group. (none) for no group.
 3. **Start after step**  
    Step at which recording starts; 0 records from the first step.
-4. **Detector**  
-   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A detector is a line probe of the integrated intensity.
-5. **Detector sensitivity**  
-   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
-6. **Bin size**  
-   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
-7. **Layer**  
-   Output the probe samples and is drawn on.
-8. **Measurement**  
-   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
-9. **Kind**  
-   A single point, or a line from A to B.
-10. **A x**  
+4. **A x**  
    X of the probe pixel, or of the start of the line, in canvas pixels.
-11. **A y**  
+5. **A y**  
    Y of the probe pixel, or of the start of the line, in canvas pixels.
-12. **B x**  
+6. **B x**  
    X of the end of the line in canvas pixels; line probes only.
-13. **B y**  
+7. **B y**  
    Y of the end of the line in canvas pixels; line probes only.
-14. **Box size**  
+8. **Detector**  
+   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A probabilistic detector is a line probe of the integrated intensity. Or a correlation detector, g(2): the intensities at the line's two ends correlated over a delay, drawn around a delay of 0.
+9. **Detector sensitivity**  
+   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
+10. **Bin size**  
+   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
+11. **Correlate**  
+   What a correlation detector correlates: the two sites' intensities, smooth from the first steps; or photons, detections drawn from the intensities with the sensitivity, whose coincidences build the histogram up over the run as in a Hanbury Brown–Twiss experiment.
+12. **Delay range**  
+   A correlation detector's delays τ, from minus this to plus this many steps: the graph's width. A longer range costs more time every step.
+13. **Delay bin**  
+   Steps of delay per bar of a correlation detector's histogram, at most the delay range: each bar is the correlation averaged over its delays, one bar centred on τ = 0.
+14. **Intensity window**  
+   Steps over which a correlation detector averages the square of the field at each site into its intensity. One period of the source (16 steps at level 100) takes the wave's own oscillation out; a longer window smooths faster fluctuations away, as a slower detector would.
+15. **Layer**  
+   Output the probe samples and is drawn on.
+16. **Measurement**  
+   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
+17. **Kind**  
+   A single point, or a line from A to B.
+
+## Probe graph
+
+![properties-probe-graph](properties-probe-graph.svg)
+
+The Graph and Axes sections of a probe's form, here a point probe's.
+
+1. **Graph**  
+   What the graph shows: the recorded values against the step, or their spectrum, the amplitude of each frequency against the source frequency. Point probes and counting detectors; the recording and the CSV export stay the values over time.
+2. **Time constant**  
+   Steps over which the spectrum is integrated: each sample counts with a weight that falls by a factor e every time constant of age. Short follows changes quickly with broad peaks; long gives sharp peaks that react slowly.
+3. **Maximum frequency**  
+   The upper end of the spectrum's frequency axis, in the units of a source's frequency, so a source at 50 shows its peak at 50. Raise it above 255 to see higher harmonics; the axis stops at the highest frequency the grid can carry.
+4. **Smoothing**  
+   Smooth the curve over this width, in the units of the horizontal axis: pixels along a line, frequency units of a spectrum. 0 for none. Wider gives a calmer curve with broader, lower peaks; the recording and the CSV export are not smoothed.
+5. **Box size**  
    Nominal size of the graph box drawn over the output; a box larger than the canvas is shrunk to fit it, aspect kept.
-15. **Box x**  
+6. **Box x**  
    Left edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-16. **Box y**  
+7. **Box y**  
    Top edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-17. **Box width**  
+8. **Box width**  
    Width of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-18. **Box height**  
+9. **Box height**  
    Height of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-19. **Step axis**  
+10. **Step axis**  
    Sliding window of the last steps, or the whole run; point probes and counting detectors only.
-20. **Window**  
+11. **Window**  
    Width of the sliding step window, in steps.
-21. **Auto-scale steps**  
-   Let the step axis follow the samples recorded so far; point probes and counting detectors only.
-22. **Auto-scale values**  
-   Fit the value axis to the data instead of the fixed minimum and maximum.
-23. **Value axis**  
-   A linear or a logarithmic value axis; intensity probes only, the field is always linear.
-24. **Decades**  
+12. **Value axis**  
+   A linear or a logarithmic value axis; intensity probes and spectra only, the field's values over time are always linear.
+13. **Decades**  
    Decades a logarithmic value axis spans below its top; smaller values, zero included, sit on the bottom line.
-25. **Value minimum**  
+14. **Value minimum**  
    Lower bound of the value axis when it is not auto-scaled.
-26. **Value maximum**  
+15. **Value maximum**  
    Upper bound of the value axis when it is not auto-scaled.
 
 ## Line probe
@@ -1657,56 +1374,38 @@ A line probe of the intensity, logarithmic.
 
 1. **Name**  
    Name shown in the project tree and in the graph title.
-2. **Active**  
-   Sample and draw this probe.
+2. **Group**  
+   The group the probe belongs to: it moves and turns with the group. (none) for no group.
 3. **Start after step**  
    Step at which recording starts; 0 records from the first step.
-4. **Detector**  
-   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A detector is a line probe of the integrated intensity.
-5. **Detector sensitivity**  
-   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
-6. **Bin size**  
-   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
-7. **Layer**  
-   Output the probe samples and is drawn on.
-8. **Measurement**  
-   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
-9. **Kind**  
-   A single point, or a line from A to B.
-10. **A x**  
+4. **A x**  
    X of the probe pixel, or of the start of the line, in canvas pixels.
-11. **A y**  
+5. **A y**  
    Y of the probe pixel, or of the start of the line, in canvas pixels.
-12. **B x**  
+6. **B x**  
    X of the end of the line in canvas pixels; line probes only.
-13. **B y**  
+7. **B y**  
    Y of the end of the line in canvas pixels; line probes only.
-14. **Box size**  
-   Nominal size of the graph box drawn over the output; a box larger than the canvas is shrunk to fit it, aspect kept.
-15. **Box x**  
-   Left edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-16. **Box y**  
-   Top edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-17. **Box width**  
-   Width of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-18. **Box height**  
-   Height of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-19. **Step axis**  
-   Sliding window of the last steps, or the whole run; point probes and counting detectors only.
-20. **Window**  
-   Width of the sliding step window, in steps.
-21. **Auto-scale steps**  
-   Let the step axis follow the samples recorded so far; point probes and counting detectors only.
-22. **Auto-scale values**  
-   Fit the value axis to the data instead of the fixed minimum and maximum.
-23. **Value axis**  
-   A linear or a logarithmic value axis; intensity probes only, the field is always linear.
-24. **Decades**  
-   Decades a logarithmic value axis spans below its top; smaller values, zero included, sit on the bottom line.
-25. **Value minimum**  
-   Lower bound of the value axis when it is not auto-scaled.
-26. **Value maximum**  
-   Upper bound of the value axis when it is not auto-scaled.
+8. **Detector**  
+   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A probabilistic detector is a line probe of the integrated intensity. Or a correlation detector, g(2): the intensities at the line's two ends correlated over a delay, drawn around a delay of 0.
+9. **Detector sensitivity**  
+   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
+10. **Bin size**  
+   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
+11. **Correlate**  
+   What a correlation detector correlates: the two sites' intensities, smooth from the first steps; or photons, detections drawn from the intensities with the sensitivity, whose coincidences build the histogram up over the run as in a Hanbury Brown–Twiss experiment.
+12. **Delay range**  
+   A correlation detector's delays τ, from minus this to plus this many steps: the graph's width. A longer range costs more time every step.
+13. **Delay bin**  
+   Steps of delay per bar of a correlation detector's histogram, at most the delay range: each bar is the correlation averaged over its delays, one bar centred on τ = 0.
+14. **Intensity window**  
+   Steps over which a correlation detector averages the square of the field at each site into its intensity. One period of the source (16 steps at level 100) takes the wave's own oscillation out; a longer window smooths faster fluctuations away, as a slower detector would.
+15. **Layer**  
+   Output the probe samples and is drawn on.
+16. **Measurement**  
+   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
+17. **Kind**  
+   A single point, or a line from A to B.
 
 ## Counting detector
 
@@ -1716,56 +1415,38 @@ A counting detector: the detections of its line, step by step.
 
 1. **Name**  
    Name shown in the project tree and in the graph title.
-2. **Active**  
-   Sample and draw this probe.
+2. **Group**  
+   The group the probe belongs to: it moves and turns with the group. (none) for no group.
 3. **Start after step**  
    Step at which recording starts; 0 records from the first step.
-4. **Detector**  
-   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A detector is a line probe of the integrated intensity.
-5. **Detector sensitivity**  
-   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
-6. **Bin size**  
-   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
-7. **Layer**  
-   Output the probe samples and is drawn on.
-8. **Measurement**  
-   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
-9. **Kind**  
-   A single point, or a line from A to B.
-10. **A x**  
+4. **A x**  
    X of the probe pixel, or of the start of the line, in canvas pixels.
-11. **A y**  
+5. **A y**  
    Y of the probe pixel, or of the start of the line, in canvas pixels.
-12. **B x**  
+6. **B x**  
    X of the end of the line in canvas pixels; line probes only.
-13. **B y**  
+7. **B y**  
    Y of the end of the line in canvas pixels; line probes only.
-14. **Box size**  
-   Nominal size of the graph box drawn over the output; a box larger than the canvas is shrunk to fit it, aspect kept.
-15. **Box x**  
-   Left edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-16. **Box y**  
-   Top edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-17. **Box width**  
-   Width of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-18. **Box height**  
-   Height of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-19. **Step axis**  
-   Sliding window of the last steps, or the whole run; point probes and counting detectors only.
-20. **Window**  
-   Width of the sliding step window, in steps.
-21. **Auto-scale steps**  
-   Let the step axis follow the samples recorded so far; point probes and counting detectors only.
-22. **Auto-scale values**  
-   Fit the value axis to the data instead of the fixed minimum and maximum.
-23. **Value axis**  
-   A linear or a logarithmic value axis; intensity probes only, the field is always linear.
-24. **Decades**  
-   Decades a logarithmic value axis spans below its top; smaller values, zero included, sit on the bottom line.
-25. **Value minimum**  
-   Lower bound of the value axis when it is not auto-scaled.
-26. **Value maximum**  
-   Upper bound of the value axis when it is not auto-scaled.
+8. **Detector**  
+   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A probabilistic detector is a line probe of the integrated intensity. Or a correlation detector, g(2): the intensities at the line's two ends correlated over a delay, drawn around a delay of 0.
+9. **Detector sensitivity**  
+   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
+10. **Bin size**  
+   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
+11. **Correlate**  
+   What a correlation detector correlates: the two sites' intensities, smooth from the first steps; or photons, detections drawn from the intensities with the sensitivity, whose coincidences build the histogram up over the run as in a Hanbury Brown–Twiss experiment.
+12. **Delay range**  
+   A correlation detector's delays τ, from minus this to plus this many steps: the graph's width. A longer range costs more time every step.
+13. **Delay bin**  
+   Steps of delay per bar of a correlation detector's histogram, at most the delay range: each bar is the correlation averaged over its delays, one bar centred on τ = 0.
+14. **Intensity window**  
+   Steps over which a correlation detector averages the square of the field at each site into its intensity. One period of the source (16 steps at level 100) takes the wave's own oscillation out; a longer window smooths faster fluctuations away, as a slower detector would.
+15. **Layer**  
+   Output the probe samples and is drawn on.
+16. **Measurement**  
+   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
+17. **Kind**  
+   A single point, or a line from A to B.
 
 ## Imaging detector
 
@@ -1775,56 +1456,79 @@ An imaging detector: the detections along its line, added up.
 
 1. **Name**  
    Name shown in the project tree and in the graph title.
-2. **Active**  
-   Sample and draw this probe.
+2. **Group**  
+   The group the probe belongs to: it moves and turns with the group. (none) for no group.
 3. **Start after step**  
    Step at which recording starts; 0 records from the first step.
-4. **Detector**  
-   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A detector is a line probe of the integrated intensity.
-5. **Detector sensitivity**  
-   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
-6. **Bin size**  
-   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
-7. **Layer**  
-   Output the probe samples and is drawn on.
-8. **Measurement**  
-   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
-9. **Kind**  
-   A single point, or a line from A to B.
-10. **A x**  
+4. **A x**  
    X of the probe pixel, or of the start of the line, in canvas pixels.
-11. **A y**  
+5. **A y**  
    Y of the probe pixel, or of the start of the line, in canvas pixels.
-12. **B x**  
+6. **B x**  
    X of the end of the line in canvas pixels; line probes only.
-13. **B y**  
+7. **B y**  
    Y of the end of the line in canvas pixels; line probes only.
-14. **Box size**  
-   Nominal size of the graph box drawn over the output; a box larger than the canvas is shrunk to fit it, aspect kept.
-15. **Box x**  
-   Left edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-16. **Box y**  
-   Top edge of the graph box in canvas pixels. A box placed on the probe's point A moves with the probe; dragging it close snaps it on.
-17. **Box width**  
-   Width of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-18. **Box height**  
-   Height of the graph box in canvas pixels; custom box size only. A box larger than the canvas is shrunk to fit it, aspect kept.
-19. **Step axis**  
-   Sliding window of the last steps, or the whole run; point probes and counting detectors only.
-20. **Window**  
-   Width of the sliding step window, in steps.
-21. **Auto-scale steps**  
-   Let the step axis follow the samples recorded so far; point probes and counting detectors only.
-22. **Auto-scale values**  
-   Fit the value axis to the data instead of the fixed minimum and maximum.
-23. **Value axis**  
-   A linear or a logarithmic value axis; intensity probes only, the field is always linear.
-24. **Decades**  
-   Decades a logarithmic value axis spans below its top; smaller values, zero included, sit on the bottom line.
-25. **Value minimum**  
-   Lower bound of the value axis when it is not auto-scaled.
-26. **Value maximum**  
-   Upper bound of the value axis when it is not auto-scaled.
+8. **Detector**  
+   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A probabilistic detector is a line probe of the integrated intensity. Or a correlation detector, g(2): the intensities at the line's two ends correlated over a delay, drawn around a delay of 0.
+9. **Detector sensitivity**  
+   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
+10. **Bin size**  
+   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
+11. **Correlate**  
+   What a correlation detector correlates: the two sites' intensities, smooth from the first steps; or photons, detections drawn from the intensities with the sensitivity, whose coincidences build the histogram up over the run as in a Hanbury Brown–Twiss experiment.
+12. **Delay range**  
+   A correlation detector's delays τ, from minus this to plus this many steps: the graph's width. A longer range costs more time every step.
+13. **Delay bin**  
+   Steps of delay per bar of a correlation detector's histogram, at most the delay range: each bar is the correlation averaged over its delays, one bar centred on τ = 0.
+14. **Intensity window**  
+   Steps over which a correlation detector averages the square of the field at each site into its intensity. One period of the source (16 steps at level 100) takes the wave's own oscillation out; a longer window smooths faster fluctuations away, as a slower detector would.
+15. **Layer**  
+   Output the probe samples and is drawn on.
+16. **Measurement**  
+   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
+17. **Kind**  
+   A single point, or a line from A to B.
+
+## Correlation detector
+
+![properties-correlation-detector](properties-correlation-detector.svg)
+
+A correlation detector, g(2): the intensities at its two ends correlated over a delay.
+
+1. **Name**  
+   Name shown in the project tree and in the graph title.
+2. **Group**  
+   The group the probe belongs to: it moves and turns with the group. (none) for no group.
+3. **Start after step**  
+   Step at which recording starts; 0 records from the first step.
+4. **A x**  
+   X of the probe pixel, or of the start of the line, in canvas pixels.
+5. **A y**  
+   Y of the probe pixel, or of the start of the line, in canvas pixels.
+6. **B x**  
+   X of the end of the line in canvas pixels; line probes only.
+7. **B y**  
+   Y of the end of the line in canvas pixels; line probes only.
+8. **Detector**  
+   A standard probe, or a probabilistic detector: counting, the detections of the whole line step by step over time, as a photomultiplier's pulses; or imaging, the detections at every point of the line added up over the run, as a SPAD array builds an image. A probabilistic detector is a line probe of the integrated intensity. Or a correlation detector, g(2): the intensities at the line's two ends correlated over a delay, drawn around a delay of 0.
+9. **Detector sensitivity**  
+   Expected detections per unit of intensity per step at a point of the line: the detector's quantum efficiency and the scale from intensity to detections in one number. The detections are Poisson-distributed about intensity × sensitivity; 0 detects nothing.
+10. **Bin size**  
+   Pixels of the line per bin of an imaging detector's histogram, 1 to 20: the detections of a bin's pixels are added up, and the graph shows the bin's total across them. Wider bins fill faster and show less detail.
+11. **Correlate**  
+   What a correlation detector correlates: the two sites' intensities, smooth from the first steps; or photons, detections drawn from the intensities with the sensitivity, whose coincidences build the histogram up over the run as in a Hanbury Brown–Twiss experiment.
+12. **Delay range**  
+   A correlation detector's delays τ, from minus this to plus this many steps: the graph's width. A longer range costs more time every step.
+13. **Delay bin**  
+   Steps of delay per bar of a correlation detector's histogram, at most the delay range: each bar is the correlation averaged over its delays, one bar centred on τ = 0.
+14. **Intensity window**  
+   Steps over which a correlation detector averages the square of the field at each site into its intensity. One period of the source (16 steps at level 100) takes the wave's own oscillation out; a longer window smooths faster fluctuations away, as a slower detector would.
+15. **Layer**  
+   Output the probe samples and is drawn on.
+16. **Measurement**  
+   Recorded quantity. The field offers its amplitude only; the intensity layer its value, or the value integrated over the run.
+17. **Kind**  
+   A single point, or a line from A to B.
 
 ## Colour scheme
 
@@ -1857,37 +1561,12 @@ The settings every part shares: the top of every part's form, here the rectangle
    Show or hide what this kind of part is
 2. **Name**  
    Name shown in the project tree and on the canvas.
-3. **Enabled**  
-   Paint the part into the scene; a disabled part has no effect on a run.
+3. **Group**  
+   The group the part belongs to: it moves and turns with the group. (none) for no group.
 4. **X**  
    X of the part's centre in canvas pixels.
 5. **Y**  
    Y of the part's centre in canvas pixels.
 6. **Angle**  
    Rotation about the centre in degrees, counter-clockwise on the screen. 0 points the part's axis to the right.
-
-## Glass and mirror settings
-
-![properties-part-material](properties-part-material.svg)
-
-The glass and mirror settings: the Material section of a shape's form, here the rectangle's.
-
-7. **Mirror**  
-   Make the part a mirror instead of glass. The refractive index, the coating and the absorption are ignored then.
-8. **Refractive index**  
-   Refractive index of the glass, 1.00 to 2.55 in steps of 0.01.
-9. **AR coating**  
-   Thickness in pixels of the anti-reflection band just inside the outline; 0 for none. A quarter-wave layer is λ / (4 √n) pixels thick, λ being the wavelength the source form shows; a graded band is the better the thicker, from a wavelength on.
-10. **Coating profile**  
-   How the index runs through the band: a layer at √n, the quarter-wave idea, or a graded rise from the medium outside to the glass. A graded band reflects less than a layer once it is a wavelength thick or more, at any wavelength; a layer only at the wavelength it is cut for.
-11. **Coat the front**  
-   Put the band on the front: the faces turned toward a source on the left, a lens's first surface. Clear it to leave them bare, as the inner faces of a cavity are.
-12. **Coat the back**  
-   Put the band on the back: the faces turned away from a source on the left, a lens's second surface. Clear it to leave them bare.
-13. **Coat the sides**  
-   Put the band on the sides: the faces that are neither front nor back, a lens's rim, a slab's narrow ends. Clear it to leave them bare.
-14. **Absorption**  
-   How strongly the part absorbs waves, 0 (not at all) to 255, as the scene image's blue channel. It rises from nothing at the outline over the absorption ramp, so a wave enters the part instead of being reflected. A mirror ignores it.
-15. **Absorption ramp**  
-   Depth in pixels over which the absorption rises from nothing at the outline to its full value; the longer, the less of a wave is reflected. A part thinner than twice the ramp reaches its full absorption in its middle.
 

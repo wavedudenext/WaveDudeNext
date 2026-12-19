@@ -47,7 +47,7 @@ public sealed class SourceMarkerPainter
 	private static readonly Brush Halo = Frozen(new SolidColorBrush(Color.FromArgb(191, 0, 0, 0)));
 	private static readonly Brush Disc = Frozen(new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)));
 
-	private readonly (int X, int Y, string Name, (int X, int Y)[]? Elements)[] _sources;
+	private readonly (int X, int Y, string Name, (int X, int Y)[]? Elements, (int AX, int AY, int BX, int BY)? Beam)[] _sources;
 	private readonly int _width;
 	private readonly int _height;
 	private (int Index, int Bgra)[]? _covered;
@@ -58,10 +58,14 @@ public sealed class SourceMarkerPainter
 	public SourceMarkerPainter(Project project, int width, int height)
 	{
 		_sources = [.. project.Sources.Where(source => source.Enabled)
-			.Select(source => (source.X, source.Y, source.Name, source.Array != null ? source.Elements.Select(e => (e.X, e.Y)).ToArray() : null))];
+			.Select(source => (source.X, source.Y, source.Name, source.Array != null ? source.Elements.Select(e => (e.X, e.Y)).ToArray() : null, BeamLine(source)))];
 		_width = width;
 		_height = height;
 	}
+
+	/// <summary>A beam's line of emitters from its first to its last (2026-12-01, as the preview draws it); null for a point or composite source.</summary>
+	private static (int AX, int AY, int BX, int BY)? BeamLine(Source source) =>
+		source.IsBeam && source.Elements.Count > 0 ? (source.Elements[0].X, source.Elements[0].Y, source.Elements[^1].X, source.Elements[^1].Y) : null;
 
 	/// <summary>Whether there is anything to draw.</summary>
 	public bool IsEmpty => _sources.Length == 0;
@@ -91,16 +95,22 @@ public sealed class SourceMarkerPainter
 		using (DrawingContext dc = visual.RenderOpen())
 		{
 			var dotRim = new Pen(Halo, 1.5 * scale);
-			foreach ((int x, int y, string _, (int X, int Y)[]? elements) in _sources)
+			foreach ((int x, int y, string _, (int X, int Y)[]? elements, (int AX, int AY, int BX, int BY)? beam) in _sources)
 			{
 				foreach ((int ex, int ey) in elements ?? [])
 				{
 					dc.DrawEllipse(Brushes.White, dotRim, Centre(ex, ey), 2.5 * scale, 2.5 * scale);
 				}
+				// a beam's line of emitters, as the preview draws it (2026-12-01): white over a dark halo
+				if (beam is { } line)
+				{
+					dc.DrawLine(new Pen(Halo, 3.5 * scale), Centre(line.AX, line.AY), Centre(line.BX, line.BY));
+					dc.DrawLine(new Pen(Brushes.White, 1.5 * scale), Centre(line.AX, line.AY), Centre(line.BX, line.BY));
+				}
 			}
 			var haloPen = new Pen(Halo, (1.5 + 2.0) * scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
 			var whitePen = new Pen(Brushes.White, 1.5 * scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-			foreach ((int x, int y, string name, (int X, int Y)[]? elements) in _sources)
+			foreach ((int x, int y, string name, (int X, int Y)[]? elements, (int AX, int AY, int BX, int BY)? beam) in _sources)
 			{
 				Point centre = Centre(x, y);
 				// the glyph's 20 × 20 box centred on the source, at the export's scale
@@ -119,7 +129,8 @@ public sealed class SourceMarkerPainter
 				}
 				var label = new FormattedText(name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelTypeface, PreviewLabelSize * scale, Brushes.White, 1.0);
 				double offset = 13 * scale;
-				bool below = elements != null;
+				// below a composite source or a beam, whose rotation handle sits beside it in the preview
+				bool below = elements != null || beam != null;
 				double lx = below ? Math.Clamp(centre.X - label.Width / 2, 0, Math.Max(0, _width - label.Width)) : Math.Min(centre.X + offset, Math.Max(0, _width - label.Width));
 				double ly = below ? Math.Min(centre.Y + offset, Math.Max(0, _height - label.Height)) : Math.Clamp(centre.Y - label.Height / 2, 0, Math.Max(0, _height - label.Height));
 				var origin = new Point(lx, ly);

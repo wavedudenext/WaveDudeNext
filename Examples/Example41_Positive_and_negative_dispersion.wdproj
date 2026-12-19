@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1116737620">
+	<Description>Two overlapping sources create a spectrally broad pulse that enters a normally dispersive medium. You can see the pulse widen in this area. The second area is anomalously dispersive and sharpens the pulses again but diminishes the intensity quite a bit.</Description>
+	<Scene Width="2500" Height="600" />
+	<Simulation Steps="5000" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="10" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="7.6" />
+	</Display>
+	<Source Name="Source f=100" X="82" Y="284" Amplitude="58.8" Mode="Pulsed" PulseWidth="5" Kind="GaussianBeam" />
+	<Source Name="Source f=120" X="76" Y="283" Frequency="120" Mode="Pulsed" PulseWidth="6" OffWidth="12" Kind="GaussianBeam" />
+	<Lens Name="Collimating lens" X="339" Y="284" Coating="3" RefractiveIndex="1.7" Diameter="300" R1="500" R2="-500" Thickness="60" />
+	<Rectangle Name="Normal dispersive medium (glass)" X="746" Y="288" Coating="4" BackCoated="false" Dispersive="true" DispersionCoefficient="0.0792" Length="744" Width="340" />
+	<Rectangle Name="Anomalous dispersive medium" X="1508" Y="295" Coating="4" FrontCoated="false" RefractiveIndex="1.51" Dispersive="true" ReferenceLevel="130" DispersionCoefficient="-0.1" LineWidth="31" Length="776" Width="370" />
+	<Probe Name="Pulse width vs position normal dispersion" Layer="Intensity" Measurement="Value" Kind="Line" AX="378" AY="285" BX="1126" BY="286" BoxSize="Custom" BoxX="1911" BoxY="15" BoxWidth="582" BoxHeight="279" />
+	<Probe Name="Pulse width vs position anomalous dispersion" Layer="Intensity" Measurement="Value" Kind="Line" AX="1179" AY="293" BX="1866" BY="292" BoxSize="Custom" BoxX="1910" BoxY="305" BoxWidth="580" BoxHeight="278" />
+	<Probe Name="Spectrum after dispersion" Graph="Spectrum" AverageSpectrum="true" Smoothing="7" AX="1913" AY="299" BoxSize="Custom" BoxX="1932" BoxY="108" BoxWidth="524" BoxHeight="381" />
+</Project>

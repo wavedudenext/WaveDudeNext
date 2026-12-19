@@ -37,6 +37,10 @@ namespace WaveDudeNext.Probes;
 /// <param name="Detector">Standard, or a probabilistic detector (2026-11-07): the engine then integrates the intensity along the line and <see cref="ProbeCollector"/> turns it into detections.</param>
 /// <param name="Sensitivity">A detector's expected detections per unit of intensity per step at a point of the line.</param>
 /// <param name="BinSize">An imaging detector's bin in pixels along the line (2026-11-08).</param>
+/// <param name="CorrelationRange">A correlation detector's delays, ± this many steps (2026-12-01).</param>
+/// <param name="CorrelationBin">A correlation detector's delays per histogram bar.</param>
+/// <param name="IntensityWindow">A correlation detector's steps of the field's square averaged into each site's intensity.</param>
+/// <param name="CorrelationMode">What a correlation detector correlates: the intensities, or detections drawn from them with the <paramref name="Sensitivity"/>.</param>
 public sealed record ProbeSpec(
 	string Name,
 	ProbeKind Kind,
@@ -49,9 +53,14 @@ public sealed record ProbeSpec(
 	Probe? Origin = null,
 	ProbeDetector Detector = ProbeDetector.Standard,
 	double Sensitivity = Probe.DefaultSensitivity,
-	int BinSize = Probe.DefaultBinSize)
+	int BinSize = Probe.DefaultBinSize,
+	int CorrelationRange = Probe.DefaultCorrelationRange,
+	int CorrelationBin = Probe.DefaultCorrelationBin,
+	int IntensityWindow = Probe.DefaultIntensityWindow,
+	CorrelationMode CorrelationMode = CorrelationMode.Intensity)
 {
 	/// <summary>The spec of a model probe, remembering the probe as its <see cref="Origin"/>.</summary>
 	public static ProbeSpec From(Probe probe) =>
-		new(probe.Name, probe.Kind, probe.Measurement, probe.AX, probe.AY, probe.BX, probe.BY, probe.StartAfter, probe, probe.Detector, probe.Sensitivity, probe.BinSize);
+		new(probe.Name, probe.Kind, probe.Measurement, probe.AX, probe.AY, probe.BX, probe.BY, probe.StartAfter, probe, probe.Detector, probe.Sensitivity, probe.BinSize,
+			probe.CorrelationRange, probe.CorrelationBin, probe.IntensityWindow, probe.CorrelationMode);
 }

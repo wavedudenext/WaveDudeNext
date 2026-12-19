@@ -109,7 +109,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		     shared, so every menu that lists them gets its own entries (added to its items by ProjectTree.MenuEntries) -->
 		<x:Array x:Key="PartMenuEntries" x:Shared="False" Type="{x:Type FrameworkElement}">
 			<!-- each entry's tooltip is the kind's description (2026-10-29, the user's choice), the Kind.<Type> string a part's form shows too -->
-			<MenuItem Header="{DynamicResource MenuAddLens}" ToolTip="{DynamicResource Kind.LensPart}" controls:MenuIcon.Drawing="Lens" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:LensPart}" AutomationProperties.AutomationId="AddPart:Lens" />
+			<!-- a lens and a mirror, both a LensPart, each with starting values of its own (2026-12-02, Jeroen's request) -->
+			<MenuItem Header="{DynamicResource MenuAddLens}" ToolTip="{DynamicResource Kind.LensPart}" controls:MenuIcon.Drawing="LensConvexConvex" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:LensPart}" AutomationProperties.AutomationId="AddPart:Lens" />
+			<MenuItem Header="{DynamicResource MenuAddMirror}" ToolTip="{DynamicResource Kind.LensPart}" controls:MenuIcon.Drawing="LensConcaveFlat" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.Mirror}" AutomationProperties.AutomationId="AddPart:Mirror" />
 			<MenuItem Header="{DynamicResource MenuAddFresnelLens}" ToolTip="{DynamicResource Kind.FresnelLensPart}" controls:MenuIcon.Drawing="FresnelLens" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:FresnelLensPart}" AutomationProperties.AutomationId="AddPart:FresnelLens" />
 			<MenuItem Header="{DynamicResource MenuAddFiber}" ToolTip="{DynamicResource Kind.FiberPart}" controls:MenuIcon.Drawing="Fiber" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:FiberPart}" AutomationProperties.AutomationId="AddPart:Fiber" />
 			<MenuItem Header="{DynamicResource MenuAddBraggReflector}" ToolTip="{DynamicResource Kind.BraggReflectorPart}" controls:MenuIcon.Drawing="BraggReflector" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:BraggReflectorPart}" AutomationProperties.AutomationId="AddPart:BraggReflector" />
@@ -117,10 +119,18 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			<MenuItem Header="{DynamicResource MenuAddZonePlate}" ToolTip="{DynamicResource Kind.ZonePlatePart}" controls:MenuIcon.Drawing="ZonePlate" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:ZonePlatePart}" AutomationProperties.AutomationId="AddPart:ZonePlate" />
 			<MenuItem Header="{DynamicResource MenuAddDiffuser}" ToolTip="{DynamicResource Kind.DiffuserPart}" controls:MenuIcon.Drawing="Diffuser" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:DiffuserPart}" AutomationProperties.AutomationId="AddPart:Diffuser" />
 			<MenuItem Header="{DynamicResource MenuAddInterferenceFilter}" ToolTip="{DynamicResource Kind.InterferenceFilterPart}" controls:MenuIcon.Drawing="InterferenceFilter" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:InterferenceFilterPart}" AutomationProperties.AutomationId="AddPart:InterferenceFilter" />
+			<!-- a line of text over the pictures and in the export (2026-12-11, Jeroen's design), no optical element -->
+			<MenuItem Header="{DynamicResource MenuAddTextLabel}" ToolTip="{DynamicResource Kind.TextLabelPart}" controls:MenuIcon.Drawing="TextLabel" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:TextLabelPart}" AutomationProperties.AutomationId="AddPart:TextLabel" />
+			<!-- a rectangle with a material set (2026-12-03, Jeroen's request): the entry's PartPreset is the parameter, a rectangle's description its tooltip -->
+			<MenuItem Header="{DynamicResource MenuAddGainMedium}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="GainMedium" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.GainMedium}" AutomationProperties.AutomationId="AddPart:GainMedium" />
+			<MenuItem Header="{DynamicResource MenuAddNonlinearMaterial}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="NonlinearMaterial" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.NonlinearMaterial}" AutomationProperties.AutomationId="AddPart:NonlinearMaterial" />
+			<MenuItem Header="{DynamicResource MenuAddFluorescent}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="Fluorescent" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.Fluorescent}" AutomationProperties.AutomationId="AddPart:Fluorescent" />
+			<MenuItem Header="{DynamicResource MenuAddSaturableAbsorber}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="SaturableAbsorber" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Static model:PartPreset.SaturableAbsorber}" AutomationProperties.AutomationId="AddPart:SaturableAbsorber" />
 			<!-- diffraction gratings, a submenu among the optics (2026-11-07, the user's request): the simple 2D grating -->
 			<MenuItem Header="{DynamicResource MenuAddDiffractionGratings}" controls:MenuIcon.Drawing="DiffractionGratings" AutomationProperties.AutomationId="AddPart:DiffractionGratings">
 				<MenuItem Header="{DynamicResource MenuAddSimpleGrating}" ToolTip="{DynamicResource Kind.SimpleGratingPart}" controls:MenuIcon.Drawing="SimpleGrating" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:SimpleGratingPart}" AutomationProperties.AutomationId="AddPart:SimpleGrating" />
 				<MenuItem Header="{DynamicResource MenuAddFacettedGrating}" ToolTip="{DynamicResource Kind.FacettedGratingPart}" controls:MenuIcon.Drawing="FacettedGrating" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:FacettedGratingPart}" AutomationProperties.AutomationId="AddPart:FacettedGrating" />
+				<MenuItem Header="{DynamicResource MenuAddMultiSlit}" ToolTip="{DynamicResource Kind.MultiSlitPart}" controls:MenuIcon.Drawing="MultiSlit" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:MultiSlitPart}" AutomationProperties.AutomationId="AddPart:MultiSlit" />
 			</MenuItem>
 			<!-- meta surfaces, a submenu among the optics (2026-11-08, the user's request): the meta lens -->
 			<MenuItem Header="{DynamicResource MenuAddMetaSurfaces}" controls:MenuIcon.Drawing="MetaSurfaces" AutomationProperties.AutomationId="AddPart:MetaSurfaces">
@@ -129,11 +139,14 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				<MenuItem Header="{DynamicResource MenuAddMetaAxicon}" ToolTip="{DynamicResource Kind.MetaAxiconPart}" controls:MenuIcon.Drawing="MetaAxicon" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:MetaAxiconPart}" AutomationProperties.AutomationId="AddPart:MetaAxicon" />
 			</MenuItem>
 			<Separator />
-			<MenuItem Header="{DynamicResource MenuAddPolygon}" ToolTip="{DynamicResource Kind.PolygonPart}" controls:MenuIcon.Drawing="Polygon" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:PolygonPart}" AutomationProperties.AutomationId="AddPart:Polygon" />
-			<MenuItem Header="{DynamicResource MenuAddRectangle}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="Rectangle" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:RectanglePart}" AutomationProperties.AutomationId="AddPart:Rectangle" />
-			<MenuItem Header="{DynamicResource MenuAddEllipse}" ToolTip="{DynamicResource Kind.EllipsePart}" controls:MenuIcon.Drawing="Ellipse" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:EllipsePart}" AutomationProperties.AutomationId="AddPart:Ellipse" />
-			<MenuItem Header="{DynamicResource MenuAddTriangle}" ToolTip="{DynamicResource Kind.TrianglePart}" controls:MenuIcon.Drawing="Triangle" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:TrianglePart}" AutomationProperties.AutomationId="AddPart:Triangle" />
-			<MenuItem Header="{DynamicResource MenuAddOutline}" ToolTip="{DynamicResource Kind.OutlinePart}" controls:MenuIcon.Drawing="Outline" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:OutlinePart}" AutomationProperties.AutomationId="AddPart:Outline" />
+			<!-- the plain shapes, a submenu of their own (2026-12-01, Jeroen's request) -->
+			<MenuItem Header="{DynamicResource MenuAddGeometricShapes}" controls:MenuIcon.Drawing="Polygon" AutomationProperties.AutomationId="AddPart:GeometricShapes">
+				<MenuItem Header="{DynamicResource MenuAddPolygon}" ToolTip="{DynamicResource Kind.PolygonPart}" controls:MenuIcon.Drawing="Polygon" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:PolygonPart}" AutomationProperties.AutomationId="AddPart:Polygon" />
+				<MenuItem Header="{DynamicResource MenuAddRectangle}" ToolTip="{DynamicResource Kind.RectanglePart}" controls:MenuIcon.Drawing="Rectangle" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:RectanglePart}" AutomationProperties.AutomationId="AddPart:Rectangle" />
+				<MenuItem Header="{DynamicResource MenuAddEllipse}" ToolTip="{DynamicResource Kind.EllipsePart}" controls:MenuIcon.Drawing="Ellipse" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:EllipsePart}" AutomationProperties.AutomationId="AddPart:Ellipse" />
+				<MenuItem Header="{DynamicResource MenuAddTriangle}" ToolTip="{DynamicResource Kind.TrianglePart}" controls:MenuIcon.Drawing="Triangle" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:TrianglePart}" AutomationProperties.AutomationId="AddPart:Triangle" />
+				<MenuItem Header="{DynamicResource MenuAddOutline}" ToolTip="{DynamicResource Kind.OutlinePart}" controls:MenuIcon.Drawing="Outline" Command="{x:Static commands:ProjectCommands.AddPart}" CommandParameter="{x:Type model:OutlinePart}" AutomationProperties.AutomationId="AddPart:Outline" />
+			</MenuItem>
 			<Separator />
 			<!-- optical logic: one entry per gate (2026-10-21 and 22, the user's requests: XOR, then AND and OR) -->
 			<MenuItem Header="{DynamicResource MenuAddOpticalLogic}" controls:MenuIcon.Drawing="OpticalLogic" AutomationProperties.AutomationId="AddPart:OpticalLogic">
@@ -145,11 +158,22 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<!-- the probe entries (2026-11-07, the user's request): a standard probe, and the probabilistic detectors in a submenu;
 		     each entry adds its kind, the detector as the parameter, its tooltip the kind's description. Not shared, as the parts' -->
 		<x:Array x:Key="ProbeMenuEntries" x:Shared="False" Type="{x:Type FrameworkElement}">
-			<MenuItem Header="{DynamicResource MenuAddStandardProbe}" ToolTip="{DynamicResource Detector.Standard}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbeDetector.Standard}" AutomationProperties.AutomationId="AddProbe:Standard" />
+			<!-- the standard probes, a submenu of what each measures (2026-12-01, Jeroen's request): the entry's ProbePreset is the parameter -->
+			<MenuItem Header="{DynamicResource MenuAddStandardProbe}" ToolTip="{DynamicResource Detector.Standard}" controls:MenuIcon.Drawing="Probe" AutomationProperties.AutomationId="AddProbe:Standard">
+				<MenuItem Header="{DynamicResource MenuAddProbeFieldPoint}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.FieldPoint}" AutomationProperties.AutomationId="AddProbe:FieldPoint" />
+				<MenuItem Header="{DynamicResource MenuAddProbeFieldPointSpectrum}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.FieldPointSpectrum}" AutomationProperties.AutomationId="AddProbe:FieldPointSpectrum" />
+				<MenuItem Header="{DynamicResource MenuAddProbeFieldLine}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.FieldLine}" AutomationProperties.AutomationId="AddProbe:FieldLine" />
+				<MenuItem Header="{DynamicResource MenuAddProbeIntensityPoint}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.IntensityPoint}" AutomationProperties.AutomationId="AddProbe:IntensityPoint" />
+				<MenuItem Header="{DynamicResource MenuAddProbeIntensityLine}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.IntensityLine}" AutomationProperties.AutomationId="AddProbe:IntensityLine" />
+				<MenuItem Header="{DynamicResource MenuAddProbeIntegratedPoint}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.IntegratedPoint}" AutomationProperties.AutomationId="AddProbe:IntegratedPoint" />
+				<MenuItem Header="{DynamicResource MenuAddProbeIntegratedLine}" controls:MenuIcon.Drawing="Probe" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbePreset.IntegratedLine}" AutomationProperties.AutomationId="AddProbe:IntegratedLine" />
+			</MenuItem>
 			<MenuItem Header="{DynamicResource MenuAddProbabilistic}" controls:MenuIcon.Drawing="CountingDetector" AutomationProperties.AutomationId="AddProbe:Probabilistic">
 				<MenuItem Header="{DynamicResource MenuAddCountingDetector}" ToolTip="{DynamicResource Detector.Counting}" controls:MenuIcon.Drawing="CountingDetector" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbeDetector.Counting}" AutomationProperties.AutomationId="AddProbe:Counting" />
 				<MenuItem Header="{DynamicResource MenuAddImagingDetector}" ToolTip="{DynamicResource Detector.Imaging}" controls:MenuIcon.Drawing="ImagingDetector" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbeDetector.Imaging}" AutomationProperties.AutomationId="AddProbe:Imaging" />
 			</MenuItem>
+			<!-- the g(2) correlation detector (2026-12-01, Jeroen's request), not probabilistic: two sites' intensities correlated -->
+			<MenuItem Header="{DynamicResource MenuAddCorrelationDetector}" ToolTip="{DynamicResource Detector.Correlation}" controls:MenuIcon.Drawing="CorrelationDetector" Command="{x:Static commands:ProjectCommands.AddProbe}" CommandParameter="{x:Static model:ProbeDetector.Correlation}" AutomationProperties.AutomationId="AddProbe:Correlation" />
 		</x:Array>
 		<!-- the menu of probe kinds: the "+ Probe" button and the Probes folder's plus open it (AddProbe without a parameter opens
 		     the invoking element's context menu), as the parts' menu below -->
@@ -255,6 +279,14 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 								<Separator />
 								<MenuItem Header="{DynamicResource MenuProjectToggleSelected}" controls:MenuIcon.Drawing="ToggleSelected" Command="{x:Static commands:ProjectCommands.ToggleSelected}" InputGestureText="Ins" AutomationProperties.AutomationId="ContextToggleSelected" />
 								<MenuItem Header="{DynamicResource MenuProjectSelectAll}" Command="{x:Static commands:ProjectCommands.SelectAll}" InputGestureText="Ctrl+A" AutomationProperties.AutomationId="ContextSelectAll" controls:MenuIcon.Drawing="SelectAll" />
+								<!-- the selection's group (2026-12-08): a new one, one of the project's (put in as the submenu opens), or none -->
+								<MenuItem Header="{DynamicResource MenuGroup}" controls:MenuIcon.Drawing="Group" controls:GroupMenu.Fill="True" AutomationProperties.AutomationId="ContextGroup">
+									<MenuItem Header="{DynamicResource MenuNewGroup}" Command="{x:Static commands:ProjectCommands.NewGroup}" AutomationProperties.AutomationId="ContextNewGroup" />
+									<Separator />
+									<MenuItem Header="{DynamicResource MenuNoGroup}" Command="{x:Static commands:ProjectCommands.LeaveGroup}" AutomationProperties.AutomationId="ContextNoGroup" />
+									<Separator />
+									<MenuItem Header="{DynamicResource MenuEditInGroup}" Command="{x:Static commands:ProjectCommands.EditInGroup}" AutomationProperties.AutomationId="ContextEditInGroup" />
+								</MenuItem>
 								<Separator />
 								<MenuItem Header="{DynamicResource MenuProjectToggleEnabled}" Command="{x:Static commands:ProjectCommands.ToggleEnabled}" InputGestureText="Space" controls:MenuIcon.Drawing="ToggleEnabled" />
 								<MenuItem Header="{DynamicResource MenuProjectDuplicate}" Command="{x:Static commands:ProjectCommands.Duplicate}" InputGestureText="Ctrl+D" controls:MenuIcon.Drawing="Duplicate" />
@@ -288,13 +320,14 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				<!-- one template per model type; children come from the bound properties, lists become folders -->
 				<HierarchicalDataTemplate DataType="{x:Type model:Project}">
 					<HierarchicalDataTemplate.ItemsSource>
-						<MultiBinding Converter="{StaticResource NamedCollections}" ConverterParameter=",,,TreeSources,TreeParts,TreeProbes,TreeColorSchemes">
+						<MultiBinding Converter="{StaticResource NamedCollections}" ConverterParameter=",,,TreeSources,TreeParts,TreeProbes,TreeGroups,TreeColorSchemes">
 							<Binding Path="Scene" />
 							<Binding Path="Simulation" />
 							<Binding Path="Display" />
 							<Binding Path="Sources" />
 							<Binding Path="Parts" />
 							<Binding Path="Probes" />
+							<Binding Path="Groups" />
 							<Binding Path="ColorSchemes" />
 						</MultiBinding>
 					</HierarchicalDataTemplate.ItemsSource>
@@ -354,6 +387,9 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 										</DataTrigger>
 										<DataTrigger Binding="{Binding Key}" Value="TreeProbes">
 											<Setter Property="Drawing" Value="Probe" />
+										</DataTrigger>
+										<DataTrigger Binding="{Binding Key}" Value="TreeGroups">
+											<Setter Property="Drawing" Value="Group" />
 										</DataTrigger>
 										<DataTrigger Binding="{Binding Key}" Value="TreeColorSchemes">
 											<Setter Property="Drawing" Value="ColorSchemes" />
@@ -420,6 +456,23 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 								</DataTemplate>
 							</ContentControl.Resources>
 						</ContentControl>
+						<!-- the name, a text label's text (2026-12-11) -->
+						<TextBlock Text="{Binding Caption}" VerticalAlignment="Center" />
+					</DockPanel>
+				</DataTemplate>
+				<!-- a group (2026-12-08): its members' on/off (a dash when they differ), the name, move and remove -->
+				<DataTemplate DataType="{x:Type model:ItemGroup}">
+					<DockPanel Style="{StaticResource DisabledRow}">
+						<Button DockPanel.Dock="Right" Style="{StaticResource GlyphButton}" Content="{StaticResource MinusGeometry}"
+						        ToolTip="{DynamicResource TipRemove}" AutomationProperties.Name="{DynamicResource TipRemove}" Command="{x:Static commands:ProjectCommands.Remove}" CommandParameter="{Binding}" />
+						<Button DockPanel.Dock="Right" Style="{StaticResource GlyphButton}" Content="{StaticResource RowDownGeometry}"
+						        ToolTip="{DynamicResource TipMoveDown}" AutomationProperties.Name="{DynamicResource TipMoveDown}" Command="{x:Static commands:ProjectCommands.MoveDown}" CommandParameter="{Binding}" />
+						<Button DockPanel.Dock="Right" Style="{StaticResource GlyphButton}" Content="{StaticResource RowUpGeometry}"
+						        ToolTip="{DynamicResource TipMoveUp}" AutomationProperties.Name="{DynamicResource TipMoveUp}" Command="{x:Static commands:ProjectCommands.MoveUp}" CommandParameter="{Binding}" />
+						<CheckBox DockPanel.Dock="Left" Focusable="False" IsTabStop="False" MinHeight="0" Margin="0,0,4,0" VerticalAlignment="Center"
+						          IsChecked="{Binding Enabled}" ToolTip="{DynamicResource TipGroupEnabled}"
+						          AutomationProperties.Name="{DynamicResource TipGroupEnabled}" AutomationProperties.AutomationId="{Binding Name, StringFormat='Enabled:{0}'}" />
+						<controls:IconView DockPanel.Dock="Left" Drawing="Group" Margin="0,0,4,0" VerticalAlignment="Center" />
 						<TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
 					</DockPanel>
 				</DataTemplate>

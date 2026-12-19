@@ -32,7 +32,7 @@ namespace WaveDudeNext.Model;
 /// convention). Refractive indices run from 1.00 to 2.55 in steps of 0.01 (red = index × 100). The class is the kind,
 /// chosen when the part is added (<see cref="Project.AddPart(Type)"/>) and never changed.
 /// </summary>
-public abstract class OpticalPart : ObservableObject, IMovable, INamed
+public abstract class OpticalPart : ObservableObject, IGroupMember
 {
 	/// <summary>Smallest refractive index a part can have.</summary>
 	public const double MinIndex = 1.0;
@@ -49,6 +49,7 @@ public abstract class OpticalPart : ObservableObject, IMovable, INamed
 
 	private string _name = "";
 	private bool _enabled = true;
+	private string _group = "";
 	private int _x;
 	private int _y;
 	private double _angle;
@@ -60,8 +61,27 @@ public abstract class OpticalPart : ObservableObject, IMovable, INamed
 	public string Name
 	{
 		get => _name;
-		set => SetProperty(ref _name, value);
+		set
+		{
+			if (SetProperty(ref _name, value))
+			{
+				OnPropertyChanged(nameof(Caption));
+			}
+		}
 	}
+
+	/// <summary>What the tree and the handles' tips show for the part: its name, a text label's text (2026-12-11).</summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public virtual string Caption => Name;
+
+	/// <summary>
+	/// Whether the part is painted into the scene pixels: true for every optical part, false for a
+	/// <see cref="TextLabelPart"/>, which is drawn over the pictures alone and changes nothing a run computes.
+	/// </summary>
+	[XmlIgnore]
+	[Browsable(false)]
+	public virtual bool IsPainted => true;
 
 	/// <summary>Whether the part is painted into the scene; a disabled part has no effect on a run.</summary>
 	[XmlAttribute]
@@ -72,6 +92,17 @@ public abstract class OpticalPart : ObservableObject, IMovable, INamed
 	{
 		get => _enabled;
 		set => SetProperty(ref _enabled, value);
+	}
+
+	/// <summary>The name of the <see cref="ItemGroup"/> the part belongs to, "" for none (2026-12-08); omitted from the file when empty.</summary>
+	[XmlAttribute]
+	[DefaultValue("")]
+	[Category("General")]
+	[Description("The group the part belongs to, which moves and turns it with the group's other members.")]
+	public string Group
+	{
+		get => _group;
+		set => SetProperty(ref _group, value ?? "");
 	}
 
 	/// <summary>X of the part's centre in canvas pixels.</summary>
@@ -138,6 +169,12 @@ public abstract class OpticalPart : ObservableObject, IMovable, INamed
 	[XmlIgnore]
 	[Browsable(false)]
 	public virtual bool OutlineClosed => true;
+
+	/// <summary>
+	/// The outline for drawing as separate figures, each like <see cref="Outline"/>: one figure by default, several for a
+	/// part made of pieces that do not touch (a multi-slit's bars). UI thread.
+	/// </summary>
+	public virtual (double X, double Y)[][] OutlineFigures() => [Outline()];
 
 	/// <summary>Maps a point of the part frame to canvas coordinates: the centre at (X, Y), the frame turned by the angle (counter-clockwise on the screen).</summary>
 	public (double X, double Y) ToCanvas(double x, double y)

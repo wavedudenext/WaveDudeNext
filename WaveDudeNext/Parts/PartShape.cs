@@ -132,6 +132,7 @@ public abstract class PartShape
 			InterferenceFilterPart filter => new FilterPlateShape(filter),
 			MetaSurfacePart lens => new FilterPlateShape(lens),
 			SimpleGratingPart grating => new GratingShape(grating),
+			MultiSlitPart slit => slit.Bars() is { Length: > 0 } bars ? new MultiSlitShape(slit, bars) : null,
 			ShapePart shape => shape.Vertices().Length < 3 ? null : new VertexShape(shape),
 			FiberPart fiber => FiberPart.Flatten(fiber.Nodes) is { Length: >= 2 } path ? new FiberShape(fiber, path) : null,
 			BraggReflectorPart bragg => new BraggShape(bragg),
@@ -407,6 +408,8 @@ public abstract class PartShape
 		private readonly double _extent;
 		private readonly int _zones;
 		private readonly ZoneDivision _division;
+		private readonly double _conic1;
+		private readonly double _conic2;
 
 		public LensShape(LensPart lens) : base(lens)
 		{
@@ -416,14 +419,17 @@ public abstract class PartShape
 			// a Fresnel lens's zones (1 for the plain lens) and their division: the fit and the reach reckon with the deepest zone's sag
 			_zones = Math.Max(1, lens.ZoneCount);
 			_division = lens.ZoneDivision;
-			(_r1, _r2) = LensPart.FitRadii(lens.Diameter, lens.Thickness, lens.R1, lens.R2, _zones, _division);
+			// each surface's conic constant (2026-12-02): 0 the circles as before
+			_conic1 = lens.ConicOf(1);
+			_conic2 = lens.ConicOf(2);
+			(_r1, _r2) = LensPart.FitRadii(lens.Diameter, lens.Thickness, lens.R1, lens.R2, _zones, _division, _conic1, _conic2);
 			_index = GuardIndex(lens.RefractiveIndex);
 			IsMirror = lens.Mirror;
 			Coating = lens.Mirror ? 0 : GuardCoating(lens.Coating);
 			Absorption = lens.Mirror ? 0 : GuardAbsorption(lens.Absorption);
 			AbsorptionRamp = GuardAbsorptionRamp(lens.AbsorptionRamp);
 			// the surfaces stay within the vertex and its sag at the lens edge, convex or concave
-			double reach = _vertex2 + Math.Max(Sag(_r1), Sag(_r2));
+			double reach = _vertex2 + Math.Max(Sag(_r1, _conic1), Sag(_r2, _conic2));
 			_extent = Math.Sqrt(reach * reach + _half * _half);
 		}
 
@@ -434,18 +440,18 @@ public abstract class PartShape
 		protected override double Extent => _extent;
 		protected override double BodyIndex(double x, double y) => _index;
 
-		/// <summary>How far a surface of radius <paramref name="radius"/> bows out beyond its own start at the lens edge: the outer zone's sag.</summary>
-		private double Sag(double radius) => LensPart.ZoneSag(radius, _half, _zones, _division);
+		/// <summary>How far a surface of radius <paramref name="radius"/> and conic constant <paramref name="conic"/> bows out beyond its own start at the lens edge: the outer zone's sag.</summary>
+		private double Sag(double radius, double conic) => LensPart.ZoneSag(radius, _half, _zones, _division, conic);
 
 		/// <summary>The least of: inside the first surface, inside the second, within the half-diameter.</summary>
 		protected override double Depth(double x, double y) =>
-			Math.Min(Math.Min(ZonedDepth(x, y, _vertex1, _r1, -1), ZonedDepth(x, y, _vertex2, _r2, +1)), _half - Math.Abs(y));
+			Math.Min(Math.Min(ZonedDepth(x, y, _vertex1, _r1, -1, _conic1), ZonedDepth(x, y, _vertex2, _r2, +1, _conic2)), _half - Math.Abs(y));
 
 		/// <summary>The nearest of the three: the first surface (its steps included) is the front, the second the back, the rim the sides.</summary>
 		protected override Face FaceAt(double x, double y)
 		{
-			double first = ZonedDepth(x, y, _vertex1, _r1, -1);
-			double second = ZonedDepth(x, y, _vertex2, _r2, +1);
+			double first = ZonedDepth(x, y, _vertex1, _r1, -1, _conic1);
+			double second = ZonedDepth(x, y, _vertex2, _r2, +1, _conic2);
 			double rim = _half - Math.Abs(y);
 			return first <= second && first <= rim ? Face.Front : second <= rim ? Face.Back : Face.Sides;
 		}
@@ -460,17 +466,17 @@ public abstract class PartShape
 		/// reach into the lens. The sign is exact everywhere, the distance inside the glass; the plain lens (one zone)
 		/// takes the unmoved circle.
 		/// </summary>
-		private double ZonedDepth(double x, double y, double vertex, double radius, int side)
+		private double ZonedDepth(double x, double y, double vertex, double radius, int side, double conic)
 		{
 			if (_zones == 1 || radius == 0.0)
 			{
-				return SurfaceDepth(x, y, vertex, radius, side);
+				return SurfaceDepth(x, y, vertex, radius, side, conic);
 			}
 			double across = Math.Abs(y);
-			int zone = LensPart.ZoneIndex(radius, _half, _zones, _division, across);
-			double inner = LensPart.ZoneBound(radius, _half, _zones, _division, zone);
-			double shift = LensPart.SurfaceSag(radius, inner);
-			double depth = SurfaceDepth(x, y, vertex - shift, radius, side);
+			int zone = LensPart.ZoneIndex(radius, _half, _zones, _division, across, conic);
+			double inner = LensPart.ZoneBound(radius, _half, _zones, _division, zone, conic);
+			double shift = LensPart.SurfaceSag(radius, inner, conic);
+			double depth = SurfaceDepth(x, y, vertex - shift, radius, side, conic);
 			// the point's place along the axis from the vertex plane, positive into the lens
 			double into = (x - vertex) * -side;
 			if (radius * side < 0.0)
@@ -478,7 +484,7 @@ public abstract class PartShape
 				if (zone >= 1)
 				{
 					// convex: the step at the inner edge reaches into the lens by the previous zone's sag
-					double reach = (shift - LensPart.SurfaceSag(radius, LensPart.ZoneBound(radius, _half, _zones, _division, zone - 1))) * -side;
+					double reach = (shift - LensPart.SurfaceSag(radius, LensPart.ZoneBound(radius, _half, _zones, _division, zone - 1, conic), conic)) * -side;
 					double along = across - inner;
 					double past = into - reach;
 					depth = Math.Min(depth, past <= 0.0 ? along : Math.Sqrt(along * along + past * past));
@@ -487,7 +493,7 @@ public abstract class PartShape
 			else if (zone <= _zones - 2)
 			{
 				// concave: the step at the outer edge stands out of the vertex plane by this zone's sag, its inner corner on the plane
-				double along = LensPart.ZoneBound(radius, _half, _zones, _division, zone + 1) - across;
+				double along = LensPart.ZoneBound(radius, _half, _zones, _division, zone + 1, conic) - across;
 				depth = Math.Min(depth, into <= 0.0 ? along : Math.Sqrt(along * along + into * into));
 			}
 			return depth;
@@ -498,13 +504,23 @@ public abstract class PartShape
 		/// the lens interior on the side opposite to <paramref name="side"/> (-1 for the first surface, whose interior is
 		/// toward +x'). A radius of 0 is flat; the circle's centre is at vertex + radius, so the surface is convex when
 		/// radius and side have opposite signs. Distances are to the circle, so the coating band keeps its thickness
-		/// along the normal.
+		/// along the normal. A conic surface (<paramref name="conic"/> not 0, 2026-12-02) is the graph x' = vertex + z(y') of its
+		/// sag: the point's distance from it along the axis times the cosine of the surface's tilt there, 1 / √(1 + z′²), the
+		/// distance to the surface's tangent, which is the distance along the normal to first order, so the coating band keeps its
+		/// thickness; the sign is exact. Past the end of a conic above −1 the tilt is a right angle and the depth 0, the rim's
+		/// depth deciding there.
 		/// </summary>
-		private static double SurfaceDepth(double x, double y, double vertex, double radius, int side)
+		private static double SurfaceDepth(double x, double y, double vertex, double radius, int side, double conic)
 		{
 			if (radius == 0.0)
 			{
 				return (x - vertex) * -side;
+			}
+			if (conic != 0.0)
+			{
+				double surface = vertex + LensPart.SurfaceSag(radius, y, conic);
+				double slope = LensPart.SurfaceSlope(radius, y, conic);
+				return double.IsFinite(slope) ? (x - surface) * -side / Math.Sqrt(1.0 + slope * slope) : 0.0;
 			}
 			double centre = vertex + radius;
 			double along = (x - centre) * -side;        // positive past the centre in the interior direction
@@ -702,6 +718,62 @@ public abstract class PartShape
 			double half = (count - 1) / 2.0;
 			double i = Math.Clamp(Math.Round(v / spacing + half), 0.0, count - 1);
 			return (i - half) * spacing;
+		}
+
+		protected override double BodyIndex(double x, double y) => _index;
+	}
+
+	/// <summary>
+	/// A multi-slit (<see cref="MultiSlitPart"/>): the plate's bars, rectangles of the plate's length side by side across the
+	/// axis, one material, no band. The bars do not touch, so the signed distance to their union is the greatest of their
+	/// rectangle distances, and only the bar a point lies in or across from and its two neighbours can give it: a distance,
+	/// so the runs settle.
+	/// </summary>
+	private sealed class MultiSlitShape : PartShape
+	{
+		private readonly double _halfLength;
+		private readonly double[] _centres;
+		private readonly double[] _halfWidths;
+		private readonly double[] _ends;
+		private readonly double _index;
+		private readonly double _extent;
+
+		public MultiSlitShape(MultiSlitPart slit, (double Y0, double Y1)[] bars) : base(slit)
+		{
+			_halfLength = Math.Max(1, slit.Length) / 2.0;
+			_centres = [.. bars.Select(bar => (bar.Y0 + bar.Y1) / 2.0)];
+			_halfWidths = [.. bars.Select(bar => (bar.Y1 - bar.Y0) / 2.0)];
+			_ends = [.. bars.Select(bar => bar.Y1)];
+			_index = GuardIndex(slit.RefractiveIndex);
+			IsMirror = slit.Mirror;
+			Absorption = slit.Mirror ? 0 : GuardAbsorption(slit.Absorption);
+			AbsorptionRamp = GuardAbsorptionRamp(slit.AbsorptionRamp);
+			double across = Math.Max(Math.Abs(bars[0].Y0), Math.Abs(bars[^1].Y1));
+			_extent = Math.Sqrt(_halfLength * _halfLength + across * across);
+		}
+
+		public override bool IsMirror { get; }
+		protected override int Coating => 0;
+		public override int Absorption { get; }
+		public override int AbsorptionRamp { get; }
+		protected override double Extent => _extent;
+		/// <summary>The distance to a union of rectangles: a distance.</summary>
+		public override bool DepthIsDistance => true;
+
+		/// <summary>The greatest rectangle depth of the bar at or after y' and the bars either side of it.</summary>
+		protected override double Depth(double x, double y)
+		{
+			int i = Array.BinarySearch(_ends, y);
+			if (i < 0)
+			{
+				i = ~i;
+			}
+			double depth = double.NegativeInfinity;
+			for (int k = Math.Max(0, i - 1); k <= Math.Min(_ends.Length - 1, i + 1); k++)
+			{
+				depth = Math.Max(depth, RectangleDepth(_halfLength, _halfWidths[k], x, y - _centres[k]));
+			}
+			return depth;
 		}
 
 		protected override double BodyIndex(double x, double y) => _index;

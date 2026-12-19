@@ -272,7 +272,8 @@ public sealed class Exporter : ObservableObject
 		}
 		_paths.ProbeExported(chosen);
 		Logger.Debug("Export: probe '{Probe}' ({Kind}, {Layer}, {Measurement}) as CSV to {Path}", probe.Name, probe.Kind, probe.Layer, probe.Measurement, chosen);
-		bool intensity = probe.Layer == ProbeLayer.Intensity;
+		// a correlation detector, shown on the intensity picture, makes its intensities from the field and needs no intensity run
+		bool intensity = probe.Layer == ProbeLayer.Intensity && !probe.IsCorrelation;
 		SimulationRun? stored = await ServingRunAsync(intensity, needsHalves: false, intensityRoot: null);
 		RunSpec spec;
 		IReadOnlyList<ProbeTrace> traces;

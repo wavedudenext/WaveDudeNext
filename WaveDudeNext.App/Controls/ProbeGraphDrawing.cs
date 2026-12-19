@@ -50,6 +50,9 @@ public static class ProbeGraphDrawing
 	private static readonly IImmutableBrush LabelBrush = new ImmutableSolidColorBrush(Color.FromArgb(225, 225, 225, 230));
 	private static readonly IImmutableBrush TitleBrush = new ImmutableSolidColorBrush(Color.FromArgb(240, 240, 240, 245));
 	private static readonly IImmutableBrush CurveBrush = new ImmutableSolidColorBrush(Color.FromArgb(255, 255, 208, 64));
+
+	/// <summary>A detector's bars (<see cref="ProbeGraphLayout.Filled"/>), in <see cref="ProbeGraphLayout.BarColour"/>.</summary>
+	private static readonly IImmutableBrush BarBrush = new ImmutableSolidColorBrush(Color.FromRgb(ProbeGraphLayout.BarColour.R, ProbeGraphLayout.BarColour.G, ProbeGraphLayout.BarColour.B));
 	private static readonly Dictionary<(IImmutableBrush Brush, double Thickness), IPen> Pens = [];
 	private static readonly Dictionary<double, IPen> CurvePens = [];
 
@@ -62,12 +65,12 @@ public static class ProbeGraphDrawing
 	/// <summary>
 	/// The text metrics of the graph font in <paramref name="family"/>, for <see cref="ProbeGraph.Layout"/>: the line
 	/// height and a measure of label widths. Avalonia lays text out in DIPs and scales it to the device itself, so the
-	/// metrics are the same at every scale.
+	/// metrics are the same at every scale. The axis titles come from <paramref name="axisTitle"/>, English without one.
 	/// </summary>
-	public static ProbeGraphStyle MakeStyle(FontFamily family)
+	public static ProbeGraphStyle MakeStyle(FontFamily family, Func<ProbeAxisTitle, string>? axisTitle = null)
 	{
 		float lineHeight = (float)Formatted("0", FontSize, LabelBrush, family).Height;
-		return new ProbeGraphStyle((float)FontSize, lineHeight, text => (float)Formatted(text, FontSize, LabelBrush, family).Width);
+		return new ProbeGraphStyle((float)FontSize, lineHeight, text => (float)Formatted(text, FontSize, LabelBrush, family).Width, axisTitle);
 	}
 
 	/// <summary>A line a whole number of device pixels thick, in DIPs: one pixel at 100 %, two at 150 and 200 %.</summary>
@@ -126,6 +129,24 @@ public static class ProbeGraphDrawing
 			}
 			dc.DrawRectangle(null, PenOf(FrameBrush, t), new Rect(plotLeft + half, plotTop + half, layout.PlotWidth, layout.PlotHeight));
 			DrawCurve(dc, layout);
+			// the axis titles (2026-11-19): the horizontal one centred under the step labels, the vertical one on its side, reading
+			// upwards, centred on the plot in its column at the left edge
+			if (layout.XTitle.Length > 0)
+			{
+				FormattedText xTitle = Formatted(layout.XTitle, fontPx, LabelBrush, family);
+				dc.DrawText(xTitle, new Point(Math.Round(plotLeft + (layout.PlotWidth - xTitle.Width) / 2), Math.Round(layout.XTitleTop)));
+			}
+			if (layout.YTitle.Length > 0)
+			{
+				FormattedText yTitle = Formatted(layout.YTitle, fontPx, LabelBrush, family);
+				double centre = Math.Round(plotTop + (layout.PlotHeight + yTitle.Width) / 2);
+				// a quarter turn backwards about the text's top-left corner, so it reads upwards from the plot's middle
+				Matrix turn = Matrix.CreateTranslation(-ProbeGraph.EdgePad, -centre) * Matrix.CreateRotation(-Math.PI / 2) * Matrix.CreateTranslation(ProbeGraph.EdgePad, centre);
+				using (dc.PushTransform(turn))
+				{
+					dc.DrawText(yTitle, new Point(ProbeGraph.EdgePad, centre));
+				}
+			}
 		}
 		// the title strip: the readout right-aligned in its own colour, the title in the remaining width
 		double readoutWidth = 0;
@@ -156,7 +177,7 @@ public static class ProbeGraphDrawing
 		return pen;
 	}
 
-	/// <summary>Strokes the curve clipped to the plot area; a single point is a small dot.</summary>
+	/// <summary>Strokes the curve clipped to the plot area, or fills a filled one (a detector's bars); a single point is a small dot.</summary>
 	private static void DrawCurve(DrawingContext dc, ProbeGraphLayout layout)
 	{
 		if (layout.Curve.Length == 0)
@@ -171,7 +192,8 @@ public static class ProbeGraphDrawing
 		var geometry = new StreamGeometry();
 		using (StreamGeometryContext context = geometry.Open())
 		{
-			context.BeginFigure(new Point(layout.Curve[0].X, layout.Curve[0].Y), false);
+			// a filled curve's ends lie on the zero line, so the figure closes along it
+			context.BeginFigure(new Point(layout.Curve[0].X, layout.Curve[0].Y), layout.Filled);
 			for (int i = 1; i < layout.Curve.Length; i++)
 			{
 				context.LineTo(new Point(layout.Curve[i].X, layout.Curve[i].Y));
@@ -180,7 +202,8 @@ public static class ProbeGraphDrawing
 		}
 		using (dc.PushClip(new Rect(layout.PlotX, layout.PlotY, layout.PlotWidth, layout.PlotHeight)))
 		{
-			dc.DrawGeometry(null, CurvePen(layout.LineWidth), geometry);
+			// a detector's bars are filled and not stroked: a stroke would run along the zero line between them
+			dc.DrawGeometry(layout.Filled ? BarBrush : null, layout.Filled ? null : CurvePen(layout.LineWidth), geometry);
 		}
 	}
 

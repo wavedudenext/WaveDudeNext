@@ -192,6 +192,9 @@ public partial class App : Application
 		FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
 			new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
 
+		// a text label's box is its text as WPF lays it out (2026-12-11)
+		Rendering.TextLabelText.Install();
+
 		DispatcherUnhandledException += (_, args) =>
 		{
 			Logger.Fatal(args.Exception, "Application.DispatcherUnhandledException");

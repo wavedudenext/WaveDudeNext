@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="219725922">
+	<Description>Example of a time-resolved measurement of fluorescence using a pulsed source. Excitation: f=150 (lambda=10.7 px), centre of the fluorescence at f=70 (width 30). The pulse shape and the decay of the fluorophore are measured by the two detectors.</Description>
+	<Scene Width="1000" Height="750" />
+	<Simulation Steps="8000" VisualizeEvery="3" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="8.85" BlackLevel="-0.05" Preview="false" />
+		<Intensity ColorScheme="Default intensity" Brightness="7.82" />
+	</Display>
+	<Source Name="Gaussian pulse source" X="148" Y="196" Frequency="150" Mode="Pulsed" PulseWidth="6" OffWidth="250" Kind="GaussianBeam" />
+	<Lens Name="Collimating lens" X="496" Y="199" Coating="2" RefractiveIndex="1.98" Diameter="300" R1="389.69" R2="-245.98" Thickness="117" />
+	<Rectangle Name="Fluorescent dye" X="786" Y="201" Coating="7" ActiveMedium="true" EmissionCentre="70" EmissionBandwidth="30" EmissionGain="1.2" SaturationIntensity="0.001" PumpRate="0" Lifetime="300" SpontaneousEmission="1000" AbsorptionCentre="150" AbsorptionDepth="1.2" QuantumEfficiency="0.8" DarkLifetime="100" Length="84" Width="112" />
+	<Rectangle Name="Absorbing shield 1" X="715" Y="315" Absorption="255" AbsorptionRamp="23" Length="46" Width="100" />
+	<Rectangle Name="Absorbing shield 2" X="854" Y="317" Absorption="255" AbsorptionRamp="23" Length="38" Width="98" />
+	<Lens Name="Mirror" X="785" Y="333" Angle="-90" Mirror="true" Diameter="96" R1="-499.68" R2="0" Thickness="56" />
+	<Rectangle Name="Rectangle 1" X="111" Y="195" Mirror="true" Length="58" Width="198" />
+	<Probe Name="Fluorescence detector" Layer="Intensity" Measurement="IntegratedValue" Kind="Line" Detector="Counting" Sensitivity="30000" AverageSpectrum="true" Smoothing="5.7" AX="829" AY="294" BX="737" BY="294" BoxSize="Custom" BoxX="508" BoxY="422" BoxWidth="457" BoxHeight="292" ScaleMode="Full" Window="6000" />
+	<Probe Name="Pulse shape detector" Layer="Intensity" Measurement="Value" Sensitivity="400" AverageSpectrum="true" Smoothing="5.7" AX="193" AY="199" BoxSize="Custom" BoxX="31" BoxY="423" BoxWidth="430" BoxHeight="292" ScaleMode="Full" Window="6000" />
+</Project>

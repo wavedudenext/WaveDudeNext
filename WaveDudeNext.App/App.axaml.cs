@@ -236,6 +236,8 @@ public partial class App : Application
 	/// <inheritdoc />
 	public override void OnFrameworkInitializationCompleted()
 	{
+		// a text label's box is its text as Avalonia lays it out (2026-12-11); both lifetimes
+		Rendering.TextLabelText.Install();
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
 			(MachineFacts Facts, PreviewTier Tier)? firstStart = Start(desktop.Args ?? []);

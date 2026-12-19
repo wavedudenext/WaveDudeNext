@@ -232,6 +232,10 @@ public partial class PreviewPane : UserControl
 	public static readonly DependencyProperty SelectedItemsProperty = DependencyProperty.Register(
 		nameof(SelectedItems), typeof(ObservableCollection<object>), typeof(PreviewPane));
 
+	/// <summary>Identifies the <see cref="EditingMember"/> property.</summary>
+	public static readonly DependencyProperty EditingMemberProperty = DependencyProperty.Register(
+		nameof(EditingMember), typeof(IGroupMember), typeof(PreviewPane));
+
 	/// <summary>Identifies the <see cref="IsStale"/> property.</summary>
 	public static readonly DependencyProperty IsStaleProperty = DependencyProperty.Register(
 		nameof(IsStale), typeof(bool), typeof(PreviewPane), new PropertyMetadata(false, (d, _) => ((PreviewPane)d).UpdateSource()));
@@ -580,6 +584,13 @@ public partial class PreviewPane : UserControl
 	{
 		get => (ObservableCollection<object>?)GetValue(SelectedItemsProperty);
 		set => SetValue(SelectedItemsProperty, value);
+	}
+
+	/// <summary>The group member being edited on its own (the main window's <c>Selection.Editing</c>), handed to the overlays.</summary>
+	public IGroupMember? EditingMember
+	{
+		get => (IGroupMember?)GetValue(EditingMemberProperty);
+		set => SetValue(EditingMemberProperty, value);
 	}
 
 	/// <summary>Whether the project was edited since the run started, so the stored frames no longer show it; the available-frames shading goes grey.</summary>

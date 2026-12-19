@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -182,6 +183,55 @@ public sealed class NumberBox : TextBox
 		Text = value.ToString(CultureInfo.CurrentCulture);
 		GetBindingExpression(TextProperty)?.UpdateSource();
 		SelectAll();
+	}
+
+	/// <summary>
+	/// Makes typed text one the bound property takes, before it is handed over (Enter, <see cref="EditBehavior"/>, and the focus
+	/// leaving): text that is no number goes back to the property's value; a number is clamped to <see cref="Minimum"/> and
+	/// <see cref="Maximum"/> and, for a whole-number property, rounded (2026-12-01, Jeroen's report: "0,1" typed into the
+	/// Absorption box, an int, reached the binding, whose conversion failed with an error in the status bar). Text that needs
+	/// nothing is left as typed.
+	/// </summary>
+	public void NormalizeText()
+	{
+		if (IsReadOnly || GetBindingExpression(TextProperty) is not { } binding)
+		{
+			return;
+		}
+		if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) || !double.IsFinite(value))
+		{
+			binding.UpdateTarget();
+			return;
+		}
+		double fixedValue = Math.Clamp(value, Minimum, Maximum);
+		if (IsWholeNumber(binding))
+		{
+			fixedValue = Math.Clamp(Math.Round(fixedValue, MidpointRounding.AwayFromZero), int.MinValue, int.MaxValue);
+		}
+		if (fixedValue != value)
+		{
+			Text = fixedValue.ToString(CultureInfo.CurrentCulture);
+		}
+	}
+
+	/// <summary>Whether the property the text is bound to holds whole numbers (an int, a long, a short or a byte).</summary>
+	private static bool IsWholeNumber(BindingExpression binding)
+	{
+		Type? type = binding.ResolvedSource?.GetType().GetProperty(binding.ResolvedSourcePropertyName ?? "")?.PropertyType;
+		type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+		return type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
+			|| type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte);
+	}
+
+	/// <inheritdoc/>
+	protected override void OnPreviewLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+	{
+		// before the binding takes the text when the focus leaves the box
+		if (ReferenceEquals(e.OldFocus, this))
+		{
+			NormalizeText();
+		}
+		base.OnPreviewLostKeyboardFocus(e);
 	}
 
 	/// <summary>How many decimals the increment needs ("0.01" → 2); 0 for whole numbers.</summary>

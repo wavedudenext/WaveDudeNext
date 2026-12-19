@@ -47,6 +47,68 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 				</DataTrigger>
 			</Style.Triggers>
 		</Style>
+		<!-- the dispersion's numbers: glass with dispersion switched on (2026-11-30) -->
+		<Style x:Key="DispersiveOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource GlassOnly}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding Dispersive}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<!-- the absorption line's width: an anomalous dispersion's alone (2026-12-03) -->
+		<Style x:Key="AnomalousOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource DispersiveOnly}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding IsAnomalousDispersion}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<!-- the active medium's numbers: glass with the active medium switched on (2026-11-30 as the gain medium); none of its rows
+		     for a kind that cannot be one, every kind but the geometric shapes (2026-12-02) -->
+		<Style x:Key="GainOnly" TargetType="{x:Type controls:NumberBox}" BasedOn="{StaticResource GlassOnly}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding ActiveMedium}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+				<DataTrigger Binding="{Binding CanBeActiveMedium}" Value="False">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<Style x:Key="GainCombo" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource EnumComboBox}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding Mirror}" Value="True">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+				<DataTrigger Binding="{Binding ActiveMedium}" Value="False">
+					<Setter Property="IsEnabled" Value="False" />
+				</DataTrigger>
+				<DataTrigger Binding="{Binding CanBeActiveMedium}" Value="False">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<Style x:Key="GainLabel" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FormLabel}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding CanBeActiveMedium}" Value="False">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<Style x:Key="GainReadout" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FormReadout}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding CanBeActiveMedium}" Value="False">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+		<Style x:Key="GainCheck" TargetType="{x:Type CheckBox}" BasedOn="{StaticResource GlassOnlyCheck}">
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding CanBeActiveMedium}" Value="False">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
 		<!-- the coating rows the kind's form can hide altogether: the simple grating's dots take no band (2026-11-07) -->
 		<Style x:Key="CoatingLabel" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FormLabel}">
 			<Style.Triggers>
@@ -96,38 +158,150 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<!-- the material of a shape part (polygon, rectangle, triangle, outline): mirror or glass, the index, the coating, the absorption -->
 	<StackPanel>
-		<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionMaterial}" />
-		<controls:FormPanel>
-			<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ShapePart.Mirror}"
-			          IsChecked="{Binding Mirror}" ToolTip="{meta:Hint model:ShapePart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
+		<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionMaterial}" controls:FormSection.Key="SectionMaterial" AutomationProperties.AutomationId="Section:SectionMaterial" />
+		<StackPanel controls:FormSection.Key="SectionMaterial">
+			<controls:FormPanel>
+				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ShapePart.Mirror}"
+				          IsChecked="{Binding Mirror}" ToolTip="{meta:Hint model:ShapePart.Mirror}" AutomationProperties.AutomationId="PartMirror" />
 
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.RefractiveIndex}" />
-			<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding RefractiveIndex}" Minimum="1" Maximum="2.55" Increment="0.01"
-			                    ToolTip="{meta:Hint model:ShapePart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.RefractiveIndex}" />
+				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding RefractiveIndex}" Minimum="1" Maximum="2.55" Increment="0.01"
+				                    ToolTip="{meta:Hint model:ShapePart.RefractiveIndex}" AutomationProperties.AutomationId="PartIndex" />
 
-			<TextBlock Style="{StaticResource CoatingLabel}" Text="{meta:Label model:ShapePart.Coating}" />
-			<controls:NumberBox Style="{StaticResource GlassOnlyCoating}" Text="{Binding Coating}" Minimum="0" Maximum="50"
-			                    ToolTip="{meta:Hint model:ShapePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
+				<TextBlock Style="{StaticResource CoatingLabel}" Text="{meta:Label model:ShapePart.Coating}" />
+				<controls:NumberBox Style="{StaticResource GlassOnlyCoating}" Text="{Binding Coating}" Minimum="0" Maximum="50"
+				                    ToolTip="{meta:Hint model:ShapePart.Coating}" AutomationProperties.AutomationId="PartCoating" />
 
-			<TextBlock Style="{StaticResource CoatingLabel}" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
-			<ComboBox Style="{StaticResource GlassOnlyCoatingCombo}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}"
-			          ToolTip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
+				<TextBlock Style="{StaticResource CoatingLabel}" Text="{meta:Label model:CoatedPart.CoatingProfile}" />
+				<ComboBox Style="{StaticResource GlassOnlyCoatingCombo}" ItemsSource="{meta:EnumValues model:CoatingProfile}" SelectedItem="{Binding CoatingProfile}"
+				          ToolTip="{meta:Hint model:CoatedPart.CoatingProfile}" AutomationProperties.AutomationId="PartCoatingProfile" />
 
-			<!-- the faces by their outward normal: front toward a source on the left, back away from it, the rest sides (2026-10-29) -->
-			<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyFaceCheck}" Content="{meta:Label model:CoatedPart.FrontCoated}"
-			          IsChecked="{Binding FrontCoated}" ToolTip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
-			<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyBackCheck}" Content="{meta:Label model:CoatedPart.BackCoated}"
-			          IsChecked="{Binding BackCoated}" ToolTip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
-			<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlySidesCheck}" Content="{meta:Label model:CoatedPart.SidesCoated}"
-			          IsChecked="{Binding SidesCoated}" ToolTip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
+				<!-- the faces by their outward normal: front toward a source on the left, back away from it, the rest sides (2026-10-29) -->
+				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyFaceCheck}" Content="{meta:Label model:CoatedPart.FrontCoated}"
+				          IsChecked="{Binding FrontCoated}" ToolTip="{meta:Hint model:CoatedPart.FrontCoated}" AutomationProperties.AutomationId="PartFrontCoated" />
+				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyBackCheck}" Content="{meta:Label model:CoatedPart.BackCoated}"
+				          IsChecked="{Binding BackCoated}" ToolTip="{meta:Hint model:CoatedPart.BackCoated}" AutomationProperties.AutomationId="PartBackCoated" />
+				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlySidesCheck}" Content="{meta:Label model:CoatedPart.SidesCoated}"
+				          IsChecked="{Binding SidesCoated}" ToolTip="{meta:Hint model:CoatedPart.SidesCoated}" AutomationProperties.AutomationId="PartSidesCoated" />
 
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.Absorption}" />
-			<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Absorption}" Minimum="0" Maximum="255" Increment="5"
-			                    ToolTip="{meta:Hint model:ShapePart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.Absorption}" />
+				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding Absorption}" Minimum="0" Maximum="255" Increment="5"
+				                    ToolTip="{meta:Hint model:ShapePart.Absorption}" AutomationProperties.AutomationId="PartAbsorption" />
 
-			<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.AbsorptionRamp}" />
-			<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding AbsorptionRamp}" Minimum="1" Maximum="400" Increment="5"
-			                    ToolTip="{meta:Hint model:ShapePart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
-		</controls:FormPanel>
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.AbsorptionRamp}" />
+				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding AbsorptionRamp}" Minimum="1" Maximum="400" Increment="5"
+				                    ToolTip="{meta:Hint model:ShapePart.AbsorptionRamp}" AutomationProperties.AutomationId="PartAbsorptionRamp" />
+
+				<!-- the nonlinear response (2026-11-18): glass only, like the index -->
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.Nonlinearity}" />
+				<ComboBox Style="{StaticResource GlassOnlyCombo}" ItemsSource="{meta:EnumValues model:Nonlinearity}" SelectedItem="{Binding Nonlinearity}"
+				          ToolTip="{meta:Hint model:ShapePart.Nonlinearity}" AutomationProperties.AutomationId="PartNonlinearity" />
+
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.NonlinearCoefficient}" />
+				<controls:NumberBox Style="{StaticResource GlassOnly}" Text="{Binding NonlinearCoefficient}" Minimum="0" Maximum="{Binding MaxNonlinearCoefficient}" Increment="0.05"
+				                    ToolTip="{meta:Hint model:ShapePart.NonlinearCoefficient}" AutomationProperties.AutomationId="PartNonlinearCoefficient" />
+
+				<!-- the dispersion (2026-11-30): the refractive index above holds at the reference level -->
+				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GlassOnlyCheck}" Content="{meta:Label model:ShapePart.Dispersive}"
+				          IsChecked="{Binding Dispersive}" ToolTip="{meta:Hint model:ShapePart.Dispersive}" AutomationProperties.AutomationId="PartDispersive" />
+
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.ReferenceLevel}" />
+				<controls:NumberBox Style="{StaticResource DispersiveOnly}" Text="{Binding ReferenceLevel}" Minimum="1" Maximum="255" Increment="5"
+				                    ToolTip="{meta:Hint model:ShapePart.ReferenceLevel}" AutomationProperties.AutomationId="PartReferenceLevel" />
+
+				<!-- 2026-12-03: the change over 100 levels at the reference level, negative for an absorption line of the given width -->
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.DispersionCoefficient}" />
+				<controls:NumberBox Style="{StaticResource DispersiveOnly}" Text="{Binding DispersionCoefficient}" Minimum="{Binding MinDispersionCoefficient}" Maximum="{Binding MaxDispersionCoefficient}" Increment="0.01"
+				                    ToolTip="{meta:Hint model:ShapePart.DispersionCoefficient}" AutomationProperties.AutomationId="PartDispersionCoefficient" />
+
+				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:ShapePart.LineWidth}" />
+				<controls:NumberBox Style="{StaticResource AnomalousOnly}" Text="{Binding LineWidth}" Minimum="1" Maximum="100" Increment="1"
+				                    ToolTip="{meta:Hint model:ShapePart.LineWidth}" AutomationProperties.AutomationId="PartLineWidth" />
+
+				<!-- read-only: what an anomalous dispersion's line absorbs a wavelength at the reference level -->
+				<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelDispersionLoss}" />
+				<TextBlock Style="{StaticResource FormReadout}" Text="{Binding DispersionLoss, StringFormat={}{0:P1}}" ToolTip="{DynamicResource TipDispersionLoss}" AutomationProperties.AutomationId="PartDispersionLoss" />
+
+				<!-- the active medium (2026-11-30 as the gain medium, 2026-12-02 with a pump and a lifetime): the emission line, its
+				     gain at full inversion, the levels, the pump against the lifetime, the saturation, the spontaneous emission, and what
+				     they make of the medium without light -->
+				<CheckBox controls:FormPanel.FullWidth="True" Style="{StaticResource GainCheck}" Content="{meta:Label model:ShapePart.ActiveMedium}"
+				          IsChecked="{Binding ActiveMedium}" ToolTip="{meta:Hint model:ShapePart.ActiveMedium}" AutomationProperties.AutomationId="PartActiveMedium" />
+
+				<!-- the presets (stage 4, 2026-12-02): every setting below but the emission centre at once -->
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.Preset}" />
+				<ComboBox Style="{StaticResource GainCombo}" ItemsSource="{meta:EnumValues model:ActiveMediumPreset}" SelectedItem="{Binding Preset}"
+				          ToolTip="{meta:Hint model:ShapePart.Preset}" AutomationProperties.AutomationId="PartMediumPreset" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.EmissionCentre}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding EmissionCentre}" Minimum="1" Maximum="255" Increment="1"
+				                    ToolTip="{meta:Hint model:ShapePart.EmissionCentre}" AutomationProperties.AutomationId="PartEmissionCentre" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.EmissionBandwidth}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding EmissionBandwidth}" Minimum="0.5" Maximum="100" Increment="0.5"
+				                    ToolTip="{meta:Hint model:ShapePart.EmissionBandwidth}" AutomationProperties.AutomationId="PartEmissionBandwidth" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.EmissionGain}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding EmissionGain}" Minimum="1" Maximum="100" Increment="0.1"
+				                    ToolTip="{meta:Hint model:ShapePart.EmissionGain}" AutomationProperties.AutomationId="PartEmissionGain" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.LevelScheme}" />
+				<ComboBox Style="{StaticResource GainCombo}" ItemsSource="{meta:EnumValues model:LevelScheme}" SelectedItem="{Binding LevelScheme}"
+				          ToolTip="{meta:Hint model:ShapePart.LevelScheme}" AutomationProperties.AutomationId="PartLevelScheme" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.PumpRate}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding PumpRate}" Minimum="0" Maximum="1" Increment="0.001"
+				                    ToolTip="{meta:Hint model:ShapePart.PumpRate}" AutomationProperties.AutomationId="PartPumpRate" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.Lifetime}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding Lifetime}" Minimum="1" Maximum="1000000000" Logarithmic="True"
+				                    ToolTip="{meta:Hint model:ShapePart.Lifetime}" AutomationProperties.AutomationId="PartLifetime" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.SaturationIntensity}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding SaturationIntensity}" Minimum="0.000001" Maximum="100" Logarithmic="True"
+				                    ToolTip="{meta:Hint model:ShapePart.SaturationIntensity}" AutomationProperties.AutomationId="PartSaturationIntensity" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.SpontaneousEmission}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding SpontaneousEmission}" Minimum="0" Maximum="1000" Increment="0.1"
+				                    ToolTip="{meta:Hint model:ShapePart.SpontaneousEmission}" AutomationProperties.AutomationId="PartSpontaneousEmission" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.QuantumEfficiency}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding QuantumEfficiency}" Minimum="0" Maximum="1" Increment="0.05"
+				                    ToolTip="{meta:Hint model:ShapePart.QuantumEfficiency}" AutomationProperties.AutomationId="PartQuantumEfficiency" />
+
+				<!-- the absorption band (stage 2, 2026-12-02): light in it pumps the medium and bleaches it -->
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.AbsorptionCentre}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding AbsorptionCentre}" Minimum="1" Maximum="255" Increment="1"
+				                    ToolTip="{meta:Hint model:ShapePart.AbsorptionCentre}" AutomationProperties.AutomationId="PartAbsorptionCentre" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.AbsorptionBandwidth}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding AbsorptionBandwidth}" Minimum="0.5" Maximum="100" Increment="0.5"
+				                    ToolTip="{meta:Hint model:ShapePart.AbsorptionBandwidth}" AutomationProperties.AutomationId="PartAbsorptionBandwidth" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.AbsorptionDepth}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding AbsorptionDepth}" Minimum="1" Maximum="100" Increment="0.1"
+				                    ToolTip="{meta:Hint model:ShapePart.AbsorptionDepth}" AutomationProperties.AutomationId="PartAbsorptionDepth" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.AbsorptionSaturation}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding AbsorptionSaturation}" Minimum="0.000001" Maximum="100" Logarithmic="True"
+				                    ToolTip="{meta:Hint model:ShapePart.AbsorptionSaturation}" AutomationProperties.AutomationId="PartAbsorptionSaturation" />
+
+				<!-- the dark state (stage 3, 2026-12-02): reversible photobleaching -->
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.BleachYield}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding BleachYield}" Minimum="0" Maximum="1" Increment="0.01"
+				                    ToolTip="{meta:Hint model:ShapePart.BleachYield}" AutomationProperties.AutomationId="PartBleachYield" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{meta:Label model:ShapePart.DarkLifetime}" />
+				<controls:NumberBox Style="{StaticResource GainOnly}" Text="{Binding DarkLifetime}" Minimum="1" Maximum="1000000000" Logarithmic="True"
+				                    ToolTip="{meta:Hint model:ShapePart.DarkLifetime}" AutomationProperties.AutomationId="PartDarkLifetime" />
+
+				<!-- read-only: the medium without light, where every run starts -->
+				<TextBlock Style="{StaticResource GainLabel}" Text="{DynamicResource LabelSteadyInversion}" />
+				<TextBlock Style="{StaticResource GainReadout}" Text="{Binding SteadyInversion, StringFormat={}{0:0.###}}" ToolTip="{DynamicResource TipSteadyInversion}" AutomationProperties.AutomationId="PartSteadyInversion" />
+
+				<TextBlock Style="{StaticResource GainLabel}" Text="{DynamicResource LabelSteadyGain}" />
+				<TextBlock Style="{StaticResource GainReadout}" Text="{Binding SteadyGain, StringFormat={}×{0:0.###} / 100 px}" ToolTip="{DynamicResource TipSteadyGain}" AutomationProperties.AutomationId="PartSteadyGain" />
+			</controls:FormPanel>
+		</StackPanel>
 	</StackPanel>
 </UserControl>

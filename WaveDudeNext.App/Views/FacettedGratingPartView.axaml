@@ -30,27 +30,33 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              x:DataType="model:FacettedGratingPart">
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Length}" />
+						<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Length}" AutomationProperties.AutomationId="PartLength" />
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Width}" />
+						<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Width}" AutomationProperties.AutomationId="PartWidth" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
+			<!-- the relief of the front face: a pattern repeated every pitch, so high either side of the mean -->
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionFacets}" controls:FormSection.Key="SectionFacets" AutomationProperties.AutomationId="Section:SectionFacets" />
+			<StackPanel controls:FormSection.Key="SectionFacets">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Pattern}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:FacetPattern}" SelectedItem="{Binding Pattern}"
+					          ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Pattern}" AutomationProperties.AutomationId="PartPattern" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Pitch}" />
+					<controls:NumberBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Pitch}" AutomationProperties.AutomationId="PartPitch" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Amplitude}" />
+					<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
+				</controls:FormPanel>
+			</StackPanel>
+
 			<!-- the plate's material; its coating on the back alone, the front carrying the facets -->
 			<views:ShapeMaterialView BackOnly="True" />
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Length}" />
-				<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Length}" AutomationProperties.AutomationId="PartLength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Width}" />
-				<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Width}" AutomationProperties.AutomationId="PartWidth" />
-			</controls:FormPanel>
-			<!-- the relief of the front face: a pattern repeated every pitch, so high either side of the mean -->
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionFacets}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Pattern}" />
-				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:FacetPattern}" SelectedItem="{Binding Pattern}"
-				          ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Pattern}" AutomationProperties.AutomationId="PartPattern" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Pitch}" />
-				<controls:NumberBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Minimum="2" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Pitch}" AutomationProperties.AutomationId="PartPitch" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:FacettedGratingPart.Amplitude}" />
-				<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:FacettedGratingPart.Amplitude}" AutomationProperties.AutomationId="PartAmplitude" />
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

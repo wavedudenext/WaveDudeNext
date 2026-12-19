@@ -53,6 +53,12 @@ public readonly record struct GraphTick(float Position, string Label, bool IsZer
 public readonly record struct ProbeGraphData(float[]? Values, int Count, float[]? Profile, double ProfileLength, int StepsSampled)
 {
 	/// <summary>
+	/// The run's <see cref="Simulation.SourceFrequencyScale"/>, which turns a spectrum's angular frequencies into source
+	/// frequency units (<see cref="ProbeGraph.SpectrumOf"/>); 0, the default of an empty graph, stands for the simulation's default.
+	/// </summary>
+	public double FrequencyScale { get; init; }
+
+	/// <summary>
 	/// The trace as it stood when frame <paramref name="frame"/> was recorded, after 0-based step
 	/// <paramref name="step"/>: the series cut off after that step (fewer when the run has not got there), and
 	/// the profile recorded with that frame. When that frame's profile has not arrived yet (a run delivers its
@@ -62,12 +68,13 @@ public readonly record struct ProbeGraphData(float[]? Values, int Count, float[]
 	/// <param name="trace">The probe's trace.</param>
 	/// <param name="step">The 0-based index of the step shown (frame × visualise-every).</param>
 	/// <param name="frame">The frame shown.</param>
-	public static ProbeGraphData At(ProbeTrace trace, int step, int frame)
+	/// <param name="frequencyScale">The run's source frequency scale, for a spectrum (<see cref="FrequencyScale"/>).</param>
+	public static ProbeGraphData At(ProbeTrace trace, int step, int frame, double frequencyScale = Simulation.DefaultSourceFrequencyScale)
 	{
 		int count = Math.Clamp(step + 1, 0, trace.Series.Count);
 		int profiles = trace.Profiles.Count;
 		float[]? profile = profiles == 0 ? null : trace.Profiles[Math.Clamp(frame, 0, profiles - 1)];
-		return new ProbeGraphData(trace.Series.Values, count, profile, trace.ProfileLength, Math.Min(trace.StepsSampled, step + 1));
+		return new ProbeGraphData(trace.Series.Values, count, profile, trace.ProfileLength, Math.Min(trace.StepsSampled, step + 1)) { FrequencyScale = frequencyScale };
 	}
 }
 
@@ -80,8 +87,27 @@ public readonly record struct ProbeGraphData(float[]? Values, int Count, float[]
 /// <param name="fontSize">Font height in pixels.</param>
 /// <param name="lineHeight">Height of one text line in pixels (what the renderer reserves for a label).</param>
 /// <param name="measure">Width of a label in pixels, as the renderer will draw it.</param>
-public sealed class ProbeGraphStyle(float fontSize, float lineHeight, Func<string, float> measure)
+/// <param name="axisTitle">The axis titles in the renderer's language; null for English.</param>
+public sealed class ProbeGraphStyle(float fontSize, float lineHeight, Func<string, float> measure, Func<ProbeAxisTitle, string>? axisTitle = null)
 {
+	/// <summary>The text of an axis title in the renderer's language; English without a renderer's (<see cref="EnglishAxisTitle"/>).</summary>
+	public Func<ProbeAxisTitle, string> AxisTitle { get; } = axisTitle ?? EnglishAxisTitle;
+
+	/// <summary>The English axis titles, for harnesses and as the fallback.</summary>
+	public static string EnglishAxisTitle(ProbeAxisTitle title) => title switch
+	{
+		ProbeAxisTitle.Step => "Step",
+		ProbeAxisTitle.Position => "Position (px)",
+		ProbeAxisTitle.Frequency => "Frequency",
+		ProbeAxisTitle.Amplitude => "Amplitude",
+		ProbeAxisTitle.Intensity => "Intensity",
+		ProbeAxisTitle.IntegratedIntensity => "Integrated intensity",
+		ProbeAxisTitle.DetectionsPerStep => "Detections per step",
+		ProbeAxisTitle.Delay => "Delay τ (steps)",
+		ProbeAxisTitle.Correlation => "g(2)(τ)",
+		_ => "Detections",
+	};
+
 	/// <summary>Font height in pixels.</summary>
 	public float FontSize { get; } = fontSize;
 
@@ -91,8 +117,33 @@ public sealed class ProbeGraphStyle(float fontSize, float lineHeight, Func<strin
 	/// <summary>Width of a label in pixels.</summary>
 	public Func<string, float> Measure { get; } = measure;
 
-	/// <summary>A style without a renderer: 0.6 font sizes per character and 1.3 font sizes per line, for harnesses.</summary>
+	/// <summary>A style without a renderer: 0.6 font sizes per character and 1.3 font sizes per line, English axis titles, for harnesses.</summary>
 	public static ProbeGraphStyle Estimate(float fontSize) => new(fontSize, fontSize * 1.3f, text => text.Length * fontSize * 0.6f);
+}
+
+/// <summary>What an axis of a probe graph is named (2026-11-19, the user's request), in the renderer's language (<see cref="ProbeGraphStyle.AxisTitle"/>).</summary>
+public enum ProbeAxisTitle
+{
+	/// <summary>The step of a series.</summary>
+	Step,
+	/// <summary>The position along a line probe, in canvas pixels.</summary>
+	Position,
+	/// <summary>The frequency of a spectrum, in source frequency units.</summary>
+	Frequency,
+	/// <summary>The field's amplitude, or a spectrum's.</summary>
+	Amplitude,
+	/// <summary>The averaged intensity.</summary>
+	Intensity,
+	/// <summary>The intensity summed over the run.</summary>
+	IntegratedIntensity,
+	/// <summary>A counting detector's detections each step.</summary>
+	DetectionsPerStep,
+	/// <summary>An imaging detector's detections added up.</summary>
+	Detections,
+	/// <summary>A correlation detector's delay between its two sites, in steps.</summary>
+	Delay,
+	/// <summary>A correlation detector's second-order coherence g⁽²⁾(τ).</summary>
+	Correlation,
 }
 
 /// <summary>
@@ -117,6 +168,11 @@ public sealed class ProbeGraphStyle(float fontSize, float lineHeight, Func<strin
 /// <param name="Curve">The curve's points in order; one point is a dot, none is nothing. Clip to the plot area when stroking.</param>
 /// <param name="Title">The box title (the probe's name).</param>
 /// <param name="Readout">Live readout for the title strip's right end ("= value" or "max value"), empty for none.</param>
+/// <param name="XTitle">The horizontal axis's title, centred under the plot at <paramref name="XTitleTop"/>; empty when hidden or without room.</param>
+/// <param name="YTitle">The vertical axis's title, drawn on its side (reading upwards) in the column of <paramref name="YTitleColumn"/> pixels at the box's left edge, centred on the plot; empty when hidden or without room.</param>
+/// <param name="XTitleTop">Top of the horizontal axis title's text.</param>
+/// <param name="YTitleColumn">Width taken at the left for the vertical title, 0 without one.</param>
+/// <param name="Filled">Whether the curve is a histogram's outline, whose ends lie on the zero line, to be filled in <see cref="BarColour"/> and not stroked: a detector's bars, a pixel apart (2026-12-01, Jeroen's request).</param>
 public sealed record ProbeGraphLayout(
 	float Width,
 	float Height,
@@ -133,10 +189,18 @@ public sealed record ProbeGraphLayout(
 	bool ShowLabels,
 	Vector2[] Curve,
 	string Title,
-	string Readout)
+	string Readout,
+	string XTitle = "",
+	string YTitle = "",
+	float XTitleTop = 0f,
+	float YTitleColumn = 0f,
+	bool Filled = false)
 {
-	/// <summary>Left edge of the y labels' column (right-aligned up to <see cref="PlotX"/> − <see cref="ProbeGraph.LabelGap"/>).</summary>
-	public float LabelLeft => ProbeGraph.EdgePad;
+	/// <summary>The colour of a detector's bars (<see cref="Filled"/>), opaque: a blue apart from the standard probes' yellow curve.</summary>
+	public static readonly (byte R, byte G, byte B) BarColour = (31, 119, 180);
+
+	/// <summary>Left edge of the y labels' column (right-aligned up to <see cref="PlotX"/> − <see cref="ProbeGraph.LabelGap"/>), right of the vertical title.</summary>
+	public float LabelLeft => ProbeGraph.EdgePad + YTitleColumn;
 
 	/// <summary>Top of the title strip's text.</summary>
 	public float TitleTop => ProbeGraph.EdgePad;
@@ -261,9 +325,32 @@ public static class ProbeGraph
 	/// <param name="xMax">Receives the upper x limit, always greater than <paramref name="xMin"/>.</param>
 	/// <param name="yMin">Receives the lower y limit; positive on a logarithmic axis.</param>
 	/// <param name="yMax">Receives the upper y limit, always greater than <paramref name="yMin"/>.</param>
-	public static void ComputeRanges(Probe probe, in ProbeGraphData data, int totalSteps, out double xMin, out double xMax, out double yMin, out double yMax)
+	public static void ComputeRanges(Probe probe, in ProbeGraphData data, int totalSteps, out double xMin, out double xMax, out double yMin, out double yMax) =>
+		RangesOf(probe, GraphedData(probe, data), totalSteps, out xMin, out xMax, out yMin, out yMax);
+
+	/// <summary>
+	/// What a probe's graph draws from its data: a spectrum as its profile (<see cref="SpectrumData"/>), a profile smoothed by
+	/// <see cref="Probe.Smoothing"/> (<see cref="Smoothed"/>), else the data itself. Thread-free.
+	/// </summary>
+	/// <param name="probe">Selects the graph and the smoothing.</param>
+	/// <param name="data">The recorded data.</param>
+	public static ProbeGraphData GraphedData(Probe probe, in ProbeGraphData data)
 	{
-		if (probe.ShowsProfile)
+		if (probe.ShowsSpectrum)
+		{
+			return SpectrumData(probe, data);
+		}
+		if (probe.ShowsProfile && probe.Smoothing > 0.0 && data.Profile is { Length: > 2 } profile && data.ProfileLength > 0.0)
+		{
+			return data with { Profile = Smoothed(profile, 0, probe.Smoothing * (profile.Length - 1) / data.ProfileLength, false) };
+		}
+		return data;
+	}
+
+	/// <summary><see cref="ComputeRanges"/> for data that is already the graph's (<see cref="GraphedData"/>).</summary>
+	private static void RangesOf(Probe probe, in ProbeGraphData data, int totalSteps, out double xMin, out double xMax, out double yMin, out double yMax)
+	{
+		if (probe.ShowsProfile || probe.ShowsSpectrum)
 		{
 			ProfileRanges(probe, data, out xMin, out xMax, out yMin, out yMax);
 		}
@@ -337,6 +424,12 @@ public static class ProbeGraph
 	{
 		xMin = 0.0;
 		xMax = data.Profile != null && data.ProfileLength > 0.0 ? data.ProfileLength : 1.0;
+		if (probe.IsCorrelation)
+		{
+			// a correlation detector's delays, centred on τ = 0
+			xMin = -xMax / 2.0;
+			xMax /= 2.0;
+		}
 		FixedRange(probe, out yMin, out yMax);
 		float hi = 0f;
 		bool fitted = false;
@@ -400,7 +493,9 @@ public static class ProbeGraph
 		{
 			return;
 		}
-		if (probe.Measurement == ProbeMeasurement.Amplitude || lo < 0.0)
+		// a spectrum's amplitudes are never negative: from 0 up, like an intensity
+		// a correlation is never negative either
+		if (!probe.ShowsSpectrum && !probe.IsCorrelation && (probe.Measurement == ProbeMeasurement.Amplitude || lo < 0.0))
 		{
 			yMax = magnitude * (1.0 + Margin);
 			yMin = -yMax;
@@ -605,13 +700,16 @@ public static class ProbeGraph
 		float titleHeight = style.LineHeight + 2 * EdgePad;
 		// a line probe (a profile of an instant) has nothing meaningful to show before the start step is reached,
 		// so it stays blank until then; a point probe (a series) is trimmed instead, see SeriesRanges
-		// (a counting detector is a line that gives a series, see Probe.ShowsProfile)
-		bool isLine = probe.ShowsProfile;
-		bool started = probe.StartAfter <= 0 || data.StepsSampled >= probe.StartAfter;
-		ProbeGraphData shown = isLine && !started ? default : data;
+		// (a counting detector is a line that gives a series, see Probe.ShowsProfile); a spectrum is drawn as a profile
+		// over the frequency, made from the series (2026-11-19), which leaves out the samples before the start step itself
+		bool spectrum = probe.ShowsSpectrum;
+		ProbeGraphData graphed = GraphedData(probe, data);
+		bool isLine = probe.ShowsProfile || spectrum;
+		bool started = spectrum || probe.StartAfter <= 0 || data.StepsSampled >= probe.StartAfter;
+		ProbeGraphData shown = isLine && !started ? default : graphed;
 		// a point probe's own range/autoscale sees the real data (it is trimmed by "start after step" inside
 		// SeriesRanges, not hidden); only a line probe uses the gated data, to stay blank until it starts
-		ComputeRanges(probe, isLine ? shown : data, totalSteps, out double xMin, out double xMax, out double yMin, out double yMax);
+		RangesOf(probe, isLine ? shown : data, totalSteps, out double xMin, out double xMax, out double yMin, out double yMax);
 		// the value labels decide the left margin; fewer of them when the plot is low
 		bool log = probe.IsLogarithmic;
 		List<double> YValues(int target) => log ? LogTicks(yMin, yMax, target) : NiceTicks(yMin, yMax, target);
@@ -622,18 +720,41 @@ public static class ProbeGraph
 		{
 			widestY = Math.Max(widestY, style.Measure(YLabel(tick)));
 		}
-		float plotX = EdgePad + widestY + LabelGap;
-		float plotY = titleHeight;
-		float plotWidth = width - plotX - RightMargin;
-		float plotHeight = height - plotY - (style.LineHeight + LabelGap);
-		bool showLabels = visible && plotWidth >= MinPlotWidth && plotHeight >= MinPlotHeight;
+		// the axis titles (2026-11-19) take a line below the step labels and a column, the title on its side, left of the value
+		// labels; when the room runs out the vertical one goes first (it is the longer for its axis), then the other, then the labels
+		string wantedX = probe.ShowXAxisTitle ? style.AxisTitle(XAxisTitleOf(probe)) : "";
+		string wantedY = probe.ShowYAxisTitle ? style.AxisTitle(YAxisTitleOf(probe)) : "";
+		string xTitle = "", yTitle = "";
+		float titleLine = style.LineHeight;
+		float plotX = 0f, plotY = titleHeight, plotWidth = 0f, plotHeight = 0f;
+		bool showLabels = false;
+		foreach ((string x, string y) in new[] { (wantedX, wantedY), (wantedX, ""), ("", "") })
+		{
+			xTitle = x;
+			yTitle = y;
+			float yColumn = yTitle.Length > 0 ? titleLine + 1f : 0f;
+			plotX = EdgePad + yColumn + widestY + LabelGap;
+			plotWidth = width - plotX - RightMargin;
+			plotHeight = height - plotY - (style.LineHeight + LabelGap) - (xTitle.Length > 0 ? titleLine : 0f);
+			showLabels = visible && plotWidth >= MinPlotWidth && plotHeight >= MinPlotHeight
+				// a title longer than its axis is left out rather than drawn over the box
+				&& style.Measure(xTitle) <= plotWidth && style.Measure(yTitle) <= plotHeight;
+			if (showLabels)
+			{
+				break;
+			}
+		}
 		if (!showLabels)
 		{
 			// no room for labels: the plot takes their margins (the title strip stays)
+			xTitle = "";
+			yTitle = "";
 			plotX = BareMargin;
 			plotWidth = width - plotX - BareMargin;
 			plotHeight = height - plotY - BareMargin;
 		}
+		float yTitleColumn = yTitle.Length > 0 ? titleLine + 1f : 0f;
+		float xTitleTop = plotY + plotHeight + 2f + style.LineHeight;
 		bool hasPlot = visible && plotWidth >= MinPlotWidth && plotHeight >= MinPlotHeight;
 		if (!hasPlot)
 		{
@@ -675,10 +796,380 @@ public static class ProbeGraph
 				break;
 			}
 		}
-		Vector2[] curve = isLine
-			? ProfilePoints(shown.Profile, plotX, plotWidth, axis)
-			: SeriesPoints(data.Values, data.Count, plotX, plotWidth, xMin, xMax, axis);
-		return new ProbeGraphLayout(width, height, true, true, style.FontSize, lineWidth, plotX, plotY, plotWidth, plotHeight, yTicks, xTicks, showLabels, curve, probe.Name, ReadoutText(isLine, shown, culture));
+		// a detector's detections are counts in bins, drawn as a histogram's outline (2026-12-01, Jeroen's request): an imaging
+		// detector's bars are its bins along the line, a counting detector's its steps; a spectrum of either stays a line
+		float baseline = Math.Clamp(axis.ToPixel(0.0), plotY, plotY + plotHeight);
+		// a smoothed curve (2026-12-03) is no longer counts in bins and is drawn as a line
+		bool histogram = probe.IsDetector && !spectrum && !(isLine && probe.Smoothing > 0.0);
+		Vector2[] curve = histogram
+			? isLine
+				// a correlation detector's histogram has a value a bar, an imaging detector's a value a pixel of the line
+				? HistogramOfProfile(shown.Profile, probe.IsCorrelation ? 1 : probe.BinSize, plotX, plotWidth, baseline, axis)
+				: HistogramOfSeries(data.Values, data.Count, plotX, plotWidth, xMin, xMax, baseline, axis)
+			: isLine
+				? ProfilePoints(shown.Profile, plotX, plotWidth, axis)
+				: SeriesPoints(data.Values, data.Count, plotX, plotWidth, xMin, xMax, axis);
+		// g(2)(0) is read from the recorded bars, not from a smoothed curve
+		string readout = spectrum ? SpectrumReadout(shown, culture)
+			: probe.IsCorrelation ? CorrelationReadout(isLine && !started ? default : data, culture)
+			: ReadoutText(isLine, shown, culture);
+		return new ProbeGraphLayout(width, height, true, true, style.FontSize, lineWidth, plotX, plotY, plotWidth, plotHeight, yTicks, xTicks, showLabels, curve, probe.Name, readout,
+			xTitle, yTitle, xTitleTop, yTitleColumn, histogram);
+	}
+
+	/// <summary>A correlation detector's readout: g⁽²⁾ at τ = 0, the middle bar; empty before it has one.</summary>
+	private static string CorrelationReadout(in ProbeGraphData data, IFormatProvider culture) =>
+		data.Profile is { Length: > 0 } bars && bars[bars.Length / 2] > 0f ? "g(2)(0) = " + bars[bars.Length / 2].ToString("0.000", culture) : "";
+
+	/// <summary>What the horizontal axis of a probe's graph is: a correlation's delay, the frequency of a spectrum, the position along a line, else the step.</summary>
+	public static ProbeAxisTitle XAxisTitleOf(Probe probe) =>
+		probe.IsCorrelation ? ProbeAxisTitle.Delay : probe.ShowsSpectrum ? ProbeAxisTitle.Frequency : probe.ShowsProfile ? ProbeAxisTitle.Position : ProbeAxisTitle.Step;
+
+	/// <summary>What the vertical axis of a probe's graph is: a correlation, a detector's detections, a spectrum's or the field's amplitude, else the intensity, plain or integrated.</summary>
+	public static ProbeAxisTitle YAxisTitleOf(Probe probe) => probe.Detector switch
+	{
+		ProbeDetector.Correlation => ProbeAxisTitle.Correlation,
+		ProbeDetector.Counting when !probe.ShowsSpectrum => ProbeAxisTitle.DetectionsPerStep,
+		ProbeDetector.Imaging => ProbeAxisTitle.Detections,
+		_ when probe.ShowsSpectrum || probe.Layer == ProbeLayer.Field => ProbeAxisTitle.Amplitude,
+		_ => probe.Measurement == ProbeMeasurement.IntegratedValue ? ProbeAxisTitle.IntegratedIntensity : ProbeAxisTitle.Intensity,
+	};
+
+	/// <summary>Points of a spectrum across the frequency axis (<see cref="SpectrumOf"/>), enough that a peak is never lost between two.</summary>
+	public const int SpectrumPoints = 1024;
+
+	/// <summary>The spectrum's samples go back this many time constants, where the weight has fallen to 1e-5.</summary>
+	private const double SpectrumDepth = 11.5;
+
+	/// <summary>Largest transform a spectrum takes, 2²¹ points (<see cref="Probe.MaxTimeConstant"/>).</summary>
+	private const int MaxTransform = 1 << 21;
+
+	/// <summary>A probe's series as its spectrum graph's data: the spectrum as the profile, the axis top as its length; empty without two samples.</summary>
+	private static ProbeGraphData SpectrumData(Probe probe, in ProbeGraphData data)
+	{
+		float[]? spectrum = SpectrumOf(probe, data.Values, data.Count, data.FrequencyScale, out double top);
+		return new ProbeGraphData(null, 0, spectrum, top, data.StepsSampled) { FrequencyScale = data.FrequencyScale };
+	}
+
+	/// <summary>
+	/// The amplitude spectrum of the first <paramref name="count"/> values of a probe's series at the last of them (2026-11-19,
+	/// the user's request): sample i counts with the weight r^age, r = e^(−1 / <see cref="Probe.TimeConstant"/>), back to
+	/// <see cref="SpectrumDepth"/> time constants or the start step, and the transform is divided by the weights' sum, so a sine of
+	/// amplitude A comes out as A at its frequency. The weighted mean is taken out first and is the point at 0, its magnitude: the
+	/// constant part of an intensity or a rectified field. A run shorter than a few time constants starts abruptly inside the
+	/// window, which adds side lobes beside a peak. The frequencies are in source frequency units,
+	/// level L being ω = L / 255 × 0.5 × <paramref name="frequencyScale"/> radians per step as for a source, from 0 to
+	/// <see cref="Probe.MaxFrequency"/> or the grid's limit at π radians per step, whichever is lower. Computed by a zero-padded
+	/// radix-2 transform with bins at most half a point apart, each of the <see cref="SpectrumPoints"/> points taking the largest
+	/// bin within half a point of it, so a narrow peak keeps its height. Non-finite samples count as 0. With
+	/// <see cref="Probe.AverageSpectrum"/> the spectrum is the average over the whole recording instead
+	/// (<see cref="AveragedSpectrum"/>); with <see cref="Probe.Smoothing"/> it is smoothed in power (<see cref="Smoothed"/>). Thread-free.
+	/// </summary>
+	/// <param name="probe">Provides the time constant, the axis top and the start step.</param>
+	/// <param name="values">The series, or null.</param>
+	/// <param name="count">Samples to use, from the first.</param>
+	/// <param name="frequencyScale">The run's source frequency scale; 0 or less for the default.</param>
+	/// <param name="top">Receives the axis top in source frequency units.</param>
+	/// <returns>The amplitudes at <see cref="SpectrumPoints"/> frequencies evenly from 0 to <paramref name="top"/>, or null with fewer than two samples.</returns>
+	public static float[]? SpectrumOf(Probe probe, float[]? values, int count, double frequencyScale, out double top)
+	{
+		double scale = frequencyScale > 0.0 ? frequencyScale : Simulation.DefaultSourceFrequencyScale;
+		// level -> cycles a step: L / 255 × 0.5 × scale / 2π
+		double cyclesPerLevel = 0.5 * scale / 255.0 / (2.0 * Math.PI);
+		top = Math.Clamp(probe.MaxFrequency, Probe.MinMaxFrequency, Probe.MaxMaxFrequency);
+		top = Math.Min(top, 0.5 / cyclesPerLevel);
+		int start = Math.Max(0, probe.StartAfter);
+		if (values == null || count - start < 2)
+		{
+			return null;
+		}
+		double tau = Math.Clamp(probe.TimeConstant, Probe.MinTimeConstant, Probe.MaxTimeConstant);
+		float[] result = probe.AverageSpectrum
+			? AveragedSpectrum(values, count, start, tau, top, cyclesPerLevel)
+			: FadingSpectrum(values, count, start, tau, top, cyclesPerLevel);
+		if (probe.Smoothing > 0.0)
+		{
+			// smoothed in power, the constant part at 0 left out
+			result = Smoothed(result, 1, probe.Smoothing * (SpectrumPoints - 1) / top, true);
+		}
+		return result;
+	}
+
+	/// <summary>Stretches of an averaged spectrum (<see cref="Probe.AverageSpectrum"/>) are this many time constants long.</summary>
+	private const double AveragedStretch = 3.0;
+
+	/// <summary>
+	/// The averaged spectrum (2026-12-03, Jeroen's request; Welch's method): the samples from <paramref name="start"/> on are cut
+	/// into stretches of <see cref="AveragedStretch"/> time constants, the newest ending at the last sample and each half
+	/// overlapping the next (all of them in one stretch when there are fewer), each with its own mean taken out and weighted by a
+	/// Hann window, and the power of each frequency averaged over the stretches. The window's equivalent width, 1.5 / stretch, is
+	/// the fading window's, 1 / (2 τ), so a peak is as wide as there; a sine of amplitude A still comes out as A, and the scatter
+	/// of a random signal falls with the square root of the stretches' number. Each stretch is zero-padded fourfold, and a point
+	/// between two bins is interpolated between them. The point at 0 is the magnitude of the stretches' mean.
+	/// </summary>
+	private static float[] AveragedSpectrum(float[] values, int count, int start, double tau, double top, double cyclesPerLevel)
+	{
+		int length = (int)Math.Min(count - start, Math.Min(Math.Ceiling(AveragedStretch * tau), MaxTransform / 4));
+		int hop = Math.Max(1, length / 2);
+		int size = 1;
+		while (size < 4L * length && size < MaxTransform)
+		{
+			size <<= 1;
+		}
+		var window = new double[length];
+		double windowSum = 0.0;
+		for (int k = 0; k < length; k++)
+		{
+			// a periodic Hann window, which with a half overlap gives every sample the same weight in all
+			window[k] = 0.5 - 0.5 * Math.Cos(2.0 * Math.PI * (k + 0.5) / length);
+			windowSum += window[k];
+		}
+		int lastBin = size / 2;
+		var power = new double[lastBin + 1];
+		var re = new double[size];
+		var im = new double[size];
+		int stretches = 0;
+		double means = 0.0;
+		for (int end = count; end - length >= start; end -= hop)
+		{
+			int first = end - length;
+			double sum = 0.0;
+			for (int k = 0; k < length; k++)
+			{
+				float value = values[first + k];
+				sum += float.IsFinite(value) ? value * window[k] : 0.0;
+			}
+			double mean = sum / windowSum;
+			Array.Clear(re);
+			Array.Clear(im);
+			for (int k = 0; k < length; k++)
+			{
+				float value = values[first + k];
+				re[k] = window[k] * ((float.IsFinite(value) ? value : 0.0) - mean);
+			}
+			Fft(re, im);
+			for (int bin = 0; bin <= lastBin; bin++)
+			{
+				double amplitude = Math.Sqrt(re[bin] * re[bin] + im[bin] * im[bin]) / windowSum * 2.0;
+				power[bin] += amplitude * amplitude;
+			}
+			means += mean;
+			stretches++;
+		}
+		var spectrum = new float[SpectrumPoints];
+		if (stretches == 0)
+		{
+			return spectrum;
+		}
+		double binsPerLevel = cyclesPerLevel * size;
+		double half = top / (SpectrumPoints - 1) / 2.0;
+		double Amplitude(int bin) => Math.Sqrt(power[bin] / stretches);
+		spectrum[0] = (float)Math.Abs(means / stretches);
+		for (int j = 1; j < SpectrumPoints; j++)
+		{
+			double level = top * j / (SpectrumPoints - 1);
+			int first = Math.Max(0, (int)Math.Ceiling((level - half) * binsPerLevel));
+			int last = Math.Min(lastBin, (int)Math.Floor((level + half) * binsPerLevel));
+			double peak = 0.0;
+			if (first <= last)
+			{
+				for (int bin = first; bin <= last; bin++)
+				{
+					peak = Math.Max(peak, Amplitude(bin));
+				}
+			}
+			else
+			{
+				double at = Math.Min(lastBin, level * binsPerLevel);
+				int below = Math.Min(lastBin - 1, (int)Math.Floor(at));
+				double fraction = at - below;
+				peak = Amplitude(below) * (1.0 - fraction) + Amplitude(below + 1) * fraction;
+			}
+			spectrum[j] = (float)peak;
+		}
+		return spectrum;
+	}
+
+	/// <summary>
+	/// A curve smoothed by a Gaussian of <paramref name="width"/> points at half its maximum, from point <paramref name="first"/>
+	/// on (the points before it are kept as they are and take no part); in power (the squares averaged, the root taken) when
+	/// <paramref name="power"/>, as a spectrum is; at the ends the weights inside the curve alone count, and non-finite points
+	/// take no part. A width under half a point leaves the curve as it is. Returns a new array; thread-free.
+	/// </summary>
+	/// <param name="curve">The curve.</param>
+	/// <param name="first">The first point to smooth.</param>
+	/// <param name="width">The full width at half maximum in points.</param>
+	/// <param name="power">Whether to smooth the squares.</param>
+	public static float[] Smoothed(float[] curve, int first, double width, bool power)
+	{
+		if (!(width >= 0.5) || curve.Length - first < 2)
+		{
+			return curve;
+		}
+		double sigma = width / (2.0 * Math.Sqrt(2.0 * Math.Log(2.0)));
+		int radius = (int)Math.Min(curve.Length, Math.Ceiling(3.0 * sigma));
+		var kernel = new double[radius + 1];
+		for (int d = 0; d <= radius; d++)
+		{
+			kernel[d] = Math.Exp(-0.5 * d * d / (sigma * sigma));
+		}
+		var smoothed = (float[])curve.Clone();
+		for (int i = first; i < curve.Length; i++)
+		{
+			double sum = 0.0, weights = 0.0;
+			int from = Math.Max(first, i - radius), to = Math.Min(curve.Length - 1, i + radius);
+			for (int j = from; j <= to; j++)
+			{
+				float value = curve[j];
+				if (float.IsFinite(value))
+				{
+					double w = kernel[Math.Abs(i - j)];
+					sum += w * (power ? (double)value * value : value);
+					weights += w;
+				}
+			}
+			smoothed[i] = weights > 0.0 ? (float)(power ? Math.Sqrt(sum / weights) : sum / weights) : float.NaN;
+		}
+		return smoothed;
+	}
+
+	/// <summary>The spectrum over the fading window of the last <see cref="SpectrumDepth"/> time constants (<see cref="SpectrumOf"/>).</summary>
+	private static float[] FadingSpectrum(float[] values, int count, int start, double tau, double top, double cyclesPerLevel)
+	{
+		int n = (int)Math.Min(count - start, Math.Min(Math.Ceiling(SpectrumDepth * tau), MaxTransform));
+		double topCycles = top * cyclesPerLevel;
+		long wanted = Math.Max(n, (long)Math.Ceiling(2.0 * (SpectrumPoints - 1) / topCycles));
+		int size = 1;
+		while (size < wanted && size < MaxTransform)
+		{
+			size <<= 1;
+		}
+		var re = new double[size];
+		var im = new double[size];
+		// the weights, newest 1, and the weighted mean, which is taken out before the transform and shown at 0 alone: left in, its
+		// peak spread into the bins beside 0, which count twice as a sine's do, and read as twice the constant
+		double retention = Math.Exp(-1.0 / tau);
+		double weight = 1.0;
+		double weights = 0.0;
+		double sum = 0.0;
+		for (int k = n - 1; k >= 0; k--)
+		{
+			float value = values[count - n + k];
+			re[k] = weight;
+			sum += float.IsFinite(value) ? value * weight : 0.0;
+			weights += weight;
+			weight *= retention;
+		}
+		double mean = sum / weights;
+		for (int k = 0; k < n; k++)
+		{
+			float value = values[count - n + k];
+			re[k] *= (float.IsFinite(value) ? value : 0.0) - mean;
+		}
+		Fft(re, im);
+		var spectrum = new float[SpectrumPoints];
+		double binsPerLevel = cyclesPerLevel * size;
+		int lastBin = size / 2;
+		double Amplitude(int bin) => Math.Sqrt(re[bin] * re[bin] + im[bin] * im[bin]) / weights * 2.0;
+		double half = top / (SpectrumPoints - 1) / 2.0;
+		spectrum[0] = (float)Math.Abs(mean);
+		for (int j = 1; j < SpectrumPoints; j++)
+		{
+			double level = top * j / (SpectrumPoints - 1);
+			int first = Math.Max(0, (int)Math.Ceiling((level - half) * binsPerLevel));
+			int last = Math.Min(lastBin, (int)Math.Floor((level + half) * binsPerLevel));
+			double peak = 0.0;
+			if (first <= last)
+			{
+				for (int bin = first; bin <= last; bin++)
+				{
+					peak = Math.Max(peak, Amplitude(bin));
+				}
+			}
+			else
+			{
+				int nearest = Math.Min(lastBin, (int)Math.Round(level * binsPerLevel));
+				peak = Amplitude(nearest);
+			}
+			spectrum[j] = (float)peak;
+		}
+		return spectrum;
+	}
+
+	/// <summary>An in-place iterative radix-2 Fourier transform, X_k = Σ x_n e^(−2πikn/N); the length must be a power of two.</summary>
+	private static void Fft(double[] re, double[] im)
+	{
+		int n = re.Length;
+		for (int i = 1, j = 0; i < n; i++)
+		{
+			int bit = n >> 1;
+			for (; (j & bit) != 0; bit >>= 1)
+			{
+				j ^= bit;
+			}
+			j ^= bit;
+			if (i < j)
+			{
+				(re[i], re[j]) = (re[j], re[i]);
+				(im[i], im[j]) = (im[j], im[i]);
+			}
+		}
+		for (int length = 2; length <= n; length <<= 1)
+		{
+			double angle = -2.0 * Math.PI / length;
+			int halfLength = length / 2;
+			for (int k = 0; k < halfLength; k++)
+			{
+				// the twiddle factor directly, once a stage and k, not by a running product, whose rounding grows with the length
+				double wr = Math.Cos(angle * k);
+				double wi = Math.Sin(angle * k);
+				for (int i = 0; i < n; i += length)
+				{
+					int a = i + k;
+					int b = a + halfLength;
+					double tr = re[b] * wr - im[b] * wi;
+					double ti = re[b] * wi + im[b] * wr;
+					re[b] = re[a] - tr;
+					im[b] = im[a] - ti;
+					re[a] += tr;
+					im[a] += ti;
+				}
+			}
+		}
+	}
+
+	/// <summary>A spectrum's readout: "peak" and the frequency of the highest point at or above 1 (below it the constant part sits), placed between the points by a parabola through it and its neighbours; empty without one.</summary>
+	private static string SpectrumReadout(in ProbeGraphData data, IFormatProvider culture)
+	{
+		if (data.Profile is not { Length: > 1 } spectrum || data.ProfileLength <= 0.0)
+		{
+			return "";
+		}
+		int best = -1;
+		for (int j = 0; j < spectrum.Length; j++)
+		{
+			double level = data.ProfileLength * j / (spectrum.Length - 1);
+			if (level >= 1.0 && float.IsFinite(spectrum[j]) && spectrum[j] > 0f && (best < 0 || spectrum[j] > spectrum[best]))
+			{
+				best = j;
+			}
+		}
+		if (best < 0)
+		{
+			return "";
+		}
+		// between the points: the vertex of the parabola through the highest point and its neighbours, at most half a point off
+		double offset = 0.0;
+		if (best > 0 && best < spectrum.Length - 1)
+		{
+			double left = spectrum[best - 1], centre = spectrum[best], right = spectrum[best + 1];
+			double curvature = left - 2.0 * centre + right;
+			if (curvature < 0.0)
+			{
+				offset = Math.Clamp(0.5 * (left - right) / curvature, -0.5, 0.5);
+			}
+		}
+		return "peak " + FormatTick(data.ProfileLength * (best + offset) / (spectrum.Length - 1), culture);
 	}
 
 	/// <summary>Short readout for the title strip: "max" of the profile or "=" the latest series value; empty when there is no valid value.</summary>
@@ -768,6 +1259,132 @@ public static class ProbeGraph
 		else
 		{
 			BinColumns(profile, 0, count, count - 1, columns, plotX, axis, points);
+		}
+		return [.. points];
+	}
+
+	/// <summary>
+	/// An imaging detector's profile as a histogram's outline: a bar per bin of <paramref name="binSize"/> samples (every sample
+	/// of a bin holds the bin's detections, the last bin shorter), each sample centred on its place along the line as
+	/// <see cref="ProfilePoints"/> places it, so a bar spans its samples' half-way points; the outline rises from
+	/// <paramref name="baseline"/> at the first bar's left edge, steps from bar to bar and falls back at the last bar's right edge.
+	/// </summary>
+	private static Vector2[] HistogramOfProfile(float[]? profile, int binSize, float plotX, float plotWidth, float baseline, in ValueAxis axis)
+	{
+		if (profile == null || profile.Length < 1)
+		{
+			return [];
+		}
+		int count = profile.Length;
+		binSize = Math.Max(1, binSize);
+		var bars = new List<(float Left, float Right, float Top)>();
+		float Edge(double sample) => count > 1 ? (float)(plotX + Math.Clamp(sample / (count - 1.0), 0.0, 1.0) * plotWidth) : plotX + (sample <= 0.0 ? 0f : plotWidth);
+		for (int first = 0; first < count; first += binSize)
+		{
+			int last = Math.Min(count, first + binSize) - 1;
+			float value = profile[first];
+			if (float.IsFinite(value))
+			{
+				bars.Add((Edge(first - 0.5), Edge(last + 0.5), axis.ToPixel(value)));
+			}
+		}
+		return Outline(bars, baseline);
+	}
+
+	/// <summary>
+	/// A counting detector's series as a histogram's outline: a bar per step (sample i belongs to step i + 1, as in
+	/// <see cref="SeriesPoints"/>), from half a step before it to half a step after; with more steps than half the pixel
+	/// columns, a bar per two columns as high as the most detections of a step within them (the height a bar per step would
+	/// reach there). The bars are a pixel apart (<see cref="Outline"/>).
+	/// </summary>
+	private static Vector2[] HistogramOfSeries(float[]? values, int count, float plotX, float plotWidth, double xMin, double xMax, float baseline, in ValueAxis axis)
+	{
+		if (values == null || count < 1 || xMax <= xMin)
+		{
+			return [];
+		}
+		int firstIndex = Math.Max(0, (int)Math.Floor(xMin) - 1);
+		int lastIndex = Math.Min(count - 1, (int)Math.Ceiling(xMax));
+		if (lastIndex < firstIndex)
+		{
+			return [];
+		}
+		double xScale = plotWidth / (xMax - xMin);
+		float X(double step) => (float)Math.Clamp(plotX + (step - xMin) * xScale, plotX, plotX + plotWidth);
+		var bars = new List<(float Left, float Right, float Top)>();
+		// a bar per step while each is two pixels wide or more (a pixel of it and the gap), else a bar per two pixel columns
+		int columns = Math.Max(1, (int)plotWidth / 2);
+		if (lastIndex - firstIndex + 1 <= columns)
+		{
+			for (int i = firstIndex; i <= lastIndex; i++)
+			{
+				if (float.IsFinite(values[i]))
+				{
+					bars.Add((X(i + 0.5), X(i + 1.5), axis.ToPixel(values[i])));
+				}
+			}
+		}
+		else
+		{
+			// one bar per pixel column: the steps whose centres fall in it, their highest count
+			double stepsPerColumn = (xMax - xMin) / columns;
+			for (int column = 0; column < columns; column++)
+			{
+				double from = xMin + column * stepsPerColumn, to = from + stepsPerColumn;
+				int a = Math.Max(firstIndex, (int)Math.Ceiling(from) - 1), b = Math.Min(lastIndex, (int)Math.Ceiling(to) - 2);
+				float top = float.NaN;
+				for (int i = a; i <= b; i++)
+				{
+					if (float.IsFinite(values[i]) && !(values[i] <= top))
+					{
+						top = values[i];
+					}
+				}
+				if (float.IsFinite(top))
+				{
+					bars.Add((plotX + 2 * column, plotX + 2 * column + 2, axis.ToPixel(top)));
+				}
+			}
+		}
+		return Outline(bars, baseline);
+	}
+
+	/// <summary>The space between two bars of a histogram, in pixels.</summary>
+	public const float BarGap = 1f;
+
+	/// <summary>
+	/// The outline of bars left to right: up from <paramref name="baseline"/> at the first bar's left edge, along each bar's top,
+	/// down to the baseline where a gap separates two bars and back up at the next, and down at the last bar's right edge.
+	/// </summary>
+	private static Vector2[] Outline(List<(float Left, float Right, float Top)> bars, float baseline)
+	{
+		var points = new List<Vector2>(bars.Count * 4);
+		for (int i = 0; i < bars.Count; i++)
+		{
+			(float left, float right, float top) = bars[i];
+			// a pixel's gap after every bar two pixels wide or more (2026-12-01, Jeroen's request: separate pillars), so no two bars
+			// meet, the edges on whole pixels so the gaps come out clean; a narrower bar would vanish, and keeps its width
+			if (MathF.Round(right) - MathF.Round(left) >= 2f)
+			{
+				left = MathF.Round(left);
+				right = MathF.Round(right) - BarGap;
+				bars[i] = (left, right, top);
+			}
+			bool joined = i > 0 && Math.Abs(bars[i - 1].Right - left) < 0.01f;
+			if (!joined)
+			{
+				if (i > 0)
+				{
+					points.Add(new Vector2(bars[i - 1].Right, baseline));
+				}
+				points.Add(new Vector2(left, baseline));
+			}
+			points.Add(new Vector2(left, top));
+			points.Add(new Vector2(right, top));
+		}
+		if (bars.Count > 0)
+		{
+			points.Add(new Vector2(bars[^1].Right, baseline));
 		}
 		return [.. points];
 	}

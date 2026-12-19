@@ -467,7 +467,7 @@ public sealed class ProbeGraphOverlay : Panel
 			totalSteps = Math.Max(1, scratch.Spec.Steps);
 			// a scratch trace holds one profile, the frame's own, at index 0
 			return TraceOf(scratch.Spec.Probes, scratch.Traces, probe) is { } scratchTrace
-				? ProbeGraphData.At(scratchTrace, scratch.Frame * scratch.Spec.VisualizeEvery, 0)
+				? ProbeGraphData.At(scratchTrace, scratch.Frame * scratch.Spec.VisualizeEvery, 0, scratch.Spec.Engine.SourceFrequencyScale)
 				: default;
 		}
 		SimulationRun? run = Run;
@@ -477,7 +477,7 @@ public sealed class ProbeGraphOverlay : Panel
 			return default;
 		}
 		return TraceOf(run.Spec.Probes, run.Traces, probe) is { } trace
-			? ProbeGraphData.At(trace, Frame * run.Spec.VisualizeEvery, Frame)
+			? ProbeGraphData.At(trace, Frame * run.Spec.VisualizeEvery, Frame, run.Spec.Engine.SourceFrequencyScale)
 			: default;
 	}
 

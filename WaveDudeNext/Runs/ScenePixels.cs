@@ -27,4 +27,32 @@ namespace WaveDudeNext.Runs;
 /// <param name="Height">Image height in pixels (= canvas height).</param>
 /// <param name="StrideBytes">Bytes per row, at least 4 × <paramref name="Width"/>.</param>
 /// <param name="Bgra">Pixel bytes, B, G, R, A per pixel, <paramref name="Height"/> rows of <paramref name="StrideBytes"/>.</param>
-public sealed record ScenePixels(int Width, int Height, int StrideBytes, byte[] Bgra);
+public sealed record ScenePixels(int Width, int Height, int StrideBytes, byte[] Bgra)
+{
+	/// <summary>
+	/// The χ⁽²⁾ coefficient per pixel (row-major, <see cref="Width"/> × <see cref="Height"/>) painted by the nonlinear parts, or
+	/// null when the scene has none; an image carries no such channel. Not modified after construction.
+	/// </summary>
+	public float[]? Chi2 { get; init; }
+
+	/// <summary>The χ⁽³⁾ coefficient per pixel, as <see cref="Chi2"/>.</summary>
+	public float[]? Chi3 { get; init; }
+
+	/// <summary>
+	/// The dispersive material of each pixel (row-major, <see cref="Width"/> × <see cref="Height"/>; 2026-11-30): 0 for none, k for
+	/// <see cref="DispersiveMaterials"/>[k − 1], painted by the dispersive parts; null when the scene has none. Not modified after construction.
+	/// </summary>
+	public byte[]? Dispersion { get; init; }
+
+	/// <summary>The materials <see cref="Dispersion"/> names, at most 255; null with it.</summary>
+	public Engine.DispersiveMaterial[]? DispersiveMaterials { get; init; }
+
+	/// <summary>
+	/// The gain medium of each pixel (row-major, <see cref="Width"/> × <see cref="Height"/>; 2026-11-30): 0 for none, k for
+	/// <see cref="GainMedia"/>[k − 1], painted by the gain parts; null when the scene has none. Not modified after construction.
+	/// </summary>
+	public byte[]? Gain { get; init; }
+
+	/// <summary>The gain media <see cref="Gain"/> names, at most 255; null with it.</summary>
+	public Engine.GainMaterial[]? GainMedia { get; init; }
+}

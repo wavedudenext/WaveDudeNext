@@ -142,16 +142,19 @@ try {
 	Check "the shown frame lands as tiny_field_0000.png (the frame number, padded like a sequence's files)" (WaitFor { Test-Path $still } 20000) ((Find "StatusMessage").Current.Name)
 	Check "and is a PNG, with the status bar reporting one frame" ((IsPng $still) -and (WaitFor { (Find "StatusMessage").Current.Name -like "Exported 1 frames to *tiny_field_0000.png*" } 5000)) ((Find "StatusMessage").Current.Name)
 
-	# File > Examples (2026-10-29): the shipped examples embedded in the app; New, Open, Recent, Examples; Right opens the list
-	# on the first one; Enter replaces the project (the edits are discarded through WAVEDUDE_DISCARD_EDITS) with an unsaved one
+	# File > Examples (2026-10-29): the shipped examples embedded in the app; New, Open, Recent, Examples; Right opens the
+	# subjects (2026-12-03) on the first, Right again its list on the first example; Enter replaces the project (the edits are
+	# discarded through WAVEDUDE_DISCARD_EDITS) with an unsaved one
 	Step "F10" 0x79 150; Step "Down" $VK_DOWN 150
 	for ($i = 0; $i -lt 3; $i++) { Step "Down" $VK_DOWN 80 }
 	Check "'Examples' sits below Recent in the File menu" ((PopupFocusedId) -eq "MenuExamples") (PopupFocusedId)
 	Step "Right" $VK_RIGHT 300
+	Check "the subjects open on the first, Sources & coherence" ((PopupFocusedId) -eq "MenuExamplesSourcesAndCoherence") (PopupFocusedId)
+	Step "Right" $VK_RIGHT 300
 	Check "the list opens on the first example" ((PopupFocusedId) -eq "MenuExample01") (PopupFocusedId)
 	Check "whose entry reads '1. Source Mirror Probe'" (PopupItemVisible "1. Source Mirror Probe")
 	Step "Enter" $VK_RETURN 500
-	Check "the example replaces the project: frames 0 to 1249, its file name in the title (2026-10-29)" ((WaitFor { (Frame) -like "* / 1249" } 5000) -and ($win.Current.Name -like "*Example01_Source_Mirror_Probe.wdproj")) ("{0}; title '{1}'" -f (Frame), $win.Current.Name)
+	Check "the example replaces the project: frames 0 to 1249, named after its menu entry in the title (2026-12-11)" ((WaitFor { (Frame) -like "* / 1249" } 5000) -and ($win.Current.Name -like "*Example 1.1 Source Mirror Probe.wdproj")) ("{0}; title '{1}'" -f (Frame), $win.Current.Name)
 	Check "the app never took the foreground" ((Foreground) -ne "APP") (Foreground)
 }
 finally {

@@ -75,6 +75,10 @@ public partial class ProjectTree : UserControl
 	public static readonly StyledProperty<ObservableCollection<object>?> SelectedItemsProperty =
 		AvaloniaProperty.Register<ProjectTree, ObservableCollection<object>?>(nameof(SelectedItems));
 
+	/// <summary>Identifies the <see cref="EditingMember"/> property.</summary>
+	public static readonly StyledProperty<IGroupMember?> EditingMemberProperty =
+		AvaloniaProperty.Register<ProjectTree, IGroupMember?>(nameof(EditingMember));
+
 	/// <summary>Identifies the <see cref="RevealRequest"/> property.</summary>
 	public static readonly StyledProperty<RevealRequest?> RevealRequestProperty =
 		AvaloniaProperty.Register<ProjectTree, RevealRequest?>(nameof(RevealRequest));
@@ -92,6 +96,7 @@ public partial class ProjectTree : UserControl
 		("TreeSources", "Source"),
 		("TreeParts", "Part"),
 		("TreeProbes", "Probe"),
+		("TreeGroups", "Group"),
 		("TreeColorSchemes", "ColorSchemes"),
 	];
 
@@ -103,7 +108,9 @@ public partial class ProjectTree : UserControl
 	/// </summary>
 	private static readonly (Type Type, string Header, string Drawing)[] OpticKinds =
 	[
-		(typeof(LensPart), "MenuAddLens", "Lens"),
+		// a lens and a mirror, both a LensPart, each with starting values of its own (2026-12-02, Jeroen's request; the mirror's
+		// entry is MirrorEntry, its parameter a PartPreset)
+		(typeof(LensPart), "MenuAddLens", "LensConvexConvex"),
 		(typeof(FresnelLensPart), "MenuAddFresnelLens", "FresnelLens"),
 		(typeof(FiberPart), "MenuAddFiber", "Fiber"),
 		(typeof(BraggReflectorPart), "MenuAddBraggReflector", "BraggReflector"),
@@ -111,12 +118,15 @@ public partial class ProjectTree : UserControl
 		(typeof(ZonePlatePart), "MenuAddZonePlate", "ZonePlate"),
 		(typeof(DiffuserPart), "MenuAddDiffuser", "Diffuser"),
 		(typeof(InterferenceFilterPart), "MenuAddInterferenceFilter", "InterferenceFilter"),
+		// a line of text over the pictures and in the export (2026-12-11, Jeroen's design), as in the WPF head
+		(typeof(TextLabelPart), "MenuAddTextLabel", "TextLabel"),
 	];
 
 	private static readonly (Type Type, string Header, string Drawing)[] GratingKinds =
 	[
 		(typeof(SimpleGratingPart), "MenuAddSimpleGrating", "SimpleGrating"),
 		(typeof(FacettedGratingPart), "MenuAddFacettedGrating", "FacettedGrating"),
+		(typeof(MultiSlitPart), "MenuAddMultiSlit", "MultiSlit"),
 	];
 
 	private static readonly (Type Type, string Header, string Drawing)[] MetaSurfaceKinds =
@@ -253,6 +263,13 @@ public partial class ProjectTree : UserControl
 	{
 		get => GetValue(SelectedItemsProperty);
 		set => SetValue(SelectedItemsProperty, value);
+	}
+
+	/// <summary>The group member being edited on its own (the main view's <c>Selection.Editing</c>), which ticks the Group submenu's entry.</summary>
+	public IGroupMember? EditingMember
+	{
+		get => GetValue(EditingMemberProperty);
+		set => SetValue(EditingMemberProperty, value);
 	}
 
 	/// <summary>The commands the rows, the toolbar, the keys and the context menu run: the window's, once it hands them over.</summary>
@@ -489,7 +506,8 @@ public partial class ProjectTree : UserControl
 			_rootChildren.Add(new NamedCollection(Folders[0].Key, project.Sources, typeof(Source)));
 			_rootChildren.Add(new NamedCollection(Folders[1].Key, project.Parts, typeof(OpticalPart)));
 			_rootChildren.Add(new NamedCollection(Folders[2].Key, project.Probes, typeof(Probe)));
-			_rootChildren.Add(new NamedCollection(Folders[3].Key, project.ColorSchemes, typeof(ColorScheme)));
+			_rootChildren.Add(new NamedCollection(Folders[3].Key, project.Groups, typeof(ItemGroup)));
+			_rootChildren.Add(new NamedCollection(Folders[4].Key, project.ColorSchemes, typeof(ColorScheme)));
 			project.PropertyChanged += OnProjectPropertyChanged;
 		}
 		_anchor = null;
@@ -716,6 +734,8 @@ public partial class ProjectTree : UserControl
 		menu.Items.Add(new Separator());
 		menu.Items.Add(Entry("MenuProjectToggleSelected", nameof(AppCommands.ToggleSelected), "Insert", "ContextToggleSelected", "ToggleSelected"));
 		menu.Items.Add(Entry("MenuProjectSelectAll", nameof(AppCommands.SelectAll), "Ctrl+A", "ContextSelectAll"));
+		// the selection's group (2026-12-08): a new one, one of the project's (put in as the submenu opens), or none
+		menu.Items.Add(GroupMenu.Create(() => Project, () => (IEnumerable<object>?)SelectedItems ?? [], () => Commands, () => SelectedItem, () => EditingMember));
 		menu.Items.Add(new Separator());
 		menu.Items.Add(Entry("MenuProjectToggleEnabled", nameof(AppCommands.ToggleEnabled), "Space", drawing: "ToggleEnabled"));
 		menu.Items.Add(Entry("MenuProjectDuplicate", nameof(AppCommands.Duplicate), "Ctrl+D", drawing: "Duplicate"));
@@ -788,13 +808,28 @@ public partial class ProjectTree : UserControl
 	/// </summary>
 	private IEnumerable<Control> ProbeKindEntries()
 	{
-		yield return ProbeEntry(ProbeDetector.Standard, "MenuAddStandardProbe", "Probe");
+		// the standard probes, a submenu of what each measures (2026-12-01, Jeroen's request): the entry's ProbePreset is the parameter
+		var standard = new MenuItem { Icon = new IconView { Drawing = "Probe" } };
+		standard[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuAddStandardProbe");
+		standard[!ToolTip.TipProperty] = new DynamicResourceExtension("Detector.Standard");
+		AutomationProperties.SetAutomationId(standard, "AddProbe:Standard");
+		foreach (ProbePreset preset in Enum.GetValues<ProbePreset>())
+		{
+			var item = new MenuItem { Icon = new IconView { Drawing = "Probe" }, CommandParameter = preset, Tag = preset };
+			item.Bind(MenuItem.CommandProperty, CommandBinding(nameof(AppCommands.AddProbe)));
+			item[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuAddProbe" + preset);
+			AutomationProperties.SetAutomationId(item, "AddProbe:" + preset);
+			standard.Items.Add(item);
+		}
+		yield return standard;
 		var probabilistic = new MenuItem { Icon = new IconView { Drawing = "CountingDetector" } };
 		probabilistic[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension("MenuAddProbabilistic");
 		AutomationProperties.SetAutomationId(probabilistic, "AddProbe:Probabilistic");
 		probabilistic.Items.Add(ProbeEntry(ProbeDetector.Counting, "MenuAddCountingDetector", "CountingDetector"));
 		probabilistic.Items.Add(ProbeEntry(ProbeDetector.Imaging, "MenuAddImagingDetector", "ImagingDetector"));
 		yield return probabilistic;
+		// the g(2) correlation detector (2026-12-01, Jeroen's request), not probabilistic: two sites' intensities correlated
+		yield return ProbeEntry(ProbeDetector.Correlation, "MenuAddCorrelationDetector", "CorrelationDetector");
 	}
 
 	private MenuItem ProbeEntry(ProbeDetector detector, string header, string drawing)
@@ -814,34 +849,41 @@ public partial class ProjectTree : UserControl
 	}
 
 	/// <summary>
-	/// The part entries, the optics first and the plain shapes after a separator, then the Optical logic submenu with the
+	/// The part entries, the optics first and the Geometric shapes submenu after a separator, then the Optical logic submenu with the
 	/// three gates; each runs <see cref="AppCommands.AddPart"/> with the class as the parameter, shows the kind's icon and, as its
 	/// tooltip, the kind's description (the Kind.&lt;Type&gt; string a part's form shows too). A fresh set per call: a
 	/// control has one parent.
 	/// </summary>
 	private IEnumerable<Control> PartKindEntries()
 	{
-		foreach ((Type, string, string) kind in OpticKinds)
+		foreach ((Type Type, string, string) kind in OpticKinds)
 		{
 			yield return KindEntry(kind);
+			if (kind.Type == typeof(LensPart))
+			{
+				yield return PresetEntry(PartPreset.Mirror, "MenuAddMirror", "LensConcaveFlat", nameof(LensPart));
+			}
 		}
+		// a rectangle with a material set (2026-12-03, Jeroen's request), as in the WPF head
+		yield return PresetEntry(PartPreset.GainMedium, "MenuAddGainMedium", "GainMedium", nameof(RectanglePart));
+		yield return PresetEntry(PartPreset.NonlinearMaterial, "MenuAddNonlinearMaterial", "NonlinearMaterial", nameof(RectanglePart));
+		yield return PresetEntry(PartPreset.Fluorescent, "MenuAddFluorescent", "Fluorescent", nameof(RectanglePart));
+		yield return PresetEntry(PartPreset.SaturableAbsorber, "MenuAddSaturableAbsorber", "SaturableAbsorber", nameof(RectanglePart));
 		yield return Submenu("MenuAddDiffractionGratings", "DiffractionGratings", GratingKinds);
 		yield return Submenu("MenuAddMetaSurfaces", "MetaSurfaces", MetaSurfaceKinds);
 		yield return new Separator();
-		foreach ((Type, string, string) kind in ShapeKinds)
-		{
-			yield return KindEntry(kind);
-		}
+		// the plain shapes, a submenu of their own (2026-12-01, Jeroen's request), its icon the polygon's
+		yield return Submenu("MenuAddGeometricShapes", "Polygon", ShapeKinds, "GeometricShapes");
 		yield return new Separator();
 		yield return Submenu("MenuAddOpticalLogic", "OpticalLogic", LogicKinds);
 	}
 
-	/// <summary>A submenu of kinds: its header's text by key, its icon drawing (also its automation id), one entry per kind.</summary>
-	private MenuItem Submenu(string header, string drawing, (Type Type, string Header, string Drawing)[] kinds)
+	/// <summary>A submenu of kinds: its header's text by key, its icon drawing (also its automation id unless <paramref name="id"/> names one), one entry per kind.</summary>
+	private MenuItem Submenu(string header, string drawing, (Type Type, string Header, string Drawing)[] kinds, string? id = null)
 	{
 		var menu = new MenuItem { Icon = new IconView { Drawing = drawing } };
 		menu[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension(header);
-		AutomationProperties.SetAutomationId(menu, "AddPart:" + drawing);
+		AutomationProperties.SetAutomationId(menu, "AddPart:" + (id ?? drawing));
 		foreach ((Type, string, string) kind in kinds)
 		{
 			menu.Items.Add(KindEntry(kind));
@@ -862,7 +904,28 @@ public partial class ProjectTree : UserControl
 		item.Bind(MenuItem.CommandProperty, CommandBinding(nameof(AppCommands.AddPart)));
 		item[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension(kind.Header);
 		item[!ToolTip.TipProperty] = new DynamicResourceExtension("Kind." + kind.Type.Name);
-		AutomationProperties.SetAutomationId(item, "AddPart:" + kind.Drawing);
+		// the lens's entry keeps the id it had (the WPF head's) since its icon is the biconvex profile (2026-12-02)
+		AutomationProperties.SetAutomationId(item, "AddPart:" + (kind.Type == typeof(LensPart) ? "Lens" : kind.Drawing));
+		return item;
+	}
+
+	/// <summary>
+	/// An entry of a <see cref="PartPreset"/> (the Mirror, 2026-12-02; the four materials, 2026-12-03): <see cref="AppCommands.AddPart"/>
+	/// with the preset, its text by key, its icon drawing and the description of its part's class (<paramref name="kind"/>) as its
+	/// tooltip, its automation id "AddPart:" and the preset's name, as in the WPF head.
+	/// </summary>
+	private MenuItem PresetEntry(PartPreset preset, string header, string drawing, string kind)
+	{
+		var item = new MenuItem
+		{
+			Icon = new IconView { Drawing = drawing },
+			CommandParameter = preset,
+			Tag = preset,
+		};
+		item.Bind(MenuItem.CommandProperty, CommandBinding(nameof(AppCommands.AddPart)));
+		item[!HeaderedSelectingItemsControl.HeaderProperty] = new DynamicResourceExtension(header);
+		item[!ToolTip.TipProperty] = new DynamicResourceExtension("Kind." + kind);
+		AutomationProperties.SetAutomationId(item, "AddPart:" + preset);
 		return item;
 	}
 
@@ -976,6 +1039,13 @@ public partial class ProjectTree : UserControl
 		if (DraggableAt(origin) is not { } node || Project is not { } project)
 		{
 			return; // row buttons, check boxes and the expander are clicks, not drags
+		}
+		if (e.ClickCount == 2 && node is IGroupMember member && e.KeyModifiers == KeyModifiers.None && Commands.EditInGroup.CanExecute(member))
+		{
+			// a double click on a group member's row edits it within its group, or ends that (2026-12-10, Jeroen's design)
+			Commands.EditInGroup.Execute(member);
+			e.Handled = true;
+			return;
 		}
 		if (node is INamed && TryModifiedClick(node, e.KeyModifiers))
 		{
@@ -1161,6 +1231,7 @@ public partial class ProjectTree : UserControl
 				Source source => own.Move(source, target.Index),
 				OpticalPart part => own.Move(part, target.Index),
 				Probe probe => own.Move(probe, target.Index),
+				ItemGroup group => own.Move(group, target.Index),
 				ColorScheme scheme => own.Move(scheme, target.Index),
 				_ => false,
 			};
@@ -1211,7 +1282,7 @@ public partial class ProjectTree : UserControl
 		}
 		switch (row.DataContext)
 		{
-			case Source or OpticalPart or Probe or ColorScheme:
+			case Source or OpticalPart or Probe or ItemGroup or ColorScheme:
 				bool before = IsUpperHalf(header, position);
 				return clip.CanPaste(project, row.DataContext)
 					? new PasteTarget(header, before ? InsertionPlacement.Before : InsertionPlacement.After, row.DataContext, before)
@@ -1262,6 +1333,7 @@ public partial class ProjectTree : UserControl
 		Source => Project?.Sources,
 		OpticalPart => Project?.Parts,
 		Probe => Project?.Probes,
+		ItemGroup => Project?.Groups,
 		ColorScheme => Project?.ColorSchemes,
 		_ => null,
 	};

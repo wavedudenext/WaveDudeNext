@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1116737620">
+	<Description>Effect of dispersion shown in a tube made of a strongly dispersive medium.</Description>
+	<Scene Width="2500" Height="400" />
+	<Simulation Steps="3000" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="10" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="7.6" />
+	</Display>
+	<Source Name="Source f=100" X="83" Y="202" Mode="Pulsed" PulseWidth="4" Kind="GaussianBeam" />
+	<Lens Name="Collimating lens" X="340" Y="202" Coating="3" RefractiveIndex="1.7" Diameter="300" R1="500" R2="-500" Thickness="60" />
+	<Rectangle Name="Dispersive medium" X="1076" Y="203" Coating="4" Dispersive="true" ReferenceLevel="110" DispersionCoefficient="0.09" Length="1382" Width="344" />
+	<Probe Name="Pulse width vs position, field" Kind="Line" AX="390" AY="202" BX="1764" BY="205" BoxSize="Custom" BoxX="1925" BoxY="18" BoxWidth="551" BoxHeight="364" />
+	<Probe Name="Pulse width vs position, intensity" Layer="Intensity" Measurement="Value" Kind="Line" AX="390" AY="202" BX="1763" BY="205" BoxSize="Custom" BoxX="1925" BoxY="21" BoxWidth="565" BoxHeight="363" />
+</Project>

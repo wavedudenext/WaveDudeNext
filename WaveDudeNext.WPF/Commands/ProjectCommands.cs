@@ -62,6 +62,21 @@ public static class ProjectCommands
 	/// <summary>Flips a source's or part's Enabled or a probe's Active (the tree's check boxes; Space on the selected row).</summary>
 	public static readonly RoutedUICommand ToggleEnabled = new("Enable or disable", nameof(ToggleEnabled), typeof(ProjectCommands));
 
+	/// <summary>Makes a new group of the selected sources, parts and probes ("+ New group" in the Group submenus, 2026-12-08).</summary>
+	public static readonly RoutedUICommand NewGroup = new("New group", nameof(NewGroup), typeof(ProjectCommands));
+
+	/// <summary>Puts the selected sources, parts and probes into the <see cref="WaveDudeNext.Model.ItemGroup"/> given as parameter.</summary>
+	public static readonly RoutedUICommand JoinGroup = new("Join group", nameof(JoinGroup), typeof(ProjectCommands));
+
+	/// <summary>Takes the selected sources, parts and probes out of their groups ("No group").</summary>
+	public static readonly RoutedUICommand LeaveGroup = new("No group", nameof(LeaveGroup), typeof(ProjectCommands));
+
+	/// <summary>Puts a group's centre back on its members' centroid; the parameter is the group or a member, or null for the current item.</summary>
+	public static readonly RoutedUICommand RecentreGroup = new("Re-centre group", nameof(RecentreGroup), typeof(ProjectCommands));
+
+	/// <summary>Edits a group member on its own, or ends that (2026-12-10); the parameter is the member, or null for the current item.</summary>
+	public static readonly RoutedUICommand EditInGroup = new("Edit within group", nameof(EditInGroup), typeof(ProjectCommands));
+
 	/// <summary>Picks an image file and embeds it as the scene image.</summary>
 	public static readonly RoutedUICommand BrowseSceneImage = new("Browse for a scene image", nameof(BrowseSceneImage), typeof(ProjectCommands));
 

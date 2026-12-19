@@ -27,6 +27,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              xmlns:panes="using:WaveDudeNext.App.Panes"
              xmlns:views="using:WaveDudeNext.App.Views"
              xmlns:model="using:WaveDudeNext.Model"
+             xmlns:ui="using:WaveDudeNext.UI"
              xmlns:rendering="using:WaveDudeNext.Rendering"
              x:Class="WaveDudeNext.App.Views.PartCommonView"
              x:DataType="model:OpticalPart">
@@ -34,7 +35,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 		<converters:KindDescriptionConverter x:Key="KindDescription" />
 	</UserControl.Resources>
 
-	<!-- the members every part has: name, enabled, centre and angle; placed first in each kind's form -->
+	<!-- the members every part has: the kind's description, centre and angle with the kind's size rows, name, enabled; placed first in each kind's form -->
 	<StackPanel>
 		<!-- what this kind is (upstream's choice, beside the Add part menu's tooltips): the Kind.<Type> string under a header
 		     whose chevron turns while it is open; open or closed is one user setting for every kind, bound in the code-behind -->
@@ -50,26 +51,46 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 			</TextBlock.Text>
 		</TextBlock>
 
-		<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionGeneral}" />
-		<controls:FormPanel>
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Name}" />
-			<TextBox Text="{Binding Name}" ToolTip.Tip="{meta:Hint model:OpticalPart.Name}" AutomationProperties.AutomationId="PartName" />
+		<!-- the name and Enabled second, under the description (2026-12-07, Jeroen's request: Description, General, then size and position) -->
+		<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+		<StackPanel controls:FormSection.Key="SectionGeneral">
+			<controls:FormPanel>
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Name}" />
+				<TextBox Text="{Binding Name}" ToolTip.Tip="{meta:Hint model:OpticalPart.Name}" AutomationProperties.AutomationId="PartName" />
 
-			<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:OpticalPart.Enabled}"
-			          IsChecked="{Binding Enabled}" ToolTip.Tip="{meta:Hint model:OpticalPart.Enabled}" AutomationProperties.AutomationId="PartEnabled" />
-		</controls:FormPanel>
+				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:OpticalPart.Enabled}"
+				          IsChecked="{Binding Enabled}" ToolTip.Tip="{meta:Hint model:OpticalPart.Enabled}" AutomationProperties.AutomationId="PartEnabled" />
 
-		<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionPosition}" />
-		<controls:FormPanel>
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.X}" />
-			<controls:NumberBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:OpticalPart.X}" AutomationProperties.AutomationId="PartX" />
+				<!-- the group the part moves and turns with (2026-12-08): none, or one of the project's -->
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Group}" />
+				<controls:GroupComboBox ItemsSource="{Binding $parent[panes:PropertiesPane].Project.Groups, Converter={x:Static converters:GroupChoicesConverter.Instance}}"
+				          GroupName="{Binding Group}"
+				          ToolTip.Tip="{meta:Hint model:OpticalPart.Group}" AutomationProperties.AutomationId="PartGroup">
+					<ComboBox.DataTemplates>
+						<DataTemplate DataType="ui:NoGroup"><TextBlock Text="{DynamicResource GroupNone}" /></DataTemplate>
+						<DataTemplate DataType="model:ItemGroup"><TextBlock Text="{Binding Name}" /></DataTemplate>
+					</ComboBox.DataTemplates>
+				</controls:GroupComboBox>
+			</controls:FormPanel>
+		</StackPanel>
 
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Y}" />
-			<controls:NumberBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:OpticalPart.Y}" AutomationProperties.AutomationId="PartY" />
+		<!-- size and position third (2026-12-01, Jeroen's request, then under the description): the centre, the angle and the kind's size rows under a header
+		     whose chevron turns while it is open; open or closed is one state for every kind, closed at each start, bound in the code-behind -->
+		<ToggleButton x:Name="placementToggle" Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionSizeAndPosition}" ToolTip.Tip="{DynamicResource TipPartPlacement}"
+		              AutomationProperties.Name="{DynamicResource TipPartPlacement}" AutomationProperties.AutomationId="PartPlacementToggle" />
+		<StackPanel x:Name="placement">
+			<controls:FormPanel>
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.X}" />
+				<controls:NumberBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:OpticalPart.X}" AutomationProperties.AutomationId="PartX" />
 
-			<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Angle}" />
-			<controls:NumberBox Text="{Binding Angle, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1"
-			                    ToolTip.Tip="{meta:Hint model:OpticalPart.Angle}" AutomationProperties.AutomationId="PartAngleBox" />
-		</controls:FormPanel>
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Y}" />
+				<controls:NumberBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:OpticalPart.Y}" AutomationProperties.AutomationId="PartY" />
+
+				<TextBlock Classes="FormLabel" Text="{meta:Label model:OpticalPart.Angle}" />
+				<controls:NumberBox Text="{Binding Angle, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1"
+				                    ToolTip.Tip="{meta:Hint model:OpticalPart.Angle}" AutomationProperties.AutomationId="PartAngleBox" />
+			</controls:FormPanel>
+			<ContentControl Content="{Binding $parent[views:PartCommonView].SizeContent}" Focusable="False" />
+		</StackPanel>
 	</StackPanel>
 </UserControl>

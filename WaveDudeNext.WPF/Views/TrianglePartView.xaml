@@ -52,36 +52,43 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.Base}" />
+						<controls:NumberBox Text="{Binding Base}" Minimum="2" ToolTip="{meta:Hint model:TrianglePart.Base}" AutomationProperties.AutomationId="PartBase" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
+			<ToggleButton Style="{StaticResource DescriptionToggle}" Content="{DynamicResource SectionShape}" controls:FormSection.Key="SectionShape" AutomationProperties.AutomationId="Section:SectionShape" />
+			<StackPanel controls:FormSection.Key="SectionShape">
+				<controls:FormPanel>
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.Type}" />
+					<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TriangleType}"
+					          SelectedItem="{Binding Type}" ToolTip="{meta:Hint model:TrianglePart.Type}" AutomationProperties.AutomationId="PartTriangleType" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.AngleA}" />
+					<controls:NumberBox Style="{StaticResource AngleABox}" Text="{Binding AngleA}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:TrianglePart.AngleA}" AutomationProperties.AutomationId="PartAngleA" />
+
+					<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.AngleB}" />
+					<controls:NumberBox Style="{StaticResource AngleBBox}" Text="{Binding AngleB}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:TrianglePart.AngleB}" AutomationProperties.AutomationId="PartAngleB" />
+
+					<!-- read-only: what the two base angles leave for the apex -->
+					<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelApexAngle}" />
+					<TextBlock Style="{StaticResource FormReadout}" ToolTip="{DynamicResource TipApexAngle}" AutomationProperties.AutomationId="PartApexAngle">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource ApexAngle}">
+								<Binding Path="Type" />
+								<Binding Path="AngleA" />
+								<Binding Path="AngleB" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
+
 			<views:ShapeMaterialView />
-
-			<Label Style="{StaticResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.Type}" />
-				<ComboBox Style="{StaticResource EnumComboBox}" ItemsSource="{meta:EnumValues model:TriangleType}"
-				          SelectedItem="{Binding Type}" ToolTip="{meta:Hint model:TrianglePart.Type}" AutomationProperties.AutomationId="PartTriangleType" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.Base}" />
-				<controls:NumberBox Text="{Binding Base}" Minimum="2" Increment="10" ToolTip="{meta:Hint model:TrianglePart.Base}" AutomationProperties.AutomationId="PartBase" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.AngleA}" />
-				<controls:NumberBox Style="{StaticResource AngleABox}" Text="{Binding AngleA}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:TrianglePart.AngleA}" AutomationProperties.AutomationId="PartAngleA" />
-
-				<TextBlock Style="{StaticResource FormLabel}" Text="{meta:Label model:TrianglePart.AngleB}" />
-				<controls:NumberBox Style="{StaticResource AngleBBox}" Text="{Binding AngleB}" Minimum="1" Maximum="178" DragStep="0.5" Decimals="1" ToolTip="{meta:Hint model:TrianglePart.AngleB}" AutomationProperties.AutomationId="PartAngleB" />
-
-				<!-- read-only: what the two base angles leave for the apex -->
-				<TextBlock Style="{StaticResource FormLabel}" Text="{DynamicResource LabelApexAngle}" />
-				<TextBlock Style="{StaticResource FormReadout}" ToolTip="{DynamicResource TipApexAngle}" AutomationProperties.AutomationId="PartApexAngle">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource ApexAngle}">
-							<Binding Path="Type" />
-							<Binding Path="AngleA" />
-							<Binding Path="AngleB" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

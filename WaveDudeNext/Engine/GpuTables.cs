@@ -41,6 +41,9 @@ public static class GpuTables
 	/// <summary>The speed factor of the open edges' absorbing condition, the CPU engine's.</summary>
 	public const float EdgeSpeedFactor = WaveSimulator.EdgeSpeedFactor;
 
+	/// <summary>The least slope of the saturated χ⁽²⁾ term in units of its saturation field, the CPU engine's (<see cref="WaveSimulator.NonlinearNext"/>).</summary>
+	public const float SaturatedLeastSlope = WaveSimulator.SaturatedLeastSlope;
+
 	/// <summary>The scene's maps as a card takes them: per-cell indices, the tables they address, the sub-steps and the c² multiplier (<see cref="Scene"/>).</summary>
 	/// <param name="C2Index">Per cell, padded: the index of its c² in <paramref name="C2Table"/>.</param>
 	/// <param name="C2Table">The scene's distinct c² values, sorted; at most 256.</param>
@@ -110,7 +113,8 @@ public static class GpuTables
 				dIndex[i] = dampingAt;
 			}
 		});
-		int subSteps = fourthOrder ? WaveSimulator.ComputeSubSteps(WaveSimulator.MaxOf(c2Table)) : 1;
+		// the CPU engine's sub-steps: a nonlinear cell's effective c² can rise to 1, a dispersive cell may need more
+		int subSteps = WaveSimulator.SubStepsFor(scene, fourthOrder);
 		float c2Mult = 1f;
 		if (subSteps > 1)
 		{
@@ -125,6 +129,95 @@ public static class GpuTables
 		}
 		return new SceneTables(c2Index, c2Table, dIndex, dTable, subSteps, c2Mult);
 	}
+
+	/// <summary>
+	/// The scene's χ⁽²⁾ and χ⁽³⁾ maps (<see cref="SceneData.Chi2"/>, <see cref="SceneData.Chi3"/>) in the padded layout, the border
+	/// zero, for a nonlinear scene's step kernel (2026-11-18); null for a linear scene, whose kernel takes none. Full floats a
+	/// cell, not indices into a table: a nonlinear part's coefficient is any decimal and the maps only exist where it is used.
+	/// </summary>
+	/// <param name="scene">The grid's scene, unpadded.</param>
+	public static (float[] Chi2, float[] Chi3)? Nonlinear(SceneData scene)
+	{
+		if (!scene.IsNonlinear)
+		{
+			return null;
+		}
+		int width = scene.Width;
+		int stride = width + 2;
+		int cells = stride * (scene.Height + 2);
+		float[] chi2 = new float[cells];
+		float[] chi3 = new float[cells];
+		for (int y = 0; y < scene.Height; y++)
+		{
+			Array.Copy(scene.Chi2!, y * width, chi2, (y + 1) * stride + 1, width);
+			Array.Copy(scene.Chi3!, y * width, chi3, (y + 1) * stride + 1, width);
+		}
+		return (chi2, chi3);
+	}
+
+	/// <summary>
+	/// The scene's Lorentz strengths (<see cref="SceneData.Lorentz"/>, 2026-11-30) and each cell's line
+	/// (<see cref="SceneData.DispersionCode"/>, 2026-12-03) in the padded layout, the border zero, and the lines' constants of a
+	/// sub-step (<see cref="DispersiveMaterial.StepConstants"/>), for a dispersive scene's step kernel; null for a scene without
+	/// dispersive cells, whose kernel keeps no polarisation.
+	/// </summary>
+	/// <param name="scene">The grid's scene, unpadded.</param>
+	/// <param name="subSteps">The engine's sub-steps a step (<see cref="Scene"/>).</param>
+	public static (float[] Strength, byte[] Code, float[] Constants)? Dispersion(SceneData scene, int subSteps)
+	{
+		if (!scene.IsDispersive)
+		{
+			return null;
+		}
+		int width = scene.Width;
+		int stride = width + 2;
+		float[] lorentz = new float[stride * (scene.Height + 2)];
+		byte[] code = new byte[lorentz.Length];
+		for (int y = 0; y < scene.Height; y++)
+		{
+			Array.Copy(scene.Lorentz!, y * width, lorentz, (y + 1) * stride + 1, width);
+			Array.Copy(scene.DispersionCode!, y * width, code, (y + 1) * stride + 1, width);
+		}
+		return (lorentz, code, DispersiveMaterial.StepConstants(scene.DispersionLines, subSteps));
+	}
+
+	/// <summary>
+	/// A gain scene's tables for a GPU engine (2026-11-30, <see cref="GainMaterial"/>): each cell's medium in the padded layout
+	/// (0 none, the border 0), the inversion every cell starts a run with (its medium's inversion without light, since 2026-12-02), and the
+	/// media's constants of a sub-step (<see cref="GainMaterial.StepConstants"/>, <see cref="GainMaterial.ConstantCount"/> floats
+	/// each, padded with zeros to <see cref="GainConstantRoom"/> floats, so a replaced scene's media fit the buffer); null for a
+	/// scene without gain cells. The CPU engine's numbers, which every engine takes.
+	/// </summary>
+	/// <param name="scene">The grid's scene, unpadded.</param>
+	/// <param name="frequencyScale">The simulation's frequency scale.</param>
+	/// <param name="subSteps">The engine's sub-steps a step (<see cref="SceneTables.SubSteps"/>).</param>
+	/// <param name="fourthOrder">Whether the engine steps with the 4th-order Laplacian (<see cref="GainMaterial.GridSpeed"/>).</param>
+	public static (byte[] Code, float[] Inversion, float[] Constants)? Gain(SceneData scene, double frequencyScale, int subSteps, bool fourthOrder)
+	{
+		if (!scene.IsGain)
+		{
+			return null;
+		}
+		int width = scene.Width;
+		int stride = width + 2;
+		int cells = stride * (scene.Height + 2);
+		byte[] code = new byte[cells];
+		float[] inversion = new float[cells];
+		for (int y = 0; y < scene.Height; y++)
+		{
+			Array.Copy(scene.GainCode!, y * width, code, (y + 1) * stride + 1, width);
+		}
+		float[] constants = new float[GainConstantRoom];
+		WaveSimulator.GainConstants(scene.GainMedia, frequencyScale, subSteps, fourthOrder).CopyTo(constants, 0);
+		for (int i = 0; i < cells; i++)
+		{
+			inversion[i] = WaveSimulator.StartInversion(constants, code[i]);
+		}
+		return (code, inversion, constants);
+	}
+
+	/// <summary>The floats a GPU engine's table of gain constants has room for: 255 media of <see cref="GainMaterial.ConstantCount"/> each.</summary>
+	public const int GainConstantRoom = 255 * GainMaterial.ConstantCount;
 
 	/// <summary>
 	/// The distinct values of <paramref name="values"/>, sorted, so <see cref="Array.BinarySearch(Array, object)"/> finds a
@@ -317,6 +410,16 @@ public static class GpuTables
 
 	/// <summary>The stencil for the log, every engine alike: "9-point stencil", or "4th-order stencil, 3 sub-steps".</summary>
 	public static string StencilText(bool fourthOrder, int subSteps) => WaveSimulator.StencilText(fourthOrder, subSteps);
+
+	/// <summary>The dispersive cells for the log, every engine alike (<see cref="DispersiveMaterial.Text"/>), or nothing.</summary>
+	/// <param name="scene">The grid's scene.</param>
+	public static string DispersionText(SceneData scene) => DispersiveMaterial.Text(scene.DispersionLines);
+
+	/// <summary>The log's mention of gain cells (2026-11-30), every engine alike; see <see cref="WaveSimulator.GainText"/>.</summary>
+	/// <param name="media">The scene's gain media; none for a scene without gain cells.</param>
+	/// <param name="frequencyScale">The simulation's frequency scale.</param>
+	/// <param name="fourthOrder">Whether the engine steps with the 4th-order Laplacian.</param>
+	public static string GainText(GainMaterial[] media, double frequencyScale, bool fourthOrder) => WaveSimulator.GainText(media, frequencyScale, fourthOrder);
 
 	/// <summary>The point probes for the <c>probe_sample</c> kernel.</summary>
 	/// <param name="Pixels">The padded cell indices of all point probes, concatenated; one dummy entry when there are none.</param>

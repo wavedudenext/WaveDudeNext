@@ -62,8 +62,18 @@ public static class ProjectClipboard
 	public static string Write(Project project, IEnumerable<object> items)
 	{
 		var chosen = items.ToHashSet(ReferenceEqualityComparer.Instance);
+		// a group goes along when every one of its members does (2026-12-08, Jeroen's choice), so the copies form a group of
+		// their own when pasted; a group's row copied by itself goes as it is
+		foreach (ItemGroup group in project.Groups)
+		{
+			List<IGroupMember> members = [.. project.MembersOf(group)];
+			if (members.Count > 0 && members.All(chosen.Contains))
+			{
+				chosen.Add(group);
+			}
+		}
 		IEnumerable<object> ordered = SettingsObjects.Select(entry => entry.Get(project))
-			.Concat(project.Sources).Concat(project.Parts).Concat(project.Probes).Concat(project.ColorSchemes)
+			.Concat(project.Groups).Concat(project.Sources).Concat(project.Parts).Concat(project.Probes).Concat(project.ColorSchemes)
 			.Where(chosen.Contains);
 		// one writer per element: the serializer starts a document, which a fragment writer refuses; the elements are then
 		// joined line by line into the fragment
@@ -123,6 +133,23 @@ public static class ProjectClipboard
 				pasted.Add(value);
 			}
 		}
+		// the groups first, renamed where the name is taken; then each pasted member names the group it came with by its
+		// name here, keeps a group the project has, or is in none (2026-12-08)
+		var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach (ItemGroup group in clip.Objects.OfType<ItemGroup>())
+		{
+			string name = group.Name;
+			Insert(project.Groups, [group], current, before, pasted);
+			renamed[name] = group.Name;
+		}
+		foreach (IGroupMember member in clip.Objects.OfType<IGroupMember>())
+		{
+			if (member.Group.Length > 0)
+			{
+				member.Group = renamed.TryGetValue(member.Group, out string? name) ? name
+					: project.GroupNamed(member.Group)?.Name ?? "";
+			}
+		}
 		Insert(project.Sources, clip.Objects.OfType<Source>(), current, before, pasted);
 		Insert(project.Parts, clip.Objects.OfType<OpticalPart>(), current, before, pasted);
 		Insert(project.Probes, clip.Objects.OfType<Probe>(), current, before, pasted);
@@ -149,11 +176,12 @@ public static class ProjectClipboard
 	public static void PlaceAt(IEnumerable<object> pasted, int x, int y, int width, int height)
 	{
 		List<IMovable> movables = [.. pasted.OfType<IMovable>()];
-		if (movables.Count == 0 || !movables[0].Anchors.Any())
+		// a group's centre has no anchor: the first item that has one leads
+		if (movables.FirstOrDefault(movable => movable.Anchors.Any()) is not { } first)
 		{
 			return;
 		}
-		(int anchorX, int anchorY) = movables[0].Anchors.First();
+		(int anchorX, int anchorY) = first.Anchors.First();
 		(int dx, int dy) = Movable.Limit(movables, x - anchorX, y - anchorY, width, height);
 		Movable.MoveAll(movables, dx, dy);
 	}
@@ -190,6 +218,7 @@ public static class ProjectClipboard
 			case OpticalPart part: part.Normalize(); break;
 			case Probe probe: probe.Normalize(); break;
 			case ColorScheme scheme: scheme.Normalize(); break;
+			case ItemGroup group: group.Normalize(); break;
 		}
 	}
 
@@ -224,7 +253,7 @@ public static class ProjectClipboard
 	/// <param name="Objects">Sources, parts, probes, schemes and settings objects, not in any project yet.</param>
 	public sealed record Clip(IReadOnlyList<object> Objects)
 	{
-		/// <summary>Whether the clip holds list items (sources, parts, probes, schemes).</summary>
+		/// <summary>Whether the clip holds list items (sources, parts, probes, schemes, groups).</summary>
 		public bool HasItems => Objects.Any(item => item is INamed);
 
 		/// <summary>Whether the clip can be pasted with <paramref name="current"/> the project's current item: it has list items, or a settings object of the current row's kind, or of any kind onto the project root.</summary>

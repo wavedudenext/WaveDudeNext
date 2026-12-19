@@ -116,7 +116,7 @@ public sealed record Emitter
 				X = element.X,
 				Y = element.Y,
 				Level = element.Level,
-				Amplitude = source.Amplitude / 100.0,
+				Amplitude = source.Amplitude / 100.0 * element.Weight,
 				PhaseRadians = element.Phase * Math.PI / 180.0,
 				Mode = source.Mode,
 				PulseShape = source.PulseShape,
@@ -145,7 +145,8 @@ public sealed record Emitter
 		}
 		foreach (Source source in project.Sources)
 		{
-			source.GenerateElements(project.Seed);
+			// a beam's phases need the solver's wavelength
+			source.GenerateElements(project.Seed, project.Simulation);
 			emitters.AddRange(FromSource(source, project.Seed));
 		}
 		return emitters;

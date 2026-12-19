@@ -21,7 +21,7 @@ using WaveDudeNext.Model;
 
 namespace WaveDudeNext.WPF.Converters;
 
-/// <summary>The icon drawing of a probe by what it is (<see cref="ProbeDetector"/>, 2026-11-07): "Probe" for a standard probe, "CountingDetector" or "ImagingDetector" for a detector, the names of the theme's <c>Icon…</c> geometries.</summary>
+/// <summary>The icon drawing of a probe by what it is (<see cref="ProbeDetector"/>, 2026-11-07): "Probe" for a standard probe, "CountingDetector", "ImagingDetector" or "CorrelationDetector" for a detector, the names of the theme's <c>Icon…</c> geometries.</summary>
 public sealed class ProbeIconConverter : IValueConverter
 {
 	/// <inheritdoc/>
@@ -29,6 +29,7 @@ public sealed class ProbeIconConverter : IValueConverter
 	{
 		ProbeDetector.Counting => "CountingDetector",
 		ProbeDetector.Imaging => "ImagingDetector",
+		ProbeDetector.Correlation => "CorrelationDetector",
 		_ => "Probe",
 	};
 

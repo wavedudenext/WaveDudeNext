@@ -38,8 +38,15 @@ public sealed class ProbeSampler
 {
 	/// <summary>Stores the per-probe arrays and derives the aggregate <see cref="NeedsIntensity"/>, <see cref="HasSeries"/>, <see cref="HasProfiles"/> and <see cref="HasCounting"/> flags.</summary>
 	private ProbeSampler(int[][] pixels, bool[] isProfile, bool[] useIntensity, bool[] cumulative, bool[] integrate, double[] lengths, bool[] useStartAfterStep, int[] startAfterStep,
-		ProbeDetector[] detectors, double[] sensitivities, int[] binSizes, uint[] streams, int seed)
+		ProbeDetector[] detectors, double[] sensitivities, int[] binSizes, uint[] streams, int seed, int[] partners, int[] correlationRanges, int[] correlationBins, int[] intensityWindows,
+		bool[] photon)
 	{
+		Partners = partners;
+		Photon = photon;
+		CorrelationRanges = correlationRanges;
+		CorrelationBins = correlationBins;
+		IntensityWindows = intensityWindows;
+		HasCorrelation = partners.Any(p => p >= 0);
 		BinSizes = binSizes;
 		Count = pixels.Length;
 		Pixels = pixels;
@@ -87,7 +94,17 @@ public sealed class ProbeSampler
 	/// <param name="seed">The project's seed, from which a detector's detections are drawn (<see cref="Seed"/>).</param>
 	public static ProbeSampler Build(IReadOnlyList<ProbeSpec> probes, int w, int h, int rim = 0, int seed = 0)
 	{
-		int count = probes.Count;
+		// a correlation detector (2026-12-01) is a point slot at A in its own place and a second point slot at B after every
+		// probe's (Partners), both of the field at every step, so the engines need nothing new; the run's traces stop at the
+		// probes' count, and the collector turns the pair into the detector's g(2)
+		int extra = probes.Count(p => p.Detector == ProbeDetector.Correlation);
+		int count = probes.Count + extra;
+		int[] partners = Enumerable.Repeat(-1, count).ToArray();
+		int[] correlationRanges = new int[count];
+		int[] correlationBins = new int[count];
+		int[] intensityWindows = new int[count];
+		bool[] photon = new bool[count];
+		int nextPartner = probes.Count;
 		int[][] pixels = new int[count][];
 		bool[] isProfile = new bool[count];
 		bool[] useIntensity = new bool[count];
@@ -102,11 +119,30 @@ public sealed class ProbeSampler
 		uint[] streams = new uint[count];
 		int stride = w + 2 + 2 * rim;
 		int shift = rim * stride + rim;   // the canvas starts that far into a grid with a rim (SceneData.Rim)
-		for (int i = 0; i < count; i++)
+		for (int i = 0; i < probes.Count; i++)
 		{
 			ProbeSpec probe = probes[i];
 			int ax = Clamp(probe.AX, w - 1);
 			int ay = Clamp(probe.AY, h - 1);
+			if (probe.Detector == ProbeDetector.Correlation)
+			{
+				int partner = nextPartner++;
+				partners[i] = partner;
+				detectors[i] = ProbeDetector.Correlation;
+				correlationRanges[i] = Math.Clamp(probe.CorrelationRange, 1, Probe.MaxCorrelationRange);
+				correlationBins[i] = Math.Clamp(probe.CorrelationBin, 1, correlationRanges[i]);
+				intensityWindows[i] = Math.Clamp(probe.IntensityWindow, 1, Probe.MaxIntensityWindow);
+				photon[i] = probe.CorrelationMode == CorrelationMode.Photon;
+				sensitivities[i] = double.IsFinite(probe.Sensitivity) ? Math.Clamp(probe.Sensitivity, 0.0, Probe.MaxSensitivity) : Probe.DefaultSensitivity;
+				pixels[i] = new int[] { (ay + 1) * stride + ax + 1 };
+				pixels[partner] = new int[] { (Clamp(probe.BY, h - 1) + 1) * stride + Clamp(probe.BX, w - 1) + 1 };
+				streams[i] = Pcg32.StableHash(probe.Name ?? "");
+				useStartAfterStep[i] = probe.StartAfter > 0;
+				startAfterStep[i] = probe.StartAfter;
+				// the histogram's span of delays, −K × bin..+K × bin (the graph centres it on τ = 0)
+				lengths[i] = 2.0 * (correlationRanges[i] / correlationBins[i]) * correlationBins[i];
+				continue;
+			}
 			// a detector is a line whose intensity the engine integrates; the collector makes the detections of it
 			bool isDetector = probe.Detector != ProbeDetector.Standard;
 			bool isIntegrated = probe.Measurement == ProbeMeasurement.IntegratedValue || isDetector;
@@ -142,7 +178,8 @@ public sealed class ProbeSampler
 				Shift(indices, shift);
 			}
 		}
-		return new ProbeSampler(pixels, isProfile, useIntensity, cumulative, integrate, lengths, useStartAfterStep, startAfterStep, detectors, sensitivities, binSizes, streams, seed);
+		return new ProbeSampler(pixels, isProfile, useIntensity, cumulative, integrate, lengths, useStartAfterStep, startAfterStep, detectors, sensitivities, binSizes, streams, seed,
+			partners, correlationRanges, correlationBins, intensityWindows, photon);
 	}
 
 	/// <summary>Clamps <paramref name="value"/> into [0, <paramref name="maxValue"/>].</summary>
@@ -257,6 +294,24 @@ public sealed class ProbeSampler
 
 	/// <summary>The project's seed, from which the detectors' detections are drawn: the same project gives the same detections every time, on the CPU and on the GPU alike (their integrated intensities agreeing).</summary>
 	public int Seed { get; }
+
+	/// <summary>Per slot: for a correlation detector's slot (site A) the slot of its site B, after every probe's slot; −1 for every other slot.</summary>
+	public int[] Partners { get; }
+
+	/// <summary>Per slot: a correlation detector's delays, ± this many steps (guarded); 0 elsewhere.</summary>
+	public int[] CorrelationRanges { get; }
+
+	/// <summary>Per slot: a correlation detector's delays per histogram bar (guarded); 0 elsewhere.</summary>
+	public int[] CorrelationBins { get; }
+
+	/// <summary>Per slot: a correlation detector's steps of the field's square averaged into each site's intensity (guarded); 0 elsewhere.</summary>
+	public int[] IntensityWindows { get; }
+
+	/// <summary>Per slot: a correlation detector in photon mode, which correlates detections drawn with its <see cref="Sensitivities"/> instead of the intensities.</summary>
+	public bool[] Photon { get; }
+
+	/// <summary>True when at least one correlation detector exists: the collector makes its histogram at every recorded frame.</summary>
+	public bool HasCorrelation { get; }
 
 	/// <summary>True when at least one counting detector exists: its series needs the line's total at every frame, so the scratch runner collects the profiles frame by frame.</summary>
 	public bool HasCounting { get; }

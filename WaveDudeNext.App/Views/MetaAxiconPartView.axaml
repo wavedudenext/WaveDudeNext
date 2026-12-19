@@ -33,45 +33,54 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 	</UserControl.Resources>
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<views:PartCommonView />
+			<views:PartCommonView>
+				<views:PartCommonView.SizeContent>
+					<controls:FormPanel>
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Length}" />
+						<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Length}" AutomationProperties.AutomationId="PartLength" />
+						<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Width}" />
+						<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Width}" AutomationProperties.AutomationId="PartWidth" />
+					</controls:FormPanel>
+				</views:PartCommonView.SizeContent>
+			</views:PartCommonView>
+
+			<!-- the axicon: the wavelength it is cut for, the cone angle, and what they give -->
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionAxicon}" controls:FormSection.Key="SectionAxicon" AutomationProperties.AutomationId="Section:SectionAxicon" />
+			<StackPanel controls:FormSection.Key="SectionAxicon">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.DesignFrequency}" />
+					<controls:NumberBox Text="{Binding DesignFrequency, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.DesignFrequency}" AutomationProperties.AutomationId="PartDesignFrequency" />
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
+					<TextBlock Classes="FormReadout" Text="{Binding Wavelength, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipGateWavelength}" AutomationProperties.AutomationId="PartWavelength" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaAxiconPart.ConeAngle}" />
+					<controls:NumberBox Text="{Binding ConeAngle, UpdateSourceTrigger=LostFocus}" Minimum="0.1" Maximum="89" DragStep="0.5" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaAxiconPart.ConeAngle}" AutomationProperties.AutomationId="PartConeAngle" />
+					<!-- read-only: the line of focus, a zone's width and how many fit from the centre to the rim -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelLineLength}" />
+					<TextBlock Classes="FormReadout" Text="{Binding LineLength, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipLineLength}" AutomationProperties.AutomationId="PartLineLength" />
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelZoneWidth}" />
+					<TextBlock Classes="FormReadout" Text="{Binding ZoneWidth, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipZoneWidth}" AutomationProperties.AutomationId="PartZoneWidth" />
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelMetaZones}" />
+					<TextBlock Classes="FormReadout" Text="{Binding ZoneCount}" ToolTip.Tip="{DynamicResource TipMetaZones}" AutomationProperties.AutomationId="PartZoneCount" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<!-- the pattern: the ridges' index, cell and height, and the height a full turn needs -->
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionPattern}" controls:FormSection.Key="SectionPattern" AutomationProperties.AutomationId="Section:SectionPattern" />
+			<StackPanel controls:FormSection.Key="SectionPattern">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.PatternIndex}" />
+					<controls:NumberBox Text="{Binding PatternIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.PatternIndex}" AutomationProperties.AutomationId="PartPatternIndex" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Pitch}" />
+					<controls:NumberBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Pitch}" AutomationProperties.AutomationId="PartPitch" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Height}" />
+					<controls:NumberBox Text="{Binding Height, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Height}" AutomationProperties.AutomationId="PartHeight" />
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelFullTurnHeight}" />
+					<TextBlock Classes="FormReadout" Text="{Binding FullTurnHeight, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipFullTurnHeight}" AutomationProperties.AutomationId="PartFullTurnHeight" />
+				</controls:FormPanel>
+			</StackPanel>
+
 			<!-- the plate's material; the band on the pattern's tops (front) and the plate's back, no sides -->
 			<views:ShapeMaterialView SidesHidden="True" />
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionShape}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Length}" />
-				<controls:NumberBox Text="{Binding Length, UpdateSourceTrigger=LostFocus}" Minimum="1" Increment="10" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Length}" AutomationProperties.AutomationId="PartLength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Width}" />
-				<controls:NumberBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Minimum="2" Increment="10" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Width}" AutomationProperties.AutomationId="PartWidth" />
-			</controls:FormPanel>
-			<!-- the axicon: the wavelength it is cut for, the cone angle, and what they give -->
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionAxicon}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.DesignFrequency}" />
-				<controls:NumberBox Text="{Binding DesignFrequency, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="255" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.DesignFrequency}" AutomationProperties.AutomationId="PartDesignFrequency" />
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
-				<TextBlock Classes="FormReadout" Text="{Binding Wavelength, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipGateWavelength}" AutomationProperties.AutomationId="PartWavelength" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaAxiconPart.ConeAngle}" />
-				<controls:NumberBox Text="{Binding ConeAngle, UpdateSourceTrigger=LostFocus}" Minimum="0.1" Maximum="89" DragStep="0.5" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaAxiconPart.ConeAngle}" AutomationProperties.AutomationId="PartConeAngle" />
-				<!-- read-only: the line of focus, a zone's width and how many fit from the centre to the rim -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelLineLength}" />
-				<TextBlock Classes="FormReadout" Text="{Binding LineLength, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipLineLength}" AutomationProperties.AutomationId="PartLineLength" />
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelZoneWidth}" />
-				<TextBlock Classes="FormReadout" Text="{Binding ZoneWidth, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipZoneWidth}" AutomationProperties.AutomationId="PartZoneWidth" />
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelMetaZones}" />
-				<TextBlock Classes="FormReadout" Text="{Binding ZoneCount}" ToolTip.Tip="{DynamicResource TipMetaZones}" AutomationProperties.AutomationId="PartZoneCount" />
-			</controls:FormPanel>
-			<!-- the pattern: the ridges' index, cell and height, and the height a full turn needs -->
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionPattern}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.PatternIndex}" />
-				<controls:NumberBox Text="{Binding PatternIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="2.55" Increment="0.01" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.PatternIndex}" AutomationProperties.AutomationId="PartPatternIndex" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Pitch}" />
-				<controls:NumberBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Pitch}" AutomationProperties.AutomationId="PartPitch" />
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:MetaSurfacePart.Height}" />
-				<controls:NumberBox Text="{Binding Height, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10000" DragStep="0.1" Decimals="2" ToolTip.Tip="{meta:Hint model:MetaSurfacePart.Height}" AutomationProperties.AutomationId="PartHeight" />
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelFullTurnHeight}" />
-				<TextBlock Classes="FormReadout" Text="{Binding FullTurnHeight, Converter={StaticResource Pixels}}" ToolTip.Tip="{DynamicResource TipFullTurnHeight}" AutomationProperties.AutomationId="PartFullTurnHeight" />
-			</controls:FormPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

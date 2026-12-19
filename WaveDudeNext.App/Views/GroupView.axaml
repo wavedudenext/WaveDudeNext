@@ -1,0 +1,67 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Alexander Graef <alex@graef.cc>
+
+This file is part of WaveDude Next, a 2D wave simulator.
+
+Based on the work of
+  Jeroen Vleggaar (Huygens Optics), author of Wave Dude 2D, Copyright (C) 2026
+    <https://www.youtube.com/@HuygensOptics>, <https://www.huygensoptics.com>
+  0x23 (Diffraction Limited), author of WaveSimulator2D
+    <https://www.youtube.com/@DiffractionLimited>, <https://github.com/0x23/WaveSimulator2D>
+  Mark <mark@pab-ai.com>, co-author of the AvaloniaUI port
+
+WaveDude Next is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
+<https://www.gnu.org/licenses/>.
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:WaveDudeNext.App.Controls"
+             xmlns:meta="using:WaveDudeNext.App.Markup"
+             xmlns:panes="using:WaveDudeNext.App.Panes"
+             xmlns:model="using:WaveDudeNext.Model"
+             x:Class="WaveDudeNext.App.Views.GroupView"
+             x:DataType="model:ItemGroup">
+
+	<!-- a group (2026-12-08, Jeroen's design; the WPF head's GroupView): its name, the members' on/off, its centre and its rotation -->
+	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+		<StackPanel Margin="8">
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+			<StackPanel controls:FormSection.Key="SectionGeneral">
+				<controls:FormPanel>
+					<!-- the name is taken when the box is left: a name is unique within the project, and one taken on its way to
+					     another ("Group 1" on the way to "Group 12") would be numbered under the caret -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ItemGroup.Name}" />
+					<TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{meta:Hint model:ItemGroup.Name}" AutomationProperties.AutomationId="GroupName" />
+
+					<!-- the members' own on/off: a dash when they differ -->
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:ItemGroup.Enabled}"
+					          IsChecked="{Binding Enabled}" ToolTip.Tip="{meta:Hint model:ItemGroup.Enabled}" AutomationProperties.AutomationId="GroupEnabled" />
+				</controls:FormPanel>
+			</StackPanel>
+
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionPosition}" controls:FormSection.Key="SectionPosition" AutomationProperties.AutomationId="Section:SectionPosition" />
+			<StackPanel controls:FormSection.Key="SectionPosition">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ItemGroup.X}" />
+					<controls:NumberBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:ItemGroup.X}" AutomationProperties.AutomationId="GroupX" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ItemGroup.Y}" />
+					<controls:NumberBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:ItemGroup.Y}" AutomationProperties.AutomationId="GroupY" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:ItemGroup.Angle}" />
+					<controls:NumberBox Text="{Binding Angle, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1"
+					                    ToolTip.Tip="{meta:Hint model:ItemGroup.Angle}" AutomationProperties.AutomationId="GroupRotation" />
+
+					<Button controls:FormPanel.FullWidth="True" HorizontalAlignment="Left" Padding="8,2" Content="{DynamicResource ButtonRecentreGroup}"
+					        Command="{Binding $parent[panes:PropertiesPane].Commands.RecentreGroup}" CommandParameter="{Binding}"
+					        ToolTip.Tip="{DynamicResource TipRecentreGroup}" AutomationProperties.AutomationId="GroupRecentre" />
+				</controls:FormPanel>
+			</StackPanel>
+		</StackPanel>
+	</ScrollViewer>
+</UserControl>

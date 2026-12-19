@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="219725922">
+	<Description>Example of a measurement of fluorescence using a CW source. Excitation: f=150 (lambda=10.7 px), centre of the fluorescence at f=70 (width 30). The fluorescence probe uses averaging and smoothing.</Description>
+	<Scene Width="1500" Height="750" />
+	<Simulation Steps="4000" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="4.4" BlackLevel="-0.05" />
+		<Intensity ColorScheme="Default intensity" Brightness="7.82" Preview="false" />
+	</Display>
+	<Source Name="Gaussian CW source" X="208" Y="219" Frequency="150" PulseWidth="40" OffWidth="20" Kind="GaussianBeam" />
+	<Lens Name="Collimating lens" X="656" Y="217" Coating="2" Diameter="300" R1="500" R2="-500" Thickness="60" />
+	<Rectangle Name="Fluorescent cuvette" X="1225" Y="213" Coating="7" ActiveMedium="true" EmissionCentre="70" EmissionBandwidth="30" EmissionGain="1.2" PumpRate="0" Lifetime="150" SpontaneousEmission="1000" AbsorptionCentre="150" AbsorptionDepth="1.2" QuantumEfficiency="0.5" Length="322" Width="356" />
+	<Lens Name="Collecting mirror" X="1232" Y="676" Angle="-89" Mirror="true" Diameter="345" R1="-258.24" R2="-2252.5" Thickness="34" />
+	<Rectangle Name="Mirror" X="1223" Y="41" Mirror="true" Length="322" Width="28" />
+	<Rectangle Name="Absorbing shield 1" X="1041" Y="512" Absorption="255" AbsorptionRamp="23" Length="34" Width="356" />
+	<Rectangle Name="Absorbing shield 2" X="1046" Y="69" Absorption="255" AbsorptionRamp="23" Length="28" Width="104" />
+	<Rectangle Name="Absorbing shield 3" X="1416" Y="514" Absorption="255" AbsorptionRamp="23" Length="34" Width="356" />
+	<Probe Name="Fluorescence measurement" Graph="Spectrum" AverageSpectrum="true" Smoothing="5.7" AX="1229" AY="489" BoxSize="Custom" BoxX="614" BoxY="419" BoxWidth="401" BoxHeight="272" />
+	<Probe Name="Source frequency" Graph="Spectrum" Smoothing="2" AX="34" AY="217" BoxSize="Custom" BoxX="11" BoxY="296" BoxWidth="401" BoxHeight="272" />
+</Project>

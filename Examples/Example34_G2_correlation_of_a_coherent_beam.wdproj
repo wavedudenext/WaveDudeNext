@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Version="6" Seed="1121718457">
+	<Description>Second order G2(t) correlation experiment between two detectors with a coherent and stable source shows a random distribution in the photon absorption times between detectors.</Description>
+	<Scene Width="1200" Height="500" />
+	<Simulation Steps="2000" />
+	<Display>
+		<Field ColorScheme="Default field" Brightness="6.24" BlackLevel="-0.05" Preview="false" />
+		<Intensity ColorScheme="Purple rain" Brightness="6.05" />
+	</Display>
+	<Source Name="Coherent beam source" X="91" Y="156" Frequency="200" Kind="GaussianBeam" />
+	<Rectangle Name="Back reflector" X="77" Y="156" Mirror="true" Length="20" Width="114" />
+	<Lens Name="Collimating lens" X="374" Y="157" Coating="3" R1="246.91" R2="-284.46" Thickness="45" />
+	<Rectangle Name="Beam splitter" X="758" Y="156" Angle="45" RefractiveIndex="2.43" Length="3" Width="164" />
+	<Probe Name="G(2) photon correlation detector" Layer="Intensity" Measurement="Value" Kind="Line" Detector="Correlation" Sensitivity="200" CorrelationMode="Photon" AX="759" AY="410" BX="1001" BY="156" BoxSize="Custom" BoxX="878" BoxY="267" BoxWidth="288" BoxHeight="208" AutoScaleY="false" YMin="0" YMax="3" />
+</Project>

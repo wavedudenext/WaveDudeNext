@@ -27,6 +27,7 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
              xmlns:panes="using:WaveDudeNext.App.Panes"
              xmlns:views="using:WaveDudeNext.App.Views"
              xmlns:model="using:WaveDudeNext.Model"
+             xmlns:ui="using:WaveDudeNext.UI"
              x:Class="WaveDudeNext.App.Views.SourceView"
              x:DataType="model:Source">
 	<UserControl.Resources>
@@ -36,118 +37,171 @@ version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE.md file or
 
 	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Margin="8">
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionGeneral}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Name}" />
-				<!-- the name is written on every keystroke, so the tree row follows the typing -->
-				<TextBox Text="{Binding Name}" ToolTip.Tip="{meta:Hint model:Source.Name}" AutomationProperties.AutomationId="SourceName" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionGeneral}" controls:FormSection.Key="SectionGeneral" AutomationProperties.AutomationId="Section:SectionGeneral" />
+			<StackPanel controls:FormSection.Key="SectionGeneral">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Name}" />
+					<!-- the name is written on every keystroke, so the tree row follows the typing -->
+					<TextBox Text="{Binding Name}" ToolTip.Tip="{meta:Hint model:Source.Name}" AutomationProperties.AutomationId="SourceName" />
 
-				<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Source.Enabled}"
-				          IsChecked="{Binding Enabled}" ToolTip.Tip="{meta:Hint model:Source.Enabled}" AutomationProperties.AutomationId="SourceEnabled" />
-			</controls:FormPanel>
+					<CheckBox controls:FormPanel.FullWidth="True" Content="{meta:Label model:Source.Enabled}"
+					          IsChecked="{Binding Enabled}" ToolTip.Tip="{meta:Hint model:Source.Enabled}" AutomationProperties.AutomationId="SourceEnabled" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionPosition}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.X}" />
-				<controls:NumberBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:Source.X}" AutomationProperties.AutomationId="SourceX" />
+					<!-- the group the source moves and turns with (2026-12-08): none, or one of the project's -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Group}" />
+					<controls:GroupComboBox ItemsSource="{Binding $parent[panes:PropertiesPane].Project.Groups, Converter={x:Static converters:GroupChoicesConverter.Instance}}"
+					          GroupName="{Binding Group}"
+					          ToolTip.Tip="{meta:Hint model:Source.Group}" AutomationProperties.AutomationId="SourceGroup">
+						<ComboBox.DataTemplates>
+							<DataTemplate DataType="ui:NoGroup"><TextBlock Text="{DynamicResource GroupNone}" /></DataTemplate>
+							<DataTemplate DataType="model:ItemGroup"><TextBlock Text="{Binding Name}" /></DataTemplate>
+						</ComboBox.DataTemplates>
+					</controls:GroupComboBox>
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Y}" />
-				<controls:NumberBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:Source.Y}" AutomationProperties.AutomationId="SourceY" />
-			</controls:FormPanel>
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionPosition}" controls:FormSection.Key="SectionPosition" AutomationProperties.AutomationId="Section:SectionPosition" />
+			<StackPanel controls:FormSection.Key="SectionPosition">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.X}" />
+					<controls:NumberBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:Source.X}" AutomationProperties.AutomationId="SourceX" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionWave}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Frequency}" />
-				<controls:NumberBox Text="{Binding Frequency, UpdateSourceTrigger=LostFocus}" Minimum="0.01" Maximum="255" DragStep="0.1" Decimals="2"
-				                    ToolTip.Tip="{meta:Hint model:Source.Frequency}" AutomationProperties.AutomationId="SourceFrequency" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Y}" />
+					<controls:NumberBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:Source.Y}" AutomationProperties.AutomationId="SourceY" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Amplitude}" />
-				<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="100" DragStep="0.1" Decimals="2"
-				                    ToolTip.Tip="{meta:Hint model:Source.Amplitude}" />
+					<!-- the rotation the handle turns (2026-12-08, Jeroen's request, until then the array's alone, in its section): a
+					     beam's direction or a composite array's angle; greyed for a single point source, which has none -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.LeverAngle}" />
+					<controls:NumberBox Text="{Binding LeverAngle, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1"
+					                    IsEnabled="{Binding HasLever}" ToolTip.Tip="{meta:Hint model:Source.LeverAngle}" AutomationProperties.AutomationId="SourceRotation" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Phase}" />
-				<controls:NumberBox Text="{Binding Phase, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" DragStep="0.5" Decimals="2"
-				                    ToolTip.Tip="{meta:Hint model:Source.Phase}" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionWave}" controls:FormSection.Key="SectionWave" AutomationProperties.AutomationId="Section:SectionWave" />
+			<StackPanel controls:FormSection.Key="SectionWave">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Frequency}" />
+					<controls:NumberBox Text="{Binding Frequency, UpdateSourceTrigger=LostFocus}" Minimum="0.01" Maximum="255" DragStep="0.1" Decimals="2"
+					                    ToolTip.Tip="{meta:Hint model:Source.Frequency}" AutomationProperties.AutomationId="SourceFrequency" />
 
-				<!-- read-only: the wavelength this frequency gives with the project's wave speed (Simulation.Wavelength) -->
-				<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
-				<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipWavelength}" AutomationProperties.AutomationId="SourceWavelength">
-					<TextBlock.Text>
-						<MultiBinding Converter="{StaticResource Wavelength}">
-							<Binding Path="Frequency" />
-							<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.WaveSpeed" />
-							<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.SourceFrequencyScale" />
-							<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.FourthOrderLaplacian" />
-							<!-- the language, for "(nominal)" (upstream SourceView.xaml:91) -->
-							<Binding Path="Current" Source="{x:Static localization:LanguageController.Instance}" />
-						</MultiBinding>
-					</TextBlock.Text>
-				</TextBlock>
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Amplitude}" />
+					<controls:NumberBox Text="{Binding Amplitude, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="100" DragStep="0.1" Decimals="2"
+					                    ToolTip.Tip="{meta:Hint model:Source.Amplitude}" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionTiming}" />
-			<controls:FormPanel>
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Mode}" />
-				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:SourceMode}"
-				          SelectedItem="{Binding Mode}" ToolTip.Tip="{meta:Hint model:Source.Mode}" AutomationProperties.AutomationId="SourceMode" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Phase}" />
+					<controls:NumberBox Text="{Binding Phase, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" DragStep="0.5" Decimals="2"
+					                    ToolTip.Tip="{meta:Hint model:Source.Phase}" />
 
-				<!-- pulse settings only matter for a pulsed source -->
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.PulseShape}" />
-				<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:PulseShape}"
-				          SelectedItem="{Binding PulseShape}" ToolTip.Tip="{meta:Hint model:Source.PulseShape}"
-				          IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
+					<!-- read-only: the wavelength this frequency gives with the project's wave speed (Simulation.Wavelength) -->
+					<TextBlock Classes="FormLabel" Text="{DynamicResource LabelWavelength}" />
+					<TextBlock Classes="FormReadout" ToolTip.Tip="{DynamicResource TipWavelength}" AutomationProperties.AutomationId="SourceWavelength">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource Wavelength}">
+								<Binding Path="Frequency" />
+								<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.WaveSpeed" />
+								<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.SourceFrequencyScale" />
+								<Binding Path="$parent[panes:PropertiesPane].Project.Simulation.FourthOrderLaplacian" />
+								<!-- the language, for "(nominal)" (upstream SourceView.xaml:91) -->
+								<Binding Path="Current" Source="{x:Static localization:LanguageController.Instance}" />
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.PulseWidth}" />
-				<controls:NumberBox Text="{Binding PulseWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:Source.PulseWidth}"
-				                    IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
+			<!-- a Gaussian beam or a plane wave: a line of emitters across the direction; each row greyed where its kind does not use it -->
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionBeam}" controls:FormSection.Key="SectionBeam" AutomationProperties.AutomationId="Section:SectionBeam" />
+			<StackPanel controls:FormSection.Key="SectionBeam">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Kind}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:SourceKind}"
+					          SelectedItem="{Binding Kind}" ToolTip.Tip="{meta:Hint model:Source.Kind}" AutomationProperties.AutomationId="SourceKind" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.OffWidth}" />
-				<controls:NumberBox Text="{Binding OffWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:Source.OffWidth}"
-				                    IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.BeamWaist}" />
+					<controls:NumberBox Text="{Binding BeamWaist, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10000" DragStep="0.5" Decimals="1"
+					                    IsEnabled="{Binding IsGaussianBeam}" ToolTip.Tip="{meta:Hint model:Source.BeamWaist}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.DetachAfter}" />
-				<controls:NumberBox Text="{Binding DetachAfter, UpdateSourceTrigger=LostFocus}" Minimum="-1" ToolTip.Tip="{meta:Hint model:Source.DetachAfter}" />
-			</controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.FocusDistance}" />
+					<controls:NumberBox Text="{Binding FocusDistance, UpdateSourceTrigger=LostFocus}" Minimum="-100000" Maximum="100000" Increment="10" Decimals="1"
+					                    IsEnabled="{Binding IsGaussianBeam}" ToolTip.Tip="{meta:Hint model:Source.FocusDistance}" />
 
-			<Label Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionArray}" />
-			<CheckBox Content="{meta:Label model:Source.IsComposite}" IsChecked="{Binding IsComposite}"
-			          ToolTip.Tip="{meta:Hint model:Source.IsComposite}" Margin="0,0,0,4" AutomationProperties.AutomationId="SourceComposite" />
-			<!-- the array's own settings; empty and disabled while there is no array (the border carries the enabled state in
-			     the source's context, the panel inside shows the array) -->
-			<Border IsEnabled="{Binding IsComposite}">
-			<controls:FormPanel DataContext="{Binding Array}" x:DataType="model:SourceArray">
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SizeX}" />
-				<controls:NumberBox Text="{Binding SizeX, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SourceArray.SizeX}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.BeamWidth}" />
+					<controls:NumberBox Text="{Binding BeamWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="100000" Increment="10" Decimals="1"
+					                    IsEnabled="{Binding IsPlaneWave}" ToolTip.Tip="{meta:Hint model:Source.BeamWidth}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SizeY}" />
-				<controls:NumberBox Text="{Binding SizeY, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SourceArray.SizeY}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.EdgeWidth}" />
+					<controls:NumberBox Text="{Binding EdgeWidth, UpdateSourceTrigger=LostFocus}" Minimum="0" Maximum="50000" Decimals="1"
+					                    IsEnabled="{Binding IsPlaneWave}" ToolTip.Tip="{meta:Hint model:Source.EdgeWidth}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SpacingX}" />
-				<controls:NumberBox Text="{Binding SpacingX, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{meta:Hint model:SourceArray.SpacingX}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.MediumIndex}" />
+					<controls:NumberBox Text="{Binding MediumIndex, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="10" Increment="0.1" DragStep="0.01" Decimals="3"
+					                    IsEnabled="{Binding IsBeam}" ToolTip.Tip="{meta:Hint model:Source.MediumIndex}" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SpacingY}" />
-				<controls:NumberBox Text="{Binding SpacingY, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{meta:Hint model:SourceArray.SpacingY}" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionTiming}" controls:FormSection.Key="SectionTiming" AutomationProperties.AutomationId="Section:SectionTiming" />
+			<StackPanel controls:FormSection.Key="SectionTiming">
+				<controls:FormPanel>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.Mode}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:SourceMode}"
+					          SelectedItem="{Binding Mode}" ToolTip.Tip="{meta:Hint model:Source.Mode}" AutomationProperties.AutomationId="SourceMode" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.Angle}" />
-				<controls:NumberBox Text="{Binding Angle, UpdateSourceTrigger=LostFocus}" Minimum="-180" Maximum="180" Increment="5" DragStep="0.5" Decimals="1"
-				                    ToolTip.Tip="{meta:Hint model:SourceArray.Angle}" />
+					<!-- pulse settings only matter for a pulsed source -->
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.PulseShape}" />
+					<ComboBox Theme="{DynamicResource EnumComboBox}" ItemsSource="{meta:EnumValues model:PulseShape}"
+					          SelectedItem="{Binding PulseShape}" ToolTip.Tip="{meta:Hint model:Source.PulseShape}"
+					          IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
 
-				<!-- the four random amounts are offsets added per emitter on top of the values above -->
-				<Label controls:FormPanel.FullWidth="True" Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionRandom}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.PulseWidth}" />
+					<controls:NumberBox Text="{Binding PulseWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:Source.PulseWidth}"
+					                    IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomFrequency}" />
-				<controls:NumberBox Text="{Binding RandomFrequency, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomFrequency}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.OffWidth}" />
+					<controls:NumberBox Text="{Binding OffWidth, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:Source.OffWidth}"
+					                    IsEnabled="{Binding Mode, Converter={StaticResource EnumBoolean}, ConverterParameter={x:Static model:SourceMode.Pulsed}}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomPhase}" />
-				<controls:NumberBox Text="{Binding RandomPhase, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomPhase}" />
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:Source.DetachAfter}" />
+					<controls:NumberBox Text="{Binding DetachAfter, UpdateSourceTrigger=LostFocus}" Minimum="-1" ToolTip.Tip="{meta:Hint model:Source.DetachAfter}" />
+				</controls:FormPanel>
+			</StackPanel>
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomOffWidth}" />
-				<controls:NumberBox Text="{Binding RandomOffWidth, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomOffWidth}" />
+			<ToggleButton Theme="{DynamicResource DescriptionToggle}" Content="{DynamicResource SectionArray}" controls:FormSection.Key="SectionArray" AutomationProperties.AutomationId="Section:SectionArray" />
+			<StackPanel controls:FormSection.Key="SectionArray">
+				<CheckBox Content="{meta:Label model:Source.IsComposite}" IsChecked="{Binding IsComposite}"
+				          ToolTip.Tip="{meta:Hint model:Source.IsComposite}" Margin="0,0,0,4" AutomationProperties.AutomationId="SourceComposite" />
+				<!-- the array's own settings; empty and disabled while there is no array (the border carries the enabled state in
+				     the source's context, the panel inside shows the array) -->
+				<Border IsEnabled="{Binding IsComposite}">
+				<controls:FormPanel DataContext="{Binding Array}" x:DataType="model:SourceArray">
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SizeX}" />
+					<controls:NumberBox Text="{Binding SizeX, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SourceArray.SizeX}" />
 
-				<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomPosition}" />
-				<controls:NumberBox Text="{Binding RandomPosition, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomPosition}" />
-			</controls:FormPanel>
-			</Border>
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SizeY}" />
+					<controls:NumberBox Text="{Binding SizeY, UpdateSourceTrigger=LostFocus}" Minimum="1" ToolTip.Tip="{meta:Hint model:SourceArray.SizeY}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SpacingX}" />
+					<controls:NumberBox Text="{Binding SpacingX, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{meta:Hint model:SourceArray.SpacingX}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.SpacingY}" />
+					<controls:NumberBox Text="{Binding SpacingY, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{meta:Hint model:SourceArray.SpacingY}" />
+
+					<!-- the four random amounts are offsets added per emitter on top of the values above -->
+					<Label controls:FormPanel.FullWidth="True" Theme="{DynamicResource FormSection}" Content="{DynamicResource SectionRandom}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomFrequency}" />
+					<controls:NumberBox Text="{Binding RandomFrequency, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomFrequency}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomPhase}" />
+					<controls:NumberBox Text="{Binding RandomPhase, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomPhase}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomOffWidth}" />
+					<controls:NumberBox Text="{Binding RandomOffWidth, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomOffWidth}" />
+
+					<TextBlock Classes="FormLabel" Text="{meta:Label model:SourceArray.RandomPosition}" />
+					<controls:NumberBox Text="{Binding RandomPosition, UpdateSourceTrigger=LostFocus}" Minimum="0" ToolTip.Tip="{meta:Hint model:SourceArray.RandomPosition}" />
+				</controls:FormPanel>
+				</Border>
+			</StackPanel>
 		</StackPanel>
 	</ScrollViewer>
 </UserControl>

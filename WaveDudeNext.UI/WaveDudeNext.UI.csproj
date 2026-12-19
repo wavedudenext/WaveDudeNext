@@ -23,9 +23,10 @@
 
   <!-- the shipped examples (2026-10-29, the user's request): the repository's Examples folder, embedded so the single file
        carries them; File > Examples lists them in file order (Examples.cs). Linked into an Examples folder of the project,
-       so Solution Explorer shows them there and not among the sources -->
+       so Solution Explorer shows them there and not among the sources. Example 43 (fluorescence and bleaching) is left out
+       of the menu (2026-12-06, Jeroen's request); its file stays in the folder -->
   <ItemGroup>
-    <EmbeddedResource Include="..\Examples\*.wdproj" Link="Examples\%(Filename)%(Extension)" LogicalName="Examples/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\Examples\*.wdproj" Exclude="..\Examples\Example43_Fluorescence_and_bleaching.wdproj" Link="Examples\%(Filename)%(Extension)" LogicalName="Examples/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

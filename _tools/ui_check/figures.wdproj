@@ -8,7 +8,7 @@
 		<Field ColorScheme="Default field" BlackLevel="-0.05" />
 		<Intensity ColorScheme="Default intensity" />
 	</Display>
-	<Source Name="Source 1" X="120" Y="160" Frequency="20" />
+	<Source Name="Source 1" X="120" Y="160" Frequency="20" Group="Group 1" />
 	<Source Name="Source 2" X="120" Y="340" Mode="Pulsed" PulseWidth="30" OffWidth="600">
 		<Array SizeY="7" SpacingY="16" />
 	</Source>
@@ -46,10 +46,14 @@
 	<MetaPrism Name="Meta prism 1" X="600" Y="470" SidesCoated="false" Length="12" Width="100" Height="16" />
 	<MetaAxicon Name="Meta axicon 1" X="740" Y="470" SidesCoated="false" Length="12" Width="100" Height="16" />
 	<FresnelLens Name="Fresnel lens 1" X="760" Y="380" Diameter="100" Thickness="12" R1="150" R2="-150" />
-	<Probe Name="Probe 1" AX="500" AY="160" BoxX="500" BoxY="160" />
+	<MultiSlit Name="Multi-slit 1" X="200" Y="250" />
+	<Rectangle Name="Gain medium 1" X="600" Y="140" ActiveMedium="true" />
+	<TextLabel Name="Text label 1" X="400" Y="30" Text="Figures" CharacterSize="30" Effect="Outline" EffectColor="#000000" />
+	<Probe Name="Probe 1" AX="500" AY="160" BoxX="500" BoxY="160" Group="Group 1" />
 	<Probe Name="Probe 2" Layer="Intensity" Measurement="Value" Kind="Line" AX="200" AY="60" BX="600" BY="60" BoxX="200" BoxY="60" YScale="Logarithmic" />
 	<Probe Name="Detector 1" Layer="Intensity" Measurement="IntegratedValue" Kind="Line" AX="650" AY="200" BX="650" BY="300" BoxX="650" BoxY="200" Detector="Counting" />
 	<Probe Name="Detector 2" Layer="Intensity" Measurement="IntegratedValue" Kind="Line" AX="700" AY="200" BX="700" BY="300" BoxX="700" BoxY="200" Detector="Imaging" Sensitivity="50" />
+	<Probe Name="Detector 3" Kind="Line" AX="600" AY="200" BX="600" BY="300" BoxX="560" BoxY="320" Detector="Correlation" />
 	<ColorScheme Name="Scheme 1">
 		<Stop At="0" Color="#000000" />
 		<Stop At="0.125" Color="#202020" />
@@ -61,4 +65,5 @@
 		<Stop At="0.875" Color="#DFDFDF" />
 		<Stop At="1" Color="#FFFFFF" />
 	</ColorScheme>
+	<Group Name="Group 1" X="310" Y="160" />
 </Project>

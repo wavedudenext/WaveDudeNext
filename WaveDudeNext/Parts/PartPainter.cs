@@ -17,6 +17,7 @@
 
 using System.Diagnostics;
 using NLog;
+using WaveDudeNext.Engine;
 using WaveDudeNext.Model;
 using WaveDudeNext.Runs;
 
@@ -87,6 +88,8 @@ public static class PartPainter
 	/// <param name="parts">The project's parts; disabled ones are skipped.</param>
 	public static ScenePixels? Paint(ScenePixels? image, int width, int height, double backgroundIndex, IReadOnlyList<OpticalPart> parts)
 	{
+		// a text label paints nothing (2026-12-11): it is drawn over the pictures, never into the scene
+		parts = [.. parts.Where(part => part.IsPainted)];
 		if (!parts.Any(part => part.Enabled))
 		{
 			return image;
@@ -114,14 +117,172 @@ public static class PartPainter
 				bgra[i + 3] = 255;
 			}
 		}
+		// the nonlinear maps (2026-11-18) exist only when a part needs them, so a linear scene is what it always was
+		bool nonlinear = parts.Any(part => part.Enabled && part is ShapePart { IsNonlinear: true });
+		float[]? chi2 = nonlinear ? new float[width * height] : null;
+		float[]? chi3 = nonlinear ? new float[width * height] : null;
+		// the dispersion map (2026-11-30) likewise, with the list of the materials it names
+		bool dispersive = parts.Any(part => part.Enabled && part is IDispersive { IsDispersive: true });
+		byte[]? dispersion = dispersive ? new byte[width * height] : null;
+		var materials = new List<DispersiveMaterial>();
+		// the gain map (2026-11-30) likewise, with the list of the gain media it names
+		bool gain = parts.Any(part => part.Enabled && part is IGainMedium { IsActiveMedium: true });
+		byte[]? gainMap = gain ? new byte[width * height] : null;
+		var media = new List<GainMaterial>();
 		foreach (OpticalPart part in parts)
 		{
 			if (part.Enabled)
 			{
 				Paint(bgra, width, height, stride, part);
+				if (nonlinear)
+				{
+					PaintNonlinear(chi2!, chi3!, width, height, part);
+				}
+				if (dispersive)
+				{
+					PaintDispersion(dispersion!, materials, width, height, part);
+				}
+				if (gain)
+				{
+					PaintGain(gainMap!, media, width, height, part);
+				}
 			}
 		}
-		return new ScenePixels(width, height, stride, bgra);
+		return new ScenePixels(width, height, stride, bgra)
+		{
+			Chi2 = chi2,
+			Chi3 = chi3,
+			Dispersion = dispersion,
+			DispersiveMaterials = dispersive ? [.. materials] : null,
+			Gain = gainMap,
+			GainMedia = gain ? [.. media] : null,
+		};
+	}
+
+	/// <summary>
+	/// Writes a part's dispersive material (<see cref="IDispersive"/>, 2026-11-30) into the map at every pixel whose centre lies
+	/// inside one of its index-painting pieces, as <see cref="PaintNonlinear"/> does: a dispersive part the number of its material
+	/// in <paramref name="materials"/> (one entry for parts of equal settings), any other part 0. The engines take the pixel's
+	/// red as its index at the material's reference level and give it the material's dispersion in the measure its index is
+	/// the glass's (<see cref="Engine.SceneData.FromBgra"/>), so the coating's band and the edge pixels keep their indices. A
+	/// 256th distinct material has no number left and paints as plain glass, with a warning.
+	/// </summary>
+	private static void PaintDispersion(byte[] map, List<DispersiveMaterial> materials, int width, int height, OpticalPart part)
+	{
+		byte code = 0;
+		if (part is IDispersive { IsDispersive: true } dispersivePart)
+		{
+			DispersiveMaterial material = dispersivePart.Dispersion;
+			int at = materials.IndexOf(material);
+			if (at < 0 && materials.Count < 255)
+			{
+				materials.Add(material);
+				at = materials.Count - 1;
+			}
+			if (at < 0)
+			{
+				Logger.Warn("Part '{Name}' is the 256th dispersive material of the scene, which has numbers for 255: it is painted without dispersion", part.Name);
+			}
+			code = (byte)(at + 1);
+		}
+		MarkPieces(map, code, width, height, part);
+	}
+
+	/// <summary>
+	/// Writes a part's gain medium (<see cref="IGainMedium"/>, 2026-11-30) into the gain map as <see cref="PaintDispersion"/> writes
+	/// a dispersive material: a gain part the number of its medium in <paramref name="media"/> at every pixel whose centre lies
+	/// inside one of its index-painting pieces, any other part 0, so a later plain part over a gain medium makes that spot plain
+	/// glass. Each such pixel has the whole medium, an edge pixel too. A 256th distinct medium paints as plain glass, with a warning.
+	/// </summary>
+	private static void PaintGain(byte[] map, List<GainMaterial> media, int width, int height, OpticalPart part)
+	{
+		byte code = 0;
+		if (part is IGainMedium { IsActiveMedium: true } gainPart)
+		{
+			GainMaterial medium = gainPart.Gain;
+			int at = media.IndexOf(medium);
+			if (at < 0 && media.Count < 255)
+			{
+				media.Add(medium);
+				at = media.Count - 1;
+			}
+			if (at < 0)
+			{
+				Logger.Warn("Part '{Name}' is the 256th gain medium of the scene, which has numbers for 255: it is painted without gain", part.Name);
+			}
+			code = (byte)(at + 1);
+		}
+		MarkPieces(map, code, width, height, part);
+	}
+
+	/// <summary>Writes <paramref name="code"/> into <paramref name="map"/> at every pixel whose centre lies inside one of the part's index-painting pieces.</summary>
+	private static void MarkPieces(byte[] map, byte code, int width, int height, OpticalPart part)
+	{
+		foreach (PartShape shape in PartShape.PiecesOf(part))
+		{
+			if (!shape.PaintsIndex)
+			{
+				continue;
+			}
+			(int x0, int y0, int x1, int y1) = shape.Bounds(width, height);
+			if (x0 > x1 || y0 > y1)
+			{
+				continue;
+			}
+			Parallel.For(y0, y1 + 1, (int y) =>
+			{
+				double cy = y + 0.5;
+				for (int x = x0; x <= x1; x++)
+				{
+					if (shape.DepthAt(x + 0.5, cy) >= 0.0)
+					{
+						map[y * width + x] = code;
+					}
+				}
+			});
+		}
+	}
+
+	/// <summary>
+	/// Writes a part's nonlinear coefficients (<see cref="ShapePart.Nonlinearity"/>, <see cref="ShapePart.NonlinearCoefficient"/>)
+	/// into the maps at every pixel whose centre lies inside one of its index-painting pieces: a nonlinear part its χ, any other
+	/// part 0, so a later part over a crystal makes that spot linear as its index replaces the crystal's. No supersampling: the
+	/// coefficient is a property of the material, and a pixel is the crystal's or not.
+	/// </summary>
+	private static void PaintNonlinear(float[] chi2, float[] chi3, int width, int height, OpticalPart part)
+	{
+		float second = 0f;
+		float third = 0f;
+		if (part is ShapePart { IsNonlinear: true } shapePart)
+		{
+			float chi = (float)shapePart.NonlinearCoefficient;
+			second = shapePart.Nonlinearity == Nonlinearity.SecondOrder ? chi : 0f;
+			third = shapePart.Nonlinearity == Nonlinearity.ThirdOrder ? chi : 0f;
+		}
+		foreach (PartShape shape in PartShape.PiecesOf(part))
+		{
+			if (!shape.PaintsIndex)
+			{
+				continue;
+			}
+			(int x0, int y0, int x1, int y1) = shape.Bounds(width, height);
+			if (x0 > x1 || y0 > y1)
+			{
+				continue;
+			}
+			Parallel.For(y0, y1 + 1, (int y) =>
+			{
+				double cy = y + 0.5;
+				for (int x = x0; x <= x1; x++)
+				{
+					if (shape.DepthAt(x + 0.5, cy) >= 0.0)
+					{
+						chi2[y * width + x] = second;
+						chi3[y * width + x] = third;
+					}
+				}
+			});
+		}
 	}
 
 	/// <summary>Paints one part into the red channel of <paramref name="bgra"/> (rows <paramref name="stride"/> bytes apart), and its absorption into the blue channel; a part of several pieces (an interference filter's stack and plate, <see cref="PartShape.PiecesOf"/>) piece by piece, in their order.</summary>

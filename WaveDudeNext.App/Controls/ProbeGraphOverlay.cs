@@ -531,7 +531,7 @@ public sealed class ProbeGraphOverlay : Panel
 			totalSteps = Math.Max(1, scratch.Spec.Steps);
 			// a scratch trace holds one profile, the frame's own, at index 0
 			return TraceOf(scratch.Spec.Probes, scratch.Traces, probe) is { } scratchTrace
-				? ProbeGraphData.At(scratchTrace, scratch.Frame * scratch.Spec.VisualizeEvery, 0)
+				? ProbeGraphData.At(scratchTrace, scratch.Frame * scratch.Spec.VisualizeEvery, 0, scratch.Spec.Engine.SourceFrequencyScale)
 				: default;
 		}
 		SimulationRun? run = Run;
@@ -541,7 +541,7 @@ public sealed class ProbeGraphOverlay : Panel
 			return default;
 		}
 		return TraceOf(run.Spec.Probes, run.Traces, probe) is { } trace
-			? ProbeGraphData.At(trace, Frame * run.Spec.VisualizeEvery, Frame)
+			? ProbeGraphData.At(trace, Frame * run.Spec.VisualizeEvery, Frame, run.Spec.Engine.SourceFrequencyScale)
 			: default;
 	}
 
@@ -558,6 +558,10 @@ public sealed class ProbeGraphOverlay : Panel
 		return null;
 	}
 
+	/// <summary>An axis title in the UI's language as it is at the call (the <c>ProbeAxis.&lt;Member&gt;</c> string), English when the tables lack it.</summary>
+	private string AxisTitleText(ProbeAxisTitle title) =>
+		this.TryFindResource("ProbeAxis." + title, out object? text) && text is string found ? found : ProbeGraphStyle.EnglishAxisTitle(title);
+
 	/// <summary>Draws every shown probe's box into the canvas child, the selected one last so it lies over any box it overlaps.</summary>
 	private void DrawBoxes(DrawingContext context, Size size)
 	{
@@ -568,7 +572,7 @@ public sealed class ProbeGraphOverlay : Panel
 		double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
 		// the family the overlay inherits, the controls' own (ProbeGraphDrawing says why)
 		FontFamily family = TextElement.GetFontFamily(this);
-		ProbeGraphStyle style = _style ??= ProbeGraphDrawing.MakeStyle(family);
+		ProbeGraphStyle style = _style ??= ProbeGraphDrawing.MakeStyle(family, AxisTitleText);
 		foreach ((Probe probe, Rect box) in DrawnBoxes(project, size))
 		{
 			ProbeGraphData data = DataFor(probe, out int totalSteps);
